@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { JSX } from "react";
 
 export type BatchQueueTaskStatus = "pending" | "running" | "completed" | "failed" | "paused";
@@ -154,6 +155,7 @@ export function BatchQueueStatusView({
 							type="button"
 							onClick={onClearSearch}
 							title={labels.clearSearch}
+							aria-label={labels.clearSearch}
 							className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground/50 transition-colors hover:bg-accent hover:text-foreground"
 						>
 							<span className="icon-[mdi--close] h-3 w-3" />
@@ -198,7 +200,7 @@ function StatusCounter({
 	pulse?: boolean;
 }): JSX.Element {
 	const dotColor =
-		color === "emerald" ? "bg-emerald-500" : color === "red" ? "bg-red-500" : "bg-muted-foreground/40";
+		color === "emerald" ? "bg-emerald-500" : color === "red" ? "bg-destructive" : "bg-muted-foreground/40";
 	const pingColor = color === "emerald" ? "bg-emerald-400" : "";
 
 	return (
@@ -261,13 +263,13 @@ function TaskRow({
 	onGoToSession: () => void;
 }): JSX.Element {
 	const dotColor = task.isQueued
-		? "bg-yellow-500"
+		? "bg-amber-500"
 		: task.status === "completed"
 			? "bg-emerald-500"
 			: task.status === "running"
 				? "bg-emerald-500"
 				: task.status === "failed"
-					? "bg-red-500"
+					? "bg-destructive"
 					: "bg-muted-foreground/30";
 
 	return (
@@ -282,7 +284,7 @@ function TaskRow({
 			<span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{task.name}</span>
 
 			{task.status === "failed" && task.error && (
-				<div className="flex items-center gap-1 text-red-400/80" title={task.error}>
+				<div className="flex items-center gap-1 text-destructive/80" title={task.error}>
 					<span className="icon-[mdi--alert-circle-outline] h-3.5 w-3.5" />
 					<span className="hidden max-w-[120px] truncate text-[11px] sm:inline">
 						{task.truncatedError}
