@@ -113,6 +113,7 @@ function createForegroundOperations(
 				else signal?.addEventListener("abort", onAbort, { once: true });
 				child.once("exit", (exitCode) => {
 					if (signal?.aborted || timedOut) return;
+					if (timeoutHandle) clearTimeout(timeoutHandle);
 					// Give `close` a short chance to win so stdout/stderr data emitted around
 					// process exit is not lost; daemon descendants can keep those pipes open,
 					// so fall back to the shell exit after a bounded grace period.
