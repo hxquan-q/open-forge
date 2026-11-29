@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0555` | `verifying` | — | [命令退出 flush 宽限期修正](TASK-0555-command-exit-flush-grace.md)：扩大 close 宽限预算，兼顾高负载 CI 输出保留与 daemon 有界返回。 |
 | `TASK-0552` | `verifying` | — | [命令工具退出边界输出保留修复](TASK-0552-command-output-flush.md)：修复 exit/close 竞态导致短输出丢失，保持 daemon 管道有界返回。 |
 | `TASK-0550` | `verifying` | — | [macOS installed-package-root 路径比较](TASK-0550-macos-installed-package-root-test.md)：测试按 realpath 比较同一路径，消除 macOS `/var` 符号链接误红。 |
 | `TASK-0547` | `verifying` | PLAN-0032 | [预设认领缺口收口](TASK-0547-preset-claim-gaps.md)：改写移植上游 69edb1958 余量——成员解析排除自建、认领可信度分级与去重。 |
