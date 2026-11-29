@@ -20,6 +20,21 @@ describe("Node local command host", () => {
 		expect(output).toBe("foreground-ok");
 	});
 
+	it("preserves short foreground output emitted at process exit", async () => {
+		const host = createNodeForegroundCommandHost({ resolveShell: nodeShell });
+		for (let index = 0; index < 12; index++) {
+			let output = "";
+			const result = await host.operations.exec(`process.stdout.write('foreground-exit-${index}')`, process.cwd(), {
+				onData: (data) => {
+					output += Buffer.from(data).toString("utf8");
+				},
+				timeout: 10,
+			});
+			expect(result.exitCode).toBe(0);
+			expect(output).toBe(`foreground-exit-${index}`);
+		}
+	});
+
 	it("settles when a daemon keeps inherited output pipes open after the command shell exits", async () => {
 		const host = createNodeForegroundCommandHost({ resolveShell: nodeShell });
 		const startedAt = Date.now();

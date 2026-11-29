@@ -25,13 +25,18 @@ describe("NodeProjectTrustStore", () => {
 
 	it("授权后按 capability 放行，grant 携带规范化 projectRoot", async () => {
 		const io = memoryIo();
-		const store = new NodeProjectTrustStore({ projectRoot: "C:\\Work\\Project", io, now: clock.now });
+		const isWindows = process.platform === "win32";
+		const store = new NodeProjectTrustStore({
+			projectRoot: isWindows ? "C:\\Work\\Project" : "/Work/Project",
+			io,
+			now: clock.now,
+		});
 		await store.grant({ capabilities: ["tool:bash"] });
 		expect(await store.allows("tool:bash")).toBe(true);
 		expect(await store.allows("tool:write")).toBe(false);
 		const grants = await store.readGrants();
 		expect(grants[0].scope).toBe("project");
-		expect(grants[0].projectRoot).toBe("c:/Work/Project");
+		expect(grants[0].projectRoot).toBe(isWindows ? "c:/Work/Project" : "/Work/Project");
 	});
 
 	it("撤销立即生效；过期后不再放行", async () => {
