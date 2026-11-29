@@ -45,6 +45,7 @@ function props(overrides: Partial<BatchQueueStatusViewProps> = {}): BatchQueueSt
 			rerun: "Rerun",
 		},
 		neverExecuted: 0,
+		paused: 0,
 		onBatchReset: vi.fn(),
 		onBatchStart: vi.fn(),
 		onBatchStop: vi.fn(),

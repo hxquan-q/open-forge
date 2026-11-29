@@ -45,6 +45,7 @@ export interface BatchQueueStatusViewProps {
 	isBatchActive: boolean;
 	labels: BatchQueueStatusViewLabels;
 	neverExecuted: number;
+	paused: number;
 	onBatchReset: () => void;
 	onBatchStart: () => void;
 	onBatchStop: () => void;
@@ -67,6 +68,7 @@ export function BatchQueueStatusView({
 	isBatchActive,
 	labels,
 	neverExecuted,
+	paused,
 	onBatchReset,
 	onBatchStart,
 	onBatchStop,
@@ -118,7 +120,7 @@ export function BatchQueueStatusView({
 							icon="icon-[mdi--play]"
 							label={labels.start}
 							onClick={onBatchStart}
-							disabled={neverExecuted === 0}
+							disabled={neverExecuted + paused === 0}
 						/>
 					)}
 					<QueueActionButton

@@ -45,7 +45,7 @@ export function useBatchQueueStatusModel(project: BatchProject): BatchQueueStatu
 	);
 
 	const counts = useMemo(() => computeCounts(tasks), [tasks]);
-	const { total, completed, running, failed, neverExecuted } = counts;
+	const { total, completed, running, failed, paused, neverExecuted } = counts;
 	const nonCompleted = total - completed;
 	const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
 	const hasQueued = useMemo(() => tasks.some((task) => queuedTaskIds.has(task.id)), [tasks, queuedTaskIds]);
@@ -66,7 +66,7 @@ export function useBatchQueueStatusModel(project: BatchProject): BatchQueueStatu
 			failed: t("status.failed"),
 			neverExecuted: t("status.notRun"),
 			stop: t("actions.stop"),
-			start: `${t("actions.start")} (${neverExecuted})`,
+			start: `${t("actions.start")} (${neverExecuted + paused})`,
 			reset: t("actions.reset"),
 			queueTitle: t("queue.title"),
 			matchCount: t("list.matchCount", { filtered: filteredTasks.length, total }),
@@ -81,15 +81,19 @@ export function useBatchQueueStatusModel(project: BatchProject): BatchQueueStatu
 			rerun: t("actions.rerun"),
 		},
 		neverExecuted,
+		paused,
 		progress,
 		running,
 		searchQuery,
 		total,
 		onBatchStart: () => {
-			if (neverExecuted === 0) return;
+			if (neverExecuted === 0 && paused === 0) return;
+			const parts: string[] = [];
+			if (neverExecuted > 0) parts.push(t("confirm.partNeverExecuted", { n: neverExecuted }));
+			if (paused > 0) parts.push(t("confirm.partPaused", { n: paused }));
 			setConfirm({
 				title: t("confirm.startTitle"),
-				message: t("confirm.startMsg", { parts: t("confirm.partNeverExecuted", { n: neverExecuted }) }),
+				message: t("confirm.startMsg", { parts: parts.join(t("confirm.partJoin")) }),
 				confirmLabel: t("confirm.start"),
 				cancelLabel: t("confirm.cancel"),
 				onConfirm: async () => {

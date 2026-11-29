@@ -133,6 +133,7 @@ describe("useBatchQueueStatusModel", () => {
 		const confirm = store.get(confirmDialogAtom);
 		expect(confirm?.title).toBe("Start execution?");
 		expect(confirm?.message).toContain('1 "not run"');
+		expect(confirm?.message).toContain('1 "paused"');
 		expect(confirm?.message).not.toMatch(/[\u4e00-\u9fff]/);
 	});
 });
