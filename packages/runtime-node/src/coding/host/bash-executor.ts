@@ -4,7 +4,6 @@ import { randomBytes } from "node:crypto";
 import { createWriteStream, type WriteStream } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setImmediate } from "node:timers";
 import stripAnsi from "strip-ansi";
 import { sanitizeBinaryOutput } from "../shared/text-decoding.js";
 import { truncateTail } from "../shared/truncation.js";
@@ -92,7 +91,9 @@ function executeLocal(
 		});
 		const output = new NodeBashOutputCollector(executionOptions, options.temporaryDirectory);
 		let settled = false;
+		let exitFlushHandle: NodeJS.Timeout | undefined;
 		const cleanup = () => {
+			if (exitFlushHandle) clearTimeout(exitFlushHandle);
 			executionOptions?.signal?.removeEventListener("abort", onAbort);
 			child.stdout?.destroy();
 			child.stderr?.destroy();
@@ -129,10 +130,10 @@ function executeLocal(
 		child.once("error", rejectOnce);
 		child.once("exit", (code) => {
 			if (executionOptions?.signal?.aborted) return;
-			// A daemon may inherit these pipes after its command shell exits. Give
-			// queued output one event-loop turn, then settle without waiting for the
-			// descendant to close pipes that no longer belong to this command.
-			setImmediate(() => resolveOnce(code ?? undefined, code === null));
+			// Let `close` win briefly so output emitted around process exit is not
+			// lost; a daemon may keep inherited pipes open, so bound that grace period.
+			exitFlushHandle = setTimeout(() => resolveOnce(code ?? undefined, code === null), 100);
+			exitFlushHandle.unref();
 		});
 		child.once("close", (code) => {
 			resolveOnce(code ?? undefined, code === null || executionOptions?.signal?.aborted === true);
