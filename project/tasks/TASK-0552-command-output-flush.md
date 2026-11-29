@@ -20,6 +20,8 @@ write_paths:
   - packages/runtime-node/src/coding/host/local-command-host.ts
   - packages/runtime-node/src/coding/host/bash-executor.ts
   - packages/runtime-node/test/coding-suite/local-command-host.test.ts
+  - packages/runtime-node/test/host/project-trust-store.test.ts
+  - packages/runtime-desktop/src/code-project-ai-workspace.test.ts
   - project/tasks/
   - project/bugs/
   - .github/release-notes/
@@ -46,7 +48,7 @@ updated: 2026-11-30
 
 ## 交付
 
-- 实际修改与验证：`exit` 后给 `close` 100ms 优先窗口以消费退出边界输出，超时兜底；新增连续短输出回归。已运行 runtime-node 定向 2 文件 11/11。
+- 实际修改与验证：`exit` 后给 `close` 100ms 优先窗口以消费退出边界输出，超时兜底；新增连续短输出回归；顺手修正 runtime-node/runtime-desktop 测试中 Windows 路径在 Linux runner 上不可达的平台假设，确保 CI 能真实覆盖本修复。已运行 runtime-node 定向 2 文件 11/11、两个平台路径定向测试 8/8。
 - 评审与集成：已自审 diff；待 PR/CI。
 - 未运行与风险：Linux 实机未本地运行，依赖 CI 复核。
 - 发布：未授权发布；发布说明 fragment 已更新。
