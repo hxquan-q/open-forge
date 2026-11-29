@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+// Modified by The Open Forge contributors.
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -24,6 +25,6 @@ describe("installed package root resolution", () => {
 		);
 		writeFileSync(join(packageRoot, "binding.node"), "");
 
-		expect(resolveInstalledPackageRoot("@native/binary-only", fixtureRoot)).toBe(packageRoot);
+		expect(realpathSync(resolveInstalledPackageRoot("@native/binary-only", fixtureRoot))).toBe(realpathSync(packageRoot));
 	});
 });
