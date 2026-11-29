@@ -62,6 +62,15 @@ describe("BashTerminalCard i18n", () => {
 		expect(screen.getByText("Background task task-2 completed (exit 0)")).toBeTruthy();
 	});
 
+	it("英文后台任务失败状态保留 exit code", async () => {
+		await renderCard("en", {
+			...base,
+			status: "success",
+			backgroundTask: { id: "task-4", status: "failed", exitCode: 2 },
+		});
+		expect(screen.getByText("Background task task-4 failed (exit 2)")).toBeTruthy();
+	});
+
 	it("中文后台任务状态保持既有语义", async () => {
 		await renderCard("zh", {
 			...base,

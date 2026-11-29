@@ -50,7 +50,7 @@ updated: 2026-11-30
 
 ## 交付
 
-- 实际修改与验证：`BashTerminalCard` 执行中、后台任务运行/完成/终止/失败与元信息标签接入 `chat.bashTerminalCard` catalog；新增中英组件测试。已运行：定向 4/4、`bun run check` 全绿；`test:impact` 已执行（6653 项通过），初次失败中 Electron 二进制缺失导致的 2 项在修复本地二进制后重跑通过。
+- 实际修改与验证：`BashTerminalCard` 执行中、后台任务运行/完成/终止/失败与元信息标签接入 `chat.bashTerminalCard` catalog；新增中英组件测试。已运行：定向 5/5、`bun run check` 全绿；`test:impact` 已执行（6653 项通过），初次失败中 Electron 二进制缺失导致的 2 项在修复本地二进制后重跑通过。
 - 评审与集成：已自审 diff，未发现越权写入、密钥或协议/状态语义变化；待 PR 与 CI 复核，尚未合并集成。
 - 未运行与风险：未运行实机 `verify:ui:*`（本切片未获明确实机授权）。`test:impact` 仍有既有 macOS 路径断言失败：`scripts/installed-package-root.test.ts` 期望 `/var/...` 而 macOS 实际解析为 `/private/var/...`，与本改动文件和行为无关；待后续单独处理。
 - 发布：未授权发布；发布说明 fragment 已随本切片更新并重新汇编。

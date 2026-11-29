@@ -49,6 +49,6 @@ updated: 2026-11-30
 ## 修复与验证
 
 - 修复：TASK-0549 已接入 `chat.bashTerminalCard` catalog，覆盖执行中、后台任务状态和元信息标签。
-- 测试：定向组件测试 4/4；`bun run check` 全绿。
+- 测试：定向组件测试 5/5；`bun run check` 全绿。
 - test:impact：6653 项通过；Electron 缺失导致的 2 项修复本地二进制后重跑通过，剩余 1 项为既有 macOS `/var` vs `/private/var` 路径断言，与本改动无关。
 - 未运行及原因：未运行实机 `verify:ui:*`，本切片未获明确实机授权。
