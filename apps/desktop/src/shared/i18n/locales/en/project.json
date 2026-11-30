@@ -99,6 +99,7 @@
 	},
 	"actions": {
 		"newProject": "New Project",
+		"addProject": "Add Project",
 		"openProject": "Open Project",
 		"addFromRemoteHost": "Add from remote host",
 		"importProject": "Import Project",

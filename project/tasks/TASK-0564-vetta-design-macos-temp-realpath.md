@@ -23,7 +23,7 @@ write_paths:
   - .github/release-notes/fragments/v0.1.6/
 exclusive_paths: []
 depends_on: []
-conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391, TASK-0407, TASK-0408, TASK-0409, TASK-0548, TASK-0556, TASK-0557, TASK-0558, TASK-0559, TASK-0561, TASK-0563]
+conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391, TASK-0407, TASK-0408, TASK-0409, TASK-0548, TASK-0556, TASK-0557, TASK-0558, TASK-0559, TASK-0561, TASK-0563, TASK-0565]
 integration_status: pending
 created: 2026-11-30
 updated: 2026-11-30
