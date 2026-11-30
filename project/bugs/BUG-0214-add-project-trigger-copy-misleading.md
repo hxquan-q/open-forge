@@ -52,6 +52,6 @@ updated: 2026-11-30
 ## 修复与验证
 
 - 修复：触发按钮改用独立 `actions.addProject` 文案 key。
-- 测试：新增接线测试 1/1；`test:impact` desktop 6901/6901。
+- 测试：新增真实 i18n/默认图标触发器测试 2/2；`test:impact` desktop 6901/6901。
 - 检查：完整 `bun run check` 通过。
 - 未运行及原因：实机 UI 未获当前任务授权。

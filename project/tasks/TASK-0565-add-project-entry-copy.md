@@ -47,7 +47,7 @@ updated: 2026-11-30
 
 ## 交付
 
-- 实际修改与验证：触发按钮改用 `actions.addProject`，zh/en catalog 补“添加项目/Add Project”，菜单项 `actions.newProject` 不变；新增接线测试。已运行：定向 1/1、`bun run test:impact -- <changed files>` 通过（desktop 6901/6901）、完整 `bun run check` 首次因登记未知 TASK-0564 失败；修正并补声明头后完整 `bun run check` 通过。
+- 实际修改与验证：触发按钮改用 `actions.addProject`，zh/en catalog 补“添加项目/Add Project”，菜单项 `actions.newProject` 不变；新增接线测试。已运行：定向 2/2（真实中英文默认图标触发器）、`bun run test:impact -- <changed files>` 通过（desktop 6901/6901）、完整 `bun run check` 首次因登记未知 TASK-0564 失败；修正并补声明头后完整 `bun run check` 通过。
 - 评审与集成：已自审 diff，未改菜单结构和创建流程；待 PR/CI 复核。集成顺序：本任务基于 TASK-0563 后的 xquan；与其他仅任务/缺陷焦点表重叠的登记任务按先到先合，焦点表冲突按双方行并集保留，不覆盖彼此记录。
 - 未运行与风险：未运行实机 `verify:ui:*`。
 - 发布：未授权发布；用户可见文案变化写入 v0.1.6 fragment，待下一开发版本汇编。
