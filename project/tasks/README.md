@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0558` | `verifying` | — | [Windows affected tests 超时预算修复](TASK-0558-windows-affected-test-timeout.md)：Windows matrix job 使用独立 90 分钟预算，避免完整桌面影响面被 45 分钟误杀。 |
 | `TASK-0557` | `verifying` | — | [会话历史回填测试同步修复](TASK-0557-session-history-backfill-test-sync.md)：用显式轮询等待 canonical 历史落 store，消除微任务/计时器顺序偶红。 |
 | `TASK-0553` | `verifying` | — | [McpAppSurface ready 测试竞态修复](TASK-0553-mcp-app-ready-test-flake.md)：先同步 listener 就绪再验证 origin 拒绝，消除 effect 挂载偶红。 |
 | `TASK-0551` | `verifying` | — | [本地观测 append 热路径优化](TASK-0551-observability-append-performance.md)：移除稳态全量扫描/排序，保留精确容量淘汰语义。 |

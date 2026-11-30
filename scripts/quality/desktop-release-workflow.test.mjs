@@ -223,8 +223,8 @@ describe("Desktop release workflow contracts", () => {
 			for (const name of ["verify-desktop-release-identity.mjs", "release-notes.mjs", "release-notes-format.mjs"]) {
 				cpSync(join(import.meta.dirname, "../release", name), join(cwd, "scripts/release", name));
 			}
-			writeFileSync(join(cwd, "apps/desktop/package.json"), JSON.stringify({ version: "1.2.3" }));
-			writeFileSync(join(cwd, ".github/release-notes/v1.2.3.md"), "# Open Forge 1.2.3\n");
+			writeFileSync(join(cwd, "apps/desktop/package.json"), JSON.stringify({ version: "0.2.3" }));
+			writeFileSync(join(cwd, ".github/release-notes/v0.2.3.md"), "# Open Forge 0.2.3\n");
 			writeFileSync(join(cwd, "apps/desktop/release/artifact.zip"), "candidate artifact");
 			const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
 			git("init", "--quiet");
@@ -244,11 +244,11 @@ describe("Desktop release workflow contracts", () => {
 				"candidate",
 			);
 			sha = git("rev-parse", "HEAD");
-		});
+		}, 30_000);
 
 		afterAll(() => {
 			if (template) rmSync(template, { recursive: true, force: true });
-		});
+		}, 30_000);
 
 		it("keeps copied repositories, tags, remotes and release state independent", () => {
 			const root = mkdtempSync(join(tmpdir(), "openforge-release-copy-"));
@@ -275,13 +275,13 @@ describe("Desktop release workflow contracts", () => {
 					objectIdentities.add(`${object.dev}:${object.ino}`);
 				}
 				expect(objectIdentities.size).toBe(3);
-				git(first, "-c", "tag.gpgSign=false", "tag", "v1.2.3", sha);
-				git(first, "push", "--quiet", "origin", "refs/tags/v1.2.3");
+				git(first, "-c", "tag.gpgSign=false", "tag", "v0.2.3", sha);
+				git(first, "push", "--quiet", "origin", "refs/tags/v0.2.3");
 				writeFileSync(join(first, "github.json"), JSON.stringify({ uploaded: true }));
 				writeFileSync(join(first, "source/apps/desktop/release/artifact.zip"), "first copy only");
 				for (const directory of [template, second]) {
-					expect(git(directory, "tag", "--list", "v1.2.3")).toBe("");
-					expect(git(directory, "ls-remote", "--tags", "origin", "refs/tags/v1.2.3")).toBe("");
+					expect(git(directory, "tag", "--list", "v0.2.3")).toBe("");
+					expect(git(directory, "ls-remote", "--tags", "origin", "refs/tags/v0.2.3")).toBe("");
 					expect(existsSync(join(directory, "github.json"))).toBe(false);
 					expect(readFileSync(join(directory, "source/apps/desktop/release/artifact.zip"), "utf8")).toBe(
 						"candidate artifact",
@@ -327,8 +327,8 @@ describe("Desktop release workflow contracts", () => {
 				mkdirSync(bin);
 				const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
 				if (releaseTarget === "r2") {
-					git("-c", "tag.gpgSign=false", "tag", "v1.2.3", sha);
-					git("push", "--quiet", "origin", "refs/tags/v1.2.3");
+					git("-c", "tag.gpgSign=false", "tag", "v0.2.3", sha);
+					git("push", "--quiet", "origin", "refs/tags/v0.2.3");
 				}
 				writeFileSync(
 					statePath,
@@ -337,7 +337,7 @@ describe("Desktop release workflow contracts", () => {
 							target === "missing"
 								? null
 								: {
-										tagName: "v1.2.3",
+										tagName: "v0.2.3",
 										isDraft: true,
 										targetCommitish:
 											target === "candidate" ? sha : target === "stale" ? "a".repeat(40) : target,
@@ -400,7 +400,7 @@ describe("Desktop release workflow contracts", () => {
 						cwd,
 						env: {
 							...process.env,
-							BUILD_VERSION: "1.2.3",
+							BUILD_VERSION: "0.2.3",
 							GITHUB_SHA: sha,
 							RELEASE_TARGET: releaseTarget,
 							RELEASE_FIXTURE_GH: join(root, "gh.cjs"),
@@ -422,7 +422,7 @@ describe("Desktop release workflow contracts", () => {
 				if (retry) {
 					expect(result.status).not.toBe(0);
 					const state = JSON.parse(readFileSync(statePath, "utf8"));
-					expect(state.draft).toEqual({ tagName: "v1.2.3", isDraft: true, targetCommitish: sha });
+					expect(state.draft).toEqual({ tagName: "v0.2.3", isDraft: true, targetCommitish: sha });
 					expect(state.events.some((args) => args.includes("--draft=false"))).toBe(false);
 					result = run();
 				}
@@ -434,6 +434,11 @@ describe("Desktop release workflow contracts", () => {
 				expect(state.events.filter((args) => args[1] === "create")).toHaveLength(target === "missing" ? 1 : 0);
 				expect(state.events.filter((args) => args[1] === "upload")).toHaveLength(retry ? 2 : 1);
 				expect(state.events.filter((args) => args.includes("--draft=false"))).toHaveLength(1);
+				const metadataEvents = state.events.filter(
+					(args) => args[1] === "create" || (args[1] === "edit" && args.includes("--notes-file")),
+				);
+				expect(metadataEvents.length).toBeGreaterThan(0);
+				for (const args of metadataEvents) expect(args).toContain("--prerelease");
 			} finally {
 				rmSync(root, { recursive: true, force: true });
 			}
@@ -630,6 +635,7 @@ describe("Desktop release workflow contracts", () => {
 		expect(workflow).not.toContain('"Vetta ${VERSION}"');
 		expect(workflow).toContain("=~ ^0\\.");
 		expect(workflow).toContain('PRERELEASE_ARGS+=("--prerelease")');
+		expect(workflow.match(/\$\{PRERELEASE_ARGS\[@\]\+"\$\{PRERELEASE_ARGS\[@\]\}"\}/g)).toHaveLength(2);
 	});
 
 	it("excludes macOS legs from published releases when signing secrets are absent", () => {
