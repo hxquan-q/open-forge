@@ -5,8 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { auditDesign } from "./design.mjs";
+
 import { changedFiles, git, readChanges, snapshot } from "./git.mjs";
 import { classifyChanges } from "./policy.mjs";
+
+vi.setConfig({ testTimeout: 20_000 });
 
 vi.mock("node:child_process", async (importOriginal) => {
 	const actual = await importOriginal();

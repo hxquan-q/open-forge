@@ -52,6 +52,6 @@ updated: 2026-11-30
 
 ## 交付
 
-- 实际修改：Windows affected-test matrix job 改为 90 分钟独立预算，Ubuntu/macOS 保持 45 分钟；质量合同测试锁定该表达式，避免误回退。同步修复完整影响面暴露的 release workflow 空数组展开、detached review 临时路径 realpath 断言、scheduler Catalog 过期期望与 ssh-transport 进程组终止测试时限不足，Windows 上 Git/fixture hook 与真实子进程用例的默认超时过短，以及 dash 不接受 `kill --` 导致 Linux 远程命令进程组终止失效，并稳定 SIGTERM trap 安装竞态。
+- 实际修改：Windows affected-test matrix job 改为 90 分钟独立预算，Ubuntu/macOS 保持 45 分钟；质量合同测试锁定该表达式，避免误回退。同步修复完整影响面暴露的 release workflow 空数组展开、detached review 临时路径 realpath 断言、scheduler Catalog 过期期望与 ssh-transport 进程组终止测试时限不足，Windows 上 Git/release/fixture hook 与真实子进程用例的默认超时过短，以及 dash 不接受 `kill --` 导致 Linux 远程命令进程组终止失效，并稳定 SIGTERM trap 安装竞态。
 - 验证：`quality-gates.test.mjs` 113/113 通过；`desktop-release-workflow.test.mjs` + `runner.test.mjs` + `git.test.mjs` 71/71 通过；恢复 matrix 内 quality suite 以保留跨平台质量门禁，并将 runner Git 模板复制改为显式逐层建目录，避开 macOS `cpSync` 偶发 ENOENT；capability-sdk/ssh-transport 定向包测试全部通过；`test:impact` 触发 quality 套件 875 通过 / 9 失败，9 个失败均为本机 macOS `/var` vs `/private/var` 路径断言，已在未修改的 xquan 基线复现同文件同数量失败；`bun run check` 通过；`bun run check:quick` 通过。
 - 未运行与风险：未手动触发远端 workflow；90 分钟是纠正错误取消的上限，不缩短 Windows 测试本身耗时，后续可另切分/提速 desktop 影响面。
