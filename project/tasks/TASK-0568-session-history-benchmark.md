@@ -22,7 +22,7 @@ write_paths:
   - .github/release-notes/fragments/v0.1.6/task-0568-session-history-benchmark.md
 exclusive_paths: []
 depends_on: []
-conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391, TASK-0548, TASK-0556, TASK-0557, TASK-0558, TASK-0559, TASK-0560, TASK-0561, TASK-0563, TASK-0564, TASK-0565, TASK-0566, TASK-0567]
+conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391, TASK-0548, TASK-0556, TASK-0557, TASK-0558, TASK-0559, TASK-0560, TASK-0561, TASK-0563, TASK-0564, TASK-0565, TASK-0566, TASK-0567, TASK-0569]
 integration_status: pending
 created: 2026-11-30
 updated: 2026-11-30
