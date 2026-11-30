@@ -366,7 +366,7 @@ APPLE_TEAM_ID
 
 **证书必须走 `CSC_LINK`（`.p12` 路径）而不是 `CSC_NAME`**：走 `.p12` 时 electron-builder 会建临时钥匙串导入证书；用 `CSC_NAME` 要读登录钥匙串，非交互环境下它是锁着的，报 `The specified item could not be found in the keychain` 或 `User interaction is not allowed`。
 
-签名步骤仍会优先使用 runner 环境已提供的凭据，只有在 runner 没提供时才回退到上述 Secret——这条分支留给本地或自持签名机，托管 runner 上永远走 Secret 路径。两者都没有时，tag 发版直接失败，`workflow_dispatch` 允许产出未签名测试包。
+签名步骤仍会优先使用 runner 环境已提供的凭据，只有在 runner 没提供时才回退到上述 Secret——这条分支留给本地或自持签名机，托管 runner 上永远走 Secret 路径。两者全缺时，发布型 auto matrix 默认排除 macOS；显式豁免才允许未签名发布包，`workflow_dispatch` 非发布演练可产出未签名测试包。只配置一部分 Secret 会让签名步骤失败。
 
 注意：只要 Secret 配齐，**非发布的 `workflow_dispatch` 演练也会签名并公证**，因为开关只看凭据是否完整。想快速验证构建可以设 `VETTA_SKIP_NOTARIZE=1` 只签名不公证。
 
@@ -382,7 +382,7 @@ tag v<version>
   -> latest-mac.yml 改名为 latest-mac-<arch>.yml
   -> 上传 artifact
 （arm64 与 x64 是两个独立 job，各自在匹配架构的托管 runner 上并行）
-  -> 四个平台 job 全绿后 publish-r2
+  -> prepare matrix 选中的平台 job 全绿后 publish-r2
   -> merge:updates:mac 合并元数据
   -> 发布到 desktop/stable
 ```
