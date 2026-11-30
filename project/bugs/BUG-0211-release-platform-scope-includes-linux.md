@@ -4,7 +4,7 @@ type: bug
 status: verifying
 priority: P1
 owner: root
-related_tasks: [TASK-0559]
+related_tasks: [TASK-0559, TASK-0560, TASK-0561, TASK-0562]
 created: 2026-11-30
 updated: 2026-11-30
 ---

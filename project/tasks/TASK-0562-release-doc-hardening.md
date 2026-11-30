@@ -8,7 +8,7 @@ source: review-followup
 related_bugs: [BUG-0211]
 execution: parallel
 branch: task/TASK-0562-release-doc-hardening
-worktree: ../open-forge-wt/task-0561-release-review-followup
+worktree: unassigned（复用 TASK-0561 工作树，合并后归档）
 base_commit: 9a58aeaaa09eae0f03697c73cbd6da0e587dbc1d
 read_paths: [docs/release/desktop-release-runbook.md, docs/desktop/macos-auto-update.md, project/tasks/TASK-0560-release-docs-test-followup.md]
 write_paths: [docs/release/desktop-release-runbook.md, docs/desktop/macos-auto-update.md, project/tasks/TASK-0560-release-docs-test-followup.md, project/tasks/TASK-0562-release-doc-hardening.md, project/tasks/README.md, .github/release-notes/fragments/v0.1.5/task-0562-release-doc-hardening.md, .github/release-notes/v0.1.5.md]
