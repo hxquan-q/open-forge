@@ -29,7 +29,7 @@ export interface StoredMemoryIdentityRegistry {
 	readonly workspaceViews: MemoryIdentityRegistry["workspaceViews"];
 }
 
-/** 读取注册表；文件不存在返回空注册表（principal 由宿主给定）。 */
+/** 读取注册表；文件不存在或父路径不可达返回空注册表（principal 由宿主给定）。 */
 export function loadMemoryIdentityRegistry(options: {
 	readonly filePath: string;
 	readonly principal: MemoryPrincipalIdentity;
@@ -38,7 +38,8 @@ export function loadMemoryIdentityRegistry(options: {
 	try {
 		text = readFileSync(options.filePath, "utf8");
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+		const code = (error as NodeJS.ErrnoException).code;
+		if (code === "ENOENT" || code === "ENOTDIR") {
 			return { principal: options.principal, projects: [], workspaceViews: [] };
 		}
 		throw new MemoryIdentityStorageError(`无法读取记忆身份注册表：${options.filePath}`, { cause: error });

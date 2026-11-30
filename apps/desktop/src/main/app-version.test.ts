@@ -23,6 +23,7 @@ describe("getAppVersion", () => {
 
 	it("开发环境回退到 Desktop package.json 版本", () => {
 		electronState.isPackaged = false;
+		electronState.version = "0.0.0";
 		const version = getAppVersion();
 		expect(version).toMatch(/^\d+\.\d+\.\d+/);
 		expect(version).not.toBe("0.0.0");
