@@ -317,7 +317,7 @@ async function readSessionHistoryInfo(sessionPath: string, fallbackCwd: string):
 	if (!summary.sessionId || !isCanonicalConversationPath(path, summary.sessionId)) {
 		throw new Error(`Unsupported native conversation file: ${path}`);
 	}
-	const modifiedAt = summary.lastMessage?.timestamp ?? fileStat.mtimeMs;
+	const modifiedAt = summary.lastMessage?.timestamp ?? Math.floor(fileStat.mtimeMs);
 	return {
 		id: summary.sessionId,
 		path,

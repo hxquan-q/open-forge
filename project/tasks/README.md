@@ -461,3 +461,4 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 - 并行批次启动前运行 `bun run worktree:check --all`；检查报告 scope 冲突时先缩小范围或登记冲突，再创建 Worktree。
 - `bun run worktree:status` 用于确认真实 Git Worktree 状态；若与 Task frontmatter 不一致，先找 Owner 核实，不移动、覆盖或清理可能含有工作的 Worktree。
 - Task 与 Project 索引检查会由 `bun run check` 执行；集成前另运行 `bun run worktree:check --task TASK-xxxx`。
+| `TASK-0569` | `in_progress` | — | [打包 Desktop Host 端口修复](TASK-0569-desktop-host-port-dom-adapter.md)：修复实机新会话 Host 端口与空会话目录失败。 |
