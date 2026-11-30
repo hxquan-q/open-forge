@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { quoteShellArgument } from "./remote-command.js";
 import {
 	buildListListeningPortsCommand,
 	buildProcessInfoCommand,
@@ -227,11 +228,15 @@ describe.skipIf(process.platform === "win32")("终止进程", () => {
 	});
 
 	it("不理 SIGTERM 的进程报「还活着」，SIGKILL 才收得掉", async () => {
-		const root = mkdtempSync(join(tmpdir(), "vetta-terminate-"));
+		const root = mkdtempSync(join(tmpdir(), "vetta terminate-"));
 		const ready = join(root, "ready");
-		const child = spawn("/bin/sh", ["-c", `trap '' TERM; : > ${ready}; while :; do sleep 0.05; done`], {
-			stdio: "ignore",
-		});
+		const child = spawn(
+			"/bin/sh",
+			["-c", `trap '' TERM; : > ${quoteShellArgument(ready)}; while :; do sleep 0.05; done`],
+			{
+				stdio: "ignore",
+			},
+		);
 		const pid = child.pid ?? 0;
 		try {
 			await vi.waitFor(() => expect(existsSync(ready)).toBe(true));
