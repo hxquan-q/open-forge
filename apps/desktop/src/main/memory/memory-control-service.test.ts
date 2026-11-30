@@ -1,5 +1,5 @@
 // Modified by The Open Forge contributors.
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FIXTURE_PROJECT_SCOPE, FIXTURE_USER_SCOPE } from "@vetta/runtime-memory/fixtures";
@@ -40,14 +40,17 @@ afterEach(async () => {
 });
 
 describe("记忆控制面服务", () => {
-	it("记忆目录不存在时列表自愈创建空库", async () => {
+	it("记忆目录不存在时列表自愈创建空库，构造不阻断启动", async () => {
+		const memoryDirectory = join(workDir, "missing", "profile-default");
 		const missingService = new MemoryControlService({
-			memoryDirectory: join(workDir, "missing", "profile-default"),
+			memoryDirectory,
 			allowedScopes: [FIXTURE_USER_SCOPE],
 		});
+		expect(existsSync(memoryDirectory)).toBe(false);
 		const result = await missingService.list({ scope: "user" });
 		expect(result.items).toEqual([]);
 		expect(result.hasMore).toBe(false);
+		expect(existsSync(memoryDirectory)).toBe(true);
 	});
 
 	it("分页列表：按 recordedAt 倒序、scope 过滤与 hasMore", async () => {

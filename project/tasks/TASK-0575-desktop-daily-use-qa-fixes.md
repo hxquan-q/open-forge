@@ -1,5 +1,5 @@
 ---
-id: TASK-0570
+id: TASK-0575
 type: task
 status: verifying
 priority: P1
@@ -12,7 +12,7 @@ related_tasks: [TASK-0371, TASK-0376, TASK-0121]
 related_issues: []
 related_bugs: []
 execution: serial
-branch: task/TASK-0570-desktop-daily-use-qa-fixes
+branch: task/TASK-0575-desktop-daily-use-qa-fixes
 worktree: unassigned（主工作区串行）
 base_commit:
 read_paths:
@@ -42,7 +42,9 @@ write_paths:
   - apps/desktop/src/renderer/domains/settings/components/PresetProvidersSection.tsx
   - apps/desktop/src/renderer/domains/settings/components/usePresetProvidersSectionModel.ts
   - apps/desktop/src/renderer/domains/settings/components/usePresetProvidersSectionModel.test.tsx
-  - project/tasks/TASK-0570-desktop-daily-use-qa-fixes.md
+  - apps/desktop/src/main/app-version.test.ts
+  - .github/release-notes/
+  - project/tasks/TASK-0575-desktop-daily-use-qa-fixes.md
   - project/tasks/README.md
 exclusive_paths:
   - apps/desktop/package.json
@@ -59,6 +61,7 @@ exclusive_paths:
   - apps/desktop/src/renderer/domains/settings/components/PresetProvidersSection.tsx
   - apps/desktop/src/renderer/domains/settings/components/usePresetProvidersSectionModel.ts
   - apps/desktop/src/renderer/domains/settings/components/usePresetProvidersSectionModel.test.tsx
+  - apps/desktop/src/main/app-version.test.ts
 depends_on: []
 conflicts_with: []
 integration_status: pending
@@ -81,7 +84,7 @@ updated: 2026-11-30
 
 ## 交付
 
-- 实际修改与验证：Desktop 依赖与 `packaged-native-dependencies` 增加 `better-sqlite3` 解包 staging；`MemoryControlService` 构造时递归创建 memory 目录；新增 `app-version.ts` 供 updater/abilities 共用 dev 版本回退；模型设置 `saveConfig` 返回成功位并弹出错误 toast，本地/预设服务商保存失败不再清空表单或草稿。验证：`bun install`；`bun run test:packaging` 141/141；`bun run test:impact -- <本切片文件>` direct 25/25、related 172/172；`bun run check:quick -- <本切片文件>` 通过；`bun run check` 通过。Fresh `verify:ui` 复验：`/memory` 显示空态且 host log 无 `vetta:memory`/`better-sqlite3` 错误；`/abilities` 无 `Invalid desktop app version`；模型设置保存失败出现 `Save failed / Secure credential storage is unavailable` 且添加服务商表单保留。
-- 评审与集成：本轮为实现 Agent 自审 diff 与门禁证据，未做独立评审；改动在 `task/TASK-0570-desktop-daily-use-qa-fixes` 本地提交，未 push、未开 PR、未集成 `main`/`dev`。
-- 未运行与风险：未制作/实机验证 packaged 产物（仅 dev Fresh UI + packaging 测试）；未改真实 Provider 凭据后端，Linux `safeStorage` 不可用仍会以保存失败提示暴露；QA 中低置信观察（嵌套 `main` landmark、mock 未上报 usage 导致 token 显示 `--`）未改；marketplace 外部源结果仍依赖网络/环境。
+- 实际修改与验证：首轮已合入 PR #71（Desktop 依赖与 packaged-native-dependencies 增加 `better-sqlite3` staging、`app-version.ts` 版本回退、模型设置保存失败 toast 且保留表单/草稿）。本轮评审修补：`MemoryControlService` 改为首次读写前懒创建 memory 目录（构造不再阻断 IPC 注册/启动）；新增 `app-version.test.ts` 覆盖 packaged/dev 版本回退；补 v0.1.6 release-notes fragment；任务 ID 由 TASK-0570 顺延为 TASK-0575 以解除与 TASK-0570-add-project-menu-regression 的索引冲突。验证：定向 vitest 2 文件 10/10；`bun run test:impact` direct 2 文件 10/10、related 1 文件 8/8；`bun run check:quick` 通过；`bun run check` 通过。首轮 Fresh `verify:ui` 复验：`/memory` 空态无 host 错误、`/abilities` 无 `Invalid desktop app version`、模型保存失败 toast 且表单保留。
+- 评审与集成：首轮 PR #71 已合入 xquan；本轮修补在 `task/TASK-0575-desktop-daily-use-qa-fixes` 提交并开 PR，未集成 `main`/`dev`。
+- 未运行与风险：未制作/实机验证 packaged 产物；packaged SQLite worker 从 `app.asar` 加载路径仍缺自动化覆盖（评审已记录为后续项）；未改真实 Provider 凭据后端，Linux `safeStorage` 不可用仍会以保存失败提示暴露；QA 中低置信观察（嵌套 `main` landmark、mock 未上报 usage 导致 token 显示 `--`）未改；marketplace 外部源结果仍依赖网络/环境。
 - 发布：未授权。
