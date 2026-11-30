@@ -98,6 +98,18 @@ node scripts/perf/desktop-scan-compare.mjs --baseline old.json --current new.jso
 
 采集前必须保证 `PATH` 上可用 `rg`；测量显式使用 `--no-config`，避免用户级 ripgrep 配置改变搜索范围；比较器只要求两份报告参数一致；若任一份缺少该参数或参数不一致会拒绝。为消除用户配置污染的不确定性，建议使用同一版本采集脚本重新生成两份报告。比较前会校验运行时、机器平台/CPU/内存、扫描根、关键词、样本数、遍历文件与目录数、`rg` 版本/参数/匹配数一致；任一不一致说明负载不可比，直接拒绝；计数一致仍不能证明文件内容未变，因此趋势对比应使用内容固定的 scan root 夹具。baseline 输出会脱敏主目录路径；跨账号且路径都显示为 `~/...` 时无法区分同名目录，应避免跨账号比较。首轮 `firstMs` 受 OS cache 是否已预热影响，不能可靠代表冷缓存，因此只校验形状、不参与 verdict；趋势只比较 warm rest summary 的遍历与搜索 p50，默认容差 20%，可用 `--tolerance` 调整。回归默认退出 1，`--report-only` 只输出报告。
 
+## Desktop 启动与内存趋势比较
+
+`desktop-resource-compare.mjs` 比较两份 `desktop-baseline.mjs` JSON 报告中的启动耗时和内存 p50，输出 `stable` / `improved` / `regression` verdict：
+
+```bash
+node scripts/perf/desktop-resource-compare.mjs --baseline old.json --current new.json --out compare.json
+```
+
+比较前会校验机器平台/CPU/内存、脚本运行时、进程采样方式、应用形态/路径/Electron 版本、运行次数、会话数、idle/startup 采样参数、隔离环境开关、启动测量方法一致；任一不一致说明测量环境或负载不可比，直接拒绝。两次报告的 commit 预期不同，不参与一致性校验。baseline 输出会脱敏主目录路径；跨账号且应用路径都显示为 `~/...` 时无法区分同名目录，应避免跨账号比较。
+
+启动指标包括实际启动方法的 external/internal p50 与可用的 first-renderer p50；内存指标包括 idle 各进程类型和 total 的 working set p50、平台可用时的 total private bytes p50。`--sessions > 0` 采集的报告还会比较会话状态下的同类内存指标。进程计数不是性能指标：任一类型计数在同一报告多次运行间漂移，或两份报告计数不同，都说明进程负载不可比并拒绝比较。空进程类型的 zero-zero 内存指标不参与 verdict。趋势默认容差 20%，可用 `--tolerance` 调整；回归默认退出 1，`--report-only` 只输出报告。
+
 ## 会话历史增量读取基准
 
 `session-history.bench.mjs` 借鉴 pi-desktop `bench-sessions` 的大会话测量方式，针对 Open Forge native conversation 目录索引、整份解析、缓存命中与 append-only 增量读取输出机器可读 `METRIC` JSON。夹具生成和正确性 oracle 不计入计时；`--holdout` 只改变尺寸与载荷，用于避免按固定夹具调参。
