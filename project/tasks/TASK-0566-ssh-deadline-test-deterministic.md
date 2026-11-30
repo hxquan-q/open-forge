@@ -17,6 +17,7 @@ write_paths:
   - packages/ssh-transport/src/ssh2-runner.test.ts
   - project/bugs/BUG-0215-ssh-deadline-test-wallclock-flake.md
   - project/tasks/TASK-0566-ssh-deadline-test-deterministic.md
+  - .github/release-notes/fragments/v0.1.6/task-0566-ssh-deadline-test-deterministic.md
   - project/bugs/README.md
   - project/tasks/README.md
 exclusive_paths: []
@@ -38,7 +39,7 @@ updated: 2026-11-30
 
 ## 交付
 
-- 实际修改：BUG-0057 用例只在 `runner.run` 的同步 deadline 计算窗口固定 `Date.now`，随后立即恢复时钟；生产实现不变。
-- 验证：`packages/ssh-transport` 定向 27/27 通过；`bun run test:impact -- <changed files>` 通过（ssh-transport 27/27）；完整 `bun run check` 通过。
+- 实际修改：BUG-0057 用例只在 `runner.run` 的同步 deadline 计算窗口固定 `Date.now`，随后立即恢复时钟；生产实现不变；补充缺陷最小复现和 v0.1.6「其他」fragment。
+- 验证：`packages/ssh-transport` 定向 27/27 通过；`bun run test:impact -- <changed files>` 通过（ssh-transport 27/27）；完整 `bun run check` 通过；补充记录后 release notes 定向测试 41/41 通过。
 - 评审与集成：自审确认只改测试时钟控制与项目记录；集成顺序按 xquan 先到先合，焦点表冲突按双方行并集保留。
 - 未运行与风险：未运行实机 SSH 连接；该切片不改变运行时行为。

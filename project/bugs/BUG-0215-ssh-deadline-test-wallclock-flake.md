@@ -18,6 +18,11 @@ updated: 2026-11-30
 - 实际：macOS CI 高负载或时钟粒度下，`linkDeadline()` 记录 `startedAt` 与同步读取 `remainingMs()` 之间可能跨过 1ms，`readyTimeout` 为 239999；测试仍精确要求 240000，导致无关集成 PR 误红。
 - 期望：测试确定性地验证预算来自调用方 deadline，不把真实 wall-clock 的 1ms 递进当成产品行为变化。
 
+## 最小复现
+
+1. 在修复前版本运行 `cd packages/ssh-transport && bun ../../scripts/quality/run-vitest.mjs --run src/ssh2-runner.test.ts`；macOS/高负载机器上重复运行，当 `linkDeadline()` 内两次 `Date.now()` 跨过 1ms 边界时，BUG-0057 用例以 `expected 239999 to be 240000` 失败。
+2. 时钟递进本身可用 `node -e 'const a=Date.now(); let b=a; while((b=Date.now())===a); console.log(b-a)'` 观察；这不是产品行为错误，而是测试把可变的同步 wall-clock 当成常量。
+
 ## 证据
 
 - PR #60 macOS affected unit tests：`packages/ssh-transport/src/ssh2-runner.test.ts` 的 BUG-0057 用例失败，`expected 239999 to be 240000`。
