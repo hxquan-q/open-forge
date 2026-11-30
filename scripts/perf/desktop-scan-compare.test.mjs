@@ -1,7 +1,7 @@
 // Copyright The Open Forge contributors.
 
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -18,6 +18,7 @@ function warmReport(overrides = {}) {
 		schemaVersion: 1,
 		tool: "scripts/perf/desktop-baseline.mjs",
 		units: { time: "ms", memory: "bytes" },
+		tools: { runtime: "node v-test" },
 		machine: {
 			platform: "darwin",
 			osRelease: "25.0.0",
@@ -40,7 +41,7 @@ function warmReport(overrides = {}) {
 				available: true,
 				tool: "rg",
 				version: "14.1.1",
-				arguments: ["--files-with-matches", "--fixed-strings", "-e", "TODO"],
+				arguments: ["--no-config", "--files-with-matches", "--fixed-strings", "-e", "TODO"],
 				matchedFiles: 8,
 				samplesMs: [220, 100, 102],
 				firstRest: { firstMs: 220, restSamplesMs: [100, 102], restSummary: { n: 2, p50: 100, p95: 102 } },
@@ -68,6 +69,19 @@ function withScan(report, walkP50 = undefined, searchP50 = undefined) {
 }
 
 describe("desktop scan compare args", () => {
+	it("rejects overwriting an input report with comparison output", () => {
+		expect(() => parseArgs(["--baseline", "a.json", "--current", "b.json", "--out", "a.json"])).toThrow(
+			"--out must not overwrite --baseline",
+		);
+		const dir = mkdtempSync(join(tmpdir(), "of-compare-out-link-"));
+		tempDirs.push(dir);
+		writeFileSync(join(dir, "base.json"), "{}");
+		symlinkSync(join(dir, "base.json"), join(dir, "linked.json"));
+		expect(() =>
+			parseArgs(["--baseline", join(dir, "base.json"), "--current", "b.json", "--out", join(dir, "linked.json")]),
+		).toThrow("--out must not overwrite --baseline");
+	});
+
 	it("uses a conservative scan-noise tolerance by default", () => {
 		expect(parseArgs(["--baseline", "a.json", "--current", "b.json"])).toMatchObject({
 			baseline: "a.json",
@@ -110,6 +124,10 @@ describe("compareDesktopScanReports", () => {
 		const machine = warmReport();
 		machine.machine = { ...machine.machine, logicalCpuCount: 12 };
 		expect(() => compareDesktopScanReports(warmReport(), machine)).toThrow("machine.logicalCpuCount");
+
+		const runtime = warmReport();
+		runtime.tools.runtime = "node v-other";
+		expect(() => compareDesktopScanReports(warmReport(), runtime)).toThrow("tools.runtime");
 
 		const files = warmReport();
 		files.scan.walk.files = 101;

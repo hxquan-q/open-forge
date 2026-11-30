@@ -38,6 +38,7 @@ describe("scan report contract", () => {
 			expect(scan.walk.firstRest.firstMs).toBe(scan.walk.samplesMs[0]);
 			expect(scan.walk.firstRest.restSamplesMs).toEqual(scan.walk.samplesMs.slice(1));
 			expect(scan.walk.firstRest.restSummary.n).toBe(2);
+			expect(scan.search.arguments).toContain("--no-config");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

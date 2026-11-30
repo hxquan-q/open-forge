@@ -99,6 +99,8 @@ function assertReport(report, label) {
 	}
 	positiveInteger(report.machine.logicalCpuCount, `${label}.machine.logicalCpuCount`);
 	positiveInteger(report.machine.totalMemoryBytes, `${label}.machine.totalMemoryBytes`);
+	assertObject(report.tools, `${label}.tools`);
+	nonEmptyString(report.tools.runtime, `${label}.tools.runtime`);
 	assertObject(report.parameters, `${label}.parameters`);
 	const runs = positiveInteger(report.parameters.runs, `${label}.parameters.runs`);
 	nonEmptyString(report.parameters.scanRoot, `${label}.parameters.scanRoot`);
@@ -135,6 +137,7 @@ function assertSameValue(baseline, current, label) {
 
 function assertSameEnvironment(baseline, current) {
 	for (const key of MACHINE_KEYS) assertSameValue(baseline.machine[key], current.machine[key], `machine.${key}`);
+	assertSameValue(baseline.tools.runtime, current.tools.runtime, "tools.runtime");
 	for (const key of ["runs", "scanRoot", "keyword"]) {
 		assertSameValue(baseline.parameters[key], current.parameters[key], `parameters.${key}`);
 	}
@@ -179,6 +182,7 @@ export function compareDesktopScanReports(baseline, current, { toleranceRatio = 
 		toleranceRatio: tolerance,
 		environment: {
 			machine: Object.fromEntries(MACHINE_KEYS.map((key) => [key, baseline.machine[key]])),
+			runtime: baseline.tools.runtime,
 			scanRoot: baseline.parameters.scanRoot,
 			keyword: baseline.parameters.keyword,
 			runs: baseline.parameters.runs,
