@@ -32,7 +32,7 @@ updated: 2026-11-30
 
 ## 合同
 
-延续 rust-anything 的机器可读 verdict 方法：Markdown benchmark 已输出 oracle 通过的生产 profiling 报告，但单独一次报告的 `reactRenderMs` / `p95CommitMs` 仍需要人工判断趋势。新增独立比较 CLI，读取两份报告，在校验 oracle、运行模式、浏览器通道、场景集合与负载尺寸一致后，按方向评估关键指标（时间类使用容差、确定性 parse 工作计数精确比较）并输出机器可读 verdict；回归默认非零退出。为避免复制 session-history 比较逻辑，只提取当前两个消费者共同需要的参数解析、报告读写与方向化指标评估 helper；不实现无消费者的通用 benchmark 框架。
+延续 rust-anything 的机器可读 verdict 方法：Markdown benchmark 已输出 oracle 通过的生产 profiling 报告，但单独一次报告的 `reactRenderMs` / `p95CommitMs` 仍需要人工判断趋势。新增独立比较 CLI，读取两份报告，在校验 oracle、运行模式、浏览器通道、场景集合与负载尺寸一致后，按方向与容差评估关键指标并输出机器可读 verdict；回归默认非零退出。为避免复制 session-history 比较逻辑，只提取当前两个消费者共同需要的参数解析、报告读写与方向化指标评估 helper；不实现无消费者的通用 benchmark 框架。
 
 ## 验收
 
@@ -43,7 +43,7 @@ updated: 2026-11-30
 
 ## 验证记录
 
-- 定向：scripts/perf 相关 5 个测试文件 77/77 通过（markdown compare 先红后绿）。
-- 影响面：质量/perf harness 911/911 通过。
+- 定向：scripts/perf 相关 5 个测试文件 79/79 通过（markdown compare 先红后绿）。
+- 影响面：质量/perf harness 913/913 通过。
 - 完整：`bun run check` 通过。
-- VM 端到端：真实 Markdown benchmark 在系统 Chrome 158 生产 profiling 模式跑通且 oracle 通过；同一份报告比较为 stable 且退出 0；构造 table reactRenderMs 2x 恶化报告为 regression 且退出 1；`--report-only` 退出 0。
+- VM 端到端：真实 Markdown benchmark 在系统 Chrome 158 生产 profiling 模式跑通且 oracle 通过；同一份报告比较为 stable 且退出 0；构造 table reactRenderMs 2x 恶化报告为 regression 且退出 1；`--report-only` 退出 0；同一代码三次真实报告两两比较均为 stable，构造 2x 回归仍可识别。

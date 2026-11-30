@@ -98,6 +98,12 @@ describe("session history benchmark comparison", () => {
 		expect(() => compareSessionHistoryReports(left, right)).toThrow("fixture.fileSizeBytes");
 	});
 
+	it("rejects zero current session timings as invalid measurements", () => {
+		expect(() => compareSessionHistoryReports(report(), report({ incrementalReadMedianMs: 0 }))).toThrow(
+			"incrementalReadMedianMs current",
+		);
+	});
+
 	it("rejects reports with missing required metrics", () => {
 		const incomplete = report();
 		delete incomplete.metrics.incrementalSpeedup;

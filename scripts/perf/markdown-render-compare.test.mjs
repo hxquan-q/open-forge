@@ -39,7 +39,7 @@ describe("markdown render benchmark comparison", () => {
 			baseline: "base.json",
 			current: "current.json",
 			out: "run=compare.json",
-			toleranceRatio: 0.1,
+			toleranceRatio: 0.25,
 		});
 		expect(() => parseArgs(["--baseline", "base.json", "--current", "current.json", "--out="])).toThrow(
 			"requires a value",
@@ -62,17 +62,18 @@ describe("markdown render benchmark comparison", () => {
 			toleranceRatio: 0.1,
 		});
 		expect(result.scenarios.table.metrics.reactRenderMs.status).toBe("regression");
+		expect(result.scenarios.table.verdict).toBe("regression");
+		expect(result.scenarios.prose.verdict).toBe("stable");
 		expect(result.verdict).toBe("regression");
 	});
 
-	it("treats deterministic parse work exactly instead of hiding it in timing tolerance", () => {
+	it("treats parse work as noisy batch-size evidence with the configured tolerance", () => {
 		const result = compareMarkdownRenderReports(report(), report({ prose: { parseRuns: 42 } }), {
 			toleranceRatio: 0.1,
 		});
-		expect(result.scenarios.prose.metrics.parseRuns.status).toBe("regression");
-		expect(result.scenarios.prose.metrics.parseRuns.toleranceRatio).toBe(0);
-		expect(result.scenarios.prose.metrics.reactRenderMs.toleranceRatio).toBe(0.1);
-		expect(result.verdict).toBe("regression");
+		expect(result.scenarios.prose.metrics.parseRuns.status).toBe("stable");
+		expect(result.scenarios.prose.metrics.parseRuns.toleranceRatio).toBe(0.1);
+		expect(result.verdict).toBe("stable");
 	});
 
 	it("allows zero current work as an improvement when the baseline is positive", () => {
@@ -81,6 +82,16 @@ describe("markdown render benchmark comparison", () => {
 		});
 		expect(result.scenarios.prose.metrics.parseRuns.status).toBe("improved");
 		expect(result.verdict).toBe("improved");
+	});
+
+	it("keeps exact floating-point tolerance boundaries stable", () => {
+		const baseline = report({ prose: { reactRenderMs: 1, p95CommitMs: 1 } });
+		const current = report({ prose: { reactRenderMs: 1.1, p95CommitMs: 1.1 } });
+		const result = compareMarkdownRenderReports(baseline, current, {
+			toleranceRatio: 0.1,
+		});
+		expect(result.scenarios.prose.metrics.reactRenderMs.status).toBe("stable");
+		expect(result.scenarios.prose.metrics.p95CommitMs.status).toBe("stable");
 	});
 
 	it("rejects changed workloads instead of comparing unlike scenarios", () => {

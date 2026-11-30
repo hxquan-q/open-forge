@@ -19,11 +19,11 @@ export function nonNegativeNumber(value, label) {
 	return number;
 }
 
-export function parseCompareArgs(argv) {
+export function parseCompareArgs(argv, { defaultToleranceRatio = 0.1 } = {}) {
 	const options = {
 		baseline: null,
 		current: null,
-		toleranceRatio: 0.1,
+		toleranceRatio: positiveNumber(defaultToleranceRatio, "defaultToleranceRatio"),
 		out: null,
 		reportOnly: false,
 		help: false,
@@ -69,18 +69,21 @@ export function parseCompareArgs(argv) {
 	return options;
 }
 
-export function evaluateMetric({ name, baseline, current, direction, toleranceRatio }) {
+export function evaluateMetric({ name, baseline, current, direction, toleranceRatio, allowZeroCurrent = false }) {
 	const base = positiveNumber(baseline, `${name} baseline`);
-	const now = nonNegativeNumber(current, `${name} current`);
+	const now = allowZeroCurrent
+		? nonNegativeNumber(current, `${name} current`)
+		: positiveNumber(current, `${name} current`);
 	const tolerance = nonNegativeNumber(toleranceRatio, "toleranceRatio");
 	const ratio = (now - base) / base;
+	const effectiveTolerance = tolerance === 0 ? 0 : tolerance + Number.EPSILON * 4;
 	let status = "stable";
 	if (direction === "lower") {
-		if (ratio > tolerance) status = "regression";
-		else if (ratio < -tolerance) status = "improved";
+		if (ratio > effectiveTolerance) status = "regression";
+		else if (ratio < -effectiveTolerance) status = "improved";
 	} else if (direction === "higher") {
-		if (ratio < -tolerance) status = "regression";
-		else if (ratio > tolerance) status = "improved";
+		if (ratio < -effectiveTolerance) status = "regression";
+		else if (ratio > effectiveTolerance) status = "improved";
 	} else {
 		throw new Error(`${name} direction must be lower or higher`);
 	}

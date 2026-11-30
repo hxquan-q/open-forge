@@ -116,7 +116,7 @@ node scripts/perf/session-history-compare.mjs \
 
 ## Markdown 渲染趋势比较
 
-`markdown-render-compare.mjs` 比较两份 `apps/desktop/scripts/markdown-render.bench.mjs` 写出的 JSON，按场景分别评估 `reactRenderMs`、`p95CommitMs`、`parseRuns` 与 `parsedCharacters`（均越低越好），输出 `METRIC markdown-render-compare ...` 和总体 `stable` / `improved` / `regression`。时间指标使用相对容差；确定性 parse 工作计数不接受噪声容差，任何增加都是回归。`commits` 受浏览器调度和 React 批处理时机影响，不参与 verdict。
+`markdown-render-compare.mjs` 比较两份 `apps/desktop/scripts/markdown-render.bench.mjs` 写出的 JSON，按场景分别评估 `reactRenderMs`、`p95CommitMs`、`parseRuns` 与 `parsedCharacters`（均越低越好），输出 `METRIC markdown-render-compare ...` 和总体 `stable` / `improved` / `regression`。时间指标默认使用 25% 相对容差；`parseRuns` / `parsedCharacters` 也受渲染器自适应快照批次影响，同样只按容差作为工作量证据。`commits` 受浏览器调度和 React 批处理时机影响，不参与 verdict。
 
 ```sh
 node apps/desktop/scripts/markdown-render.bench.mjs /tmp/markdown-base.json

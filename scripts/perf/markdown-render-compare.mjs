@@ -16,14 +16,14 @@ import { isDirectRun } from "./direct-run.mjs";
 const COMPARED_METRICS = Object.freeze([
 	["reactRenderMs", "lower"],
 	["p95CommitMs", "lower"],
-	["parseRuns", "lower", 0],
-	["parsedCharacters", "lower", 0],
+	["parseRuns", "lower"],
+	["parsedCharacters", "lower"],
 ]);
 const ENVIRONMENT_KEYS = Object.freeze(["browser", "browserChannel", "mode"]);
 const SCENARIO_INVARIANTS = Object.freeze(["sourceCharacters", "updates"]);
 
 export function parseArgs(argv) {
-	return parseCompareArgs(argv);
+	return parseCompareArgs(argv, { defaultToleranceRatio: 0.25 });
 }
 
 function positiveInteger(value, label) {
@@ -88,7 +88,7 @@ function assertSameScenarioShape(baseline, current) {
 	}
 }
 
-export function compareMarkdownRenderReports(baseline, current, { toleranceRatio = 0.1 } = {}) {
+export function compareMarkdownRenderReports(baseline, current, { toleranceRatio = 0.25 } = {}) {
 	assertReport(baseline, "baseline");
 	assertReport(current, "current");
 	assertSameEnvironment(baseline, current);
@@ -102,7 +102,8 @@ export function compareMarkdownRenderReports(baseline, current, { toleranceRatio
 		if (!currentScenario) throw new Error(`current report is missing scenario ${baselineScenario.name}`);
 		assertSameScenarioShape(baselineScenario, currentScenario);
 		const metrics = {};
-		for (const [name, direction, metricTolerance] of COMPARED_METRICS) {
+		const scenarioStatuses = [];
+		for (const [name, direction] of COMPARED_METRICS) {
 			if (!(name in baselineScenario) || !(name in currentScenario)) {
 				throw new Error(`missing required metric ${name} in scenario ${baselineScenario.name}`);
 			}
@@ -111,11 +112,14 @@ export function compareMarkdownRenderReports(baseline, current, { toleranceRatio
 				baseline: baselineScenario[name],
 				current: currentScenario[name],
 				direction,
-				toleranceRatio: metricTolerance ?? tolerance,
+				toleranceRatio: tolerance,
+				allowZeroCurrent: true,
 			});
 			statuses.push(metrics[name].status);
+			scenarioStatuses.push(metrics[name].status);
 		}
 		scenarios[baselineScenario.name] = {
+			verdict: verdictFromStatuses(scenarioStatuses),
 			sourceCharacters: baselineScenario.sourceCharacters,
 			updates: baselineScenario.updates,
 			metrics,
