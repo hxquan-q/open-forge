@@ -44,7 +44,7 @@ updated: 2026-12-01
 
 - 来源与目标：延续 rust-anything profile-first/机器可读 verdict 方法；desktop-baseline 已采集启动、idle 与会话内存，但跨提交仍缺机器可读趋势判定。
 - 输入 → 输出：两份 `desktop-baseline.mjs` JSON → 校验机器、运行时、应用形态、启动参数、启动测量方法与进程计数一致后，输出启动耗时和内存 p50 趋势 verdict。
-- 做 / 不做：复用 `benchmark-compare.mjs` 参数、JSON、指标评估；比较低值更好的启动/内存 p50；进程计数作为负载不变量精确校验；不比较扫描指标（由 TASK-0581 负责）、不要求 commit 相同。
+- 做 / 不做：复用 `benchmark-compare.mjs` 参数、JSON、指标评估；比较低值更好的启动/内存 p50，内存因 POSIX working-set 噪声使用独立更宽容差；进程计数作为负载不变量精确校验；不比较扫描指标（由 TASK-0581 负责）、不要求 commit 相同。
 - Given / When / Then：同机同负载启动 external p50 或内存 p50 超过容差恶化 → regression 且 CLI 默认退出 1；改善超过容差 → improved；否则 stable。
 - 验证：定向先红后绿、perf 影响面、`bun run check`；用合成报告验证 stable/regression/report-only 与环境不一致拒绝。
 - 发布：未授权。

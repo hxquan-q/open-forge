@@ -42,7 +42,31 @@ const PARAMETER_KEYS = Object.freeze([
 const MEMORY_TYPES = Object.freeze([...PROCESS_TYPES, "total"]);
 
 export function parseArgs(argv) {
-	return parseCompareArgs(argv, { defaultToleranceRatio: 0.2 });
+	const rest = [];
+	let memoryToleranceRatio = 0.5;
+	for (let index = 0; index < argv.length; index += 1) {
+		const arg = argv[index];
+		const equalsIndex = arg.indexOf("=");
+		const inline = equalsIndex === -1 ? undefined : arg.slice(equalsIndex + 1);
+		const flag = equalsIndex === -1 ? arg : arg.slice(0, equalsIndex);
+		if (flag !== "--memory-tolerance") {
+			rest.push(arg);
+			continue;
+		}
+		let raw = inline;
+		if (raw === undefined) {
+			index += 1;
+			if (index >= argv.length || argv[index].startsWith("--"))
+				throw new Error("--memory-tolerance requires a value");
+			raw = argv[index];
+		}
+		if (raw.length === 0) throw new Error("--memory-tolerance requires a value");
+		memoryToleranceRatio = Number(raw);
+		if (!Number.isFinite(memoryToleranceRatio) || memoryToleranceRatio <= 0) {
+			throw new Error("--memory-tolerance must be a positive finite number");
+		}
+	}
+	return { ...parseCompareArgs(rest, { defaultToleranceRatio: 0.2 }), memoryToleranceRatio };
 }
 
 function assertStringArray(value, label) {
@@ -265,7 +289,11 @@ function compareRequiredMetric(metrics, statuses, baseline, current, key, name, 
 	statuses.push(metrics[name].status);
 }
 
-export function compareDesktopResourceReports(baseline, current, { toleranceRatio = 0.2 } = {}) {
+export function compareDesktopResourceReports(
+	baseline,
+	current,
+	{ toleranceRatio = 0.2, memoryToleranceRatio = 0.5 } = {},
+) {
 	assertReport(baseline, "baseline");
 	assertReport(current, "current");
 	assertSameEnvironment(baseline, current);
@@ -277,6 +305,7 @@ export function compareDesktopResourceReports(baseline, current, { toleranceRati
 		}
 	}
 	const tolerance = positiveNumber(toleranceRatio, "toleranceRatio");
+	const memoryTolerance = positiveNumber(memoryToleranceRatio, "memoryToleranceRatio");
 	const method = startupMethod(baseline, "baseline");
 	const metrics = {};
 	const statuses = [];
@@ -315,7 +344,7 @@ export function compareDesktopResourceReports(baseline, current, { toleranceRati
 			current,
 			`idle.${type}.workingSetBytes`,
 			metricName("idle", type, "WorkingSetP50Bytes"),
-			tolerance,
+			memoryTolerance,
 		);
 	}
 	compareOptionalMetric(
@@ -325,7 +354,7 @@ export function compareDesktopResourceReports(baseline, current, { toleranceRati
 		current,
 		"idle.total.privateBytes",
 		"idleTotalPrivateP50Bytes",
-		tolerance,
+		memoryTolerance,
 	);
 	if (baseline.parameters.sessions > 0) {
 		for (const type of MEMORY_TYPES) {
@@ -336,7 +365,7 @@ export function compareDesktopResourceReports(baseline, current, { toleranceRati
 				current,
 				`sessions.${type}.workingSetBytes`,
 				metricName("sessions", type, "WorkingSetP50Bytes"),
-				tolerance,
+				memoryTolerance,
 			);
 		}
 		compareOptionalMetric(
@@ -346,12 +375,13 @@ export function compareDesktopResourceReports(baseline, current, { toleranceRati
 			current,
 			"sessions.total.privateBytes",
 			"sessionsTotalPrivateP50Bytes",
-			tolerance,
+			memoryTolerance,
 		);
 	}
 	return {
 		verdict: verdictFromStatuses(statuses),
 		toleranceRatio: tolerance,
+		memoryToleranceRatio: memoryTolerance,
 		environment: {
 			machine: Object.fromEntries(MACHINE_KEYS.map((key) => [key, baseline.machine[key]])),
 			runtime: baseline.tools.runtime,
@@ -368,7 +398,7 @@ export function compareDesktopResourceReports(baseline, current, { toleranceRati
 }
 
 function usage() {
-	return "node scripts/perf/desktop-resource-compare.mjs --baseline base.json --current current.json [--tolerance 0.2] [--out compare.json] [--report-only]";
+	return "node scripts/perf/desktop-resource-compare.mjs --baseline base.json --current current.json [--tolerance 0.2] [--memory-tolerance 0.5] [--out compare.json] [--report-only]";
 }
 
 if (isDirectRun(import.meta.url)) {
@@ -380,7 +410,10 @@ if (isDirectRun(import.meta.url)) {
 		}
 		const baseline = await readJsonReport(options.baseline, "baseline");
 		const current = await readJsonReport(options.current, "current");
-		const result = compareDesktopResourceReports(baseline, current, { toleranceRatio: options.toleranceRatio });
+		const result = compareDesktopResourceReports(baseline, current, {
+			toleranceRatio: options.toleranceRatio,
+			memoryToleranceRatio: options.memoryToleranceRatio,
+		});
 		if (options.out) await writeJsonReport(options.out, result);
 		console.log(`METRIC desktop-resource-compare ${JSON.stringify(result)}`);
 		if (result.verdict === "regression" && !options.reportOnly) process.exit(1);

@@ -115,6 +115,17 @@ function replaceMetric(report, key, value) {
 	return result;
 }
 
+function scaleMemoryMetrics(report, prefix, ratio) {
+	const result = structuredClone(report);
+	for (const key of Object.keys(result.summary.summary)) {
+		if (!key.startsWith(`${prefix}.`) || (!key.endsWith("workingSetBytes") && !key.endsWith("privateBytes")))
+			continue;
+		for (const run of result.runs) run.metrics[key] = Math.round(run.metrics[key] * ratio);
+		result.summary.summary[key] = summary(3, Math.round(result.summary.summary[key].p50 * ratio));
+	}
+	return result;
+}
+
 function withoutMetric(report, key) {
 	const result = structuredClone(report);
 	for (const run of result.runs) delete run.metrics[key];
@@ -136,13 +147,20 @@ describe("desktop resource compare args", () => {
 		).toThrow("--out must not overwrite --baseline");
 	});
 
-	it("uses a conservative resource-noise tolerance by default", () => {
+	it("uses conservative timing and memory noise tolerances by default", () => {
 		expect(parseArgs(["--baseline", "a.json", "--current", "b.json"])).toMatchObject({
 			baseline: "a.json",
 			current: "b.json",
 			toleranceRatio: 0.2,
+			memoryToleranceRatio: 0.5,
 			reportOnly: false,
 		});
+		expect(parseArgs(["--baseline", "a.json", "--current", "b.json", "--memory-tolerance", "0.6"])).toMatchObject({
+			memoryToleranceRatio: 0.6,
+		});
+		expect(() => parseArgs(["--baseline", "a.json", "--current", "b.json", "--memory-tolerance"])).toThrow(
+			"--memory-tolerance requires a value",
+		);
 	});
 });
 
@@ -155,18 +173,28 @@ describe("compareDesktopResourceReports", () => {
 		expect(result.metrics.idleTotalWorkingSetP50Bytes.status).toBe("stable");
 	});
 
+	it("keeps moderate working-set noise stable while startup timing remains strict", () => {
+		const memoryNoisy = scaleMemoryMetrics(resourceReport(), "idle", 1.28);
+		expect(compareDesktopResourceReports(resourceReport(), memoryNoisy).verdict).toBe("stable");
+
+		const startup = replaceMetric(resourceReport(), `startup.${STARTUP_METHOD}.externalMs`, 1250);
+		expect(compareDesktopResourceReports(resourceReport(), startup).metrics.startupExternalP50Ms.status).toBe(
+			"regression",
+		);
+	});
+
 	it("reports regression when startup or memory worsens beyond tolerance", () => {
 		const startup = replaceMetric(resourceReport(), `startup.${STARTUP_METHOD}.externalMs`, 1250);
 		expect(compareDesktopResourceReports(resourceReport(), startup).verdict).toBe("regression");
 
-		const memory = replaceMetric(resourceReport(), "idle.total.workingSetBytes", 625_000_000);
+		const memory = scaleMemoryMetrics(resourceReport(), "idle", 1.6);
 		const result = compareDesktopResourceReports(resourceReport(), memory);
 		expect(result.metrics.idleTotalWorkingSetP50Bytes.status).toBe("regression");
 		expect(result.verdict).toBe("regression");
 	});
 
 	it("reports improvement when a compared median improves beyond tolerance", () => {
-		const current = replaceMetric(resourceReport(), "idle.total.workingSetBytes", 350_000_000);
+		const current = scaleMemoryMetrics(resourceReport(), "idle", 0.4);
 		const result = compareDesktopResourceReports(resourceReport(), current);
 		expect(result.metrics.idleTotalWorkingSetP50Bytes.status).toBe("improved");
 		expect(result.verdict).toBe("improved");
@@ -296,7 +324,7 @@ describe("desktop resource compare cli", () => {
 		const dir = mkdtempSync(join(tmpdir(), "of-resource-regression-"));
 		tempDirs.push(dir);
 		const cli = copyCli(dir);
-		const regressionReport = replaceMetric(resourceReport(), "idle.total.workingSetBytes", 700_000_000);
+		const regressionReport = scaleMemoryMetrics(resourceReport(), "idle", 1.8);
 		const [baselinePath, currentPath] = writeReports(dir, resourceReport(), regressionReport);
 		const regression = spawnSync(process.execPath, [cli, "--baseline", baselinePath, "--current", currentPath], {
 			encoding: "utf8",

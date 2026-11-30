@@ -108,7 +108,7 @@ node scripts/perf/desktop-resource-compare.mjs --baseline old.json --current new
 
 比较前会校验机器平台/CPU/内存、脚本运行时、进程采样方式、应用形态/路径/Electron 版本、运行次数、会话数、idle/startup 采样参数、隔离环境开关、启动测量方法一致；任一不一致说明测量环境或负载不可比，直接拒绝。两次报告的 commit 预期不同，不参与一致性校验。baseline 输出会脱敏主目录路径；跨账号且应用路径都显示为 `~/...` 时无法区分同名目录，应避免跨账号比较。
 
-启动指标包括实际启动方法的 external/internal p50 与可用的 first-renderer p50；内存指标包括 idle 各进程类型和 total 的 working set p50、平台可用时的 total private bytes p50。`--sessions > 0` 采集的报告还会比较会话状态下的同类内存指标。进程计数不是性能指标：任一类型计数在同一报告多次运行间漂移，或两份报告计数不同，都说明进程负载不可比并拒绝比较。空进程类型的 zero-zero 内存指标不参与 verdict。趋势默认容差 20%，可用 `--tolerance` 调整；回归默认退出 1，`--report-only` 只输出报告。
+启动指标包括实际启动方法的 external/internal p50 与可用的 first-renderer p50；内存指标包括 idle 各进程类型和 total 的 working set p50、平台可用时的 total private bytes p50。`--sessions > 0` 采集的报告还会比较会话状态下的同类内存指标。进程计数不是性能指标：任一类型计数在同一报告多次运行间漂移，或两份报告计数不同，都说明进程负载不可比并拒绝比较。空进程类型的 zero-zero 内存指标不参与 verdict。启动耗时趋势默认容差 20%，可用 `--tolerance` 调整。POSIX 的 working set 包含共享页且受系统内存状态影响，内存趋势默认使用更宽的 50% 容差，可用 `--memory-tolerance` 调整；该容差只表示噪声容忍，不是性能承诺。回归默认退出 1，`--report-only` 只输出报告。
 
 ## 会话历史增量读取基准
 
