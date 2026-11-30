@@ -18,6 +18,8 @@ function createRemoteRepository(): string {
 	return root;
 }
 
+vi.setConfig({ testTimeout: 20_000 });
+
 const limits = { env: undefined, timeoutMs: 20_000, maxBufferBytes: 1024 * 1024 };
 
 // 回环 SSH 顶替脚本是 /bin/sh POSIX shell，win32 下无 shebang 执行与合法远端 POSIX 路径。
