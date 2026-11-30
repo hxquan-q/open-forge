@@ -98,15 +98,42 @@ process.env.VETTA_HOME = process.env.VETTA_HOME ?? path.join(homedir(), configDi
  * Seed a deterministic local provider in the isolated E2E home; no network or paid
  * provider is needed because the harness only exercises Host transport/session setup.
  */
+function expandE2eHomeDirectory(value: string): string {
+	if (value === "~") return homedir();
+	if (value.startsWith("~/") || value.startsWith("~\\")) return path.join(homedir(), value.slice(2));
+	return value;
+}
+
+function readExistingModelsConfig(modelsPath: string): Record<string, unknown> {
+	try {
+		const parsed: unknown = JSON.parse(readFileSync(modelsPath, "utf8"));
+		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
+	} catch {
+		// 不存在或损坏的 E2E 配置按空配置合并，不在这里阻断启动。
+	}
+	return {};
+}
+
 function seedE2eModelConfig(): void {
-	const agentDir = path.join(process.env.VETTA_HOME ?? "", "agent");
+	const configuredAgentDir = process.env.VETTA_CODING_AGENT_DIR;
+	const agentDir = configuredAgentDir
+		? expandE2eHomeDirectory(configuredAgentDir)
+		: path.join(process.env.VETTA_HOME ?? "", "agent");
+	const modelsPath = path.join(agentDir, "models.json");
+	const existing = readExistingModelsConfig(modelsPath);
+	const existingProviders =
+		existing.providers && typeof existing.providers === "object" && !Array.isArray(existing.providers)
+			? (existing.providers as Record<string, unknown>)
+			: {};
 	mkdirSync(agentDir, { recursive: true });
 	writeFileSync(
-		path.join(agentDir, "models.json"),
+		modelsPath,
 		JSON.stringify(
 			{
-				defaultModel: "e2e-provider/e2e-model",
+				...existing,
+				defaultModel: typeof existing.defaultModel === "string" ? existing.defaultModel : "e2e-provider/e2e-model",
 				providers: {
+					...existingProviders,
 					"e2e-provider": {
 						baseUrl: "http://127.0.0.1:9/v1",
 						api: "openai-responses",
