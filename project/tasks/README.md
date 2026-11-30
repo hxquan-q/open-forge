@@ -31,6 +31,8 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
 | `TASK-0553` | `verifying` | — | [McpAppSurface ready 测试竞态修复](TASK-0553-mcp-app-ready-test-flake.md)：先同步 listener 就绪再验证 origin 拒绝，消除 effect 挂载偶红。 |
+| `TASK-0555` | `verifying` | — | [命令退出 flush 宽限期修正](TASK-0555-command-exit-flush-grace.md)：扩大 close 宽限预算，兼顾高负载 CI 输出保留与 daemon 有界返回。 |
+| `TASK-0554` | `verifying` | — | [远程命令测试超时预算修复](TASK-0554-remote-command-test-timeout.md)：测试超时与 20 秒命令预算对齐，消除 macOS CI 高负载误红。 |
 | `TASK-0552` | `verifying` | — | [命令工具退出边界输出保留修复](TASK-0552-command-output-flush.md)：修复 exit/close 竞态导致短输出丢失，保持 daemon 管道有界返回。 |
 | `TASK-0550` | `verifying` | — | [macOS installed-package-root 路径比较](TASK-0550-macos-installed-package-root-test.md)：测试按 realpath 比较同一路径，消除 macOS `/var` 符号链接误红。 |
 | `TASK-0547` | `verifying` | PLAN-0032 | [预设认领缺口收口](TASK-0547-preset-claim-gaps.md)：改写移植上游 69edb1958 余量——成员解析排除自建、认领可信度分级与去重。 |
@@ -167,7 +169,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0355` | `verifying` | PLAN-0020 | [启动paint与超时分流及阶段观测](TASK-0355-startup-paint-observation.md) |
 | `TASK-0354` | `verifying` | PLAN-0020 | [远端会话资源加载去重与有界等待](TASK-0354-remote-resource-initialization.md) |
 | `TASK-0353` | `verifying` | PLAN-0020 | [消息历史与live合并身份去重及可读诊断](TASK-0353-conversation-identity-reconciliation.md) |
-| `TASK-0352` | `blocked` | PLAN-0020 | [Windows沙箱制品完整性与运行时定位](TASK-0352-windows-sandbox-artifact-repair.md) |
+| `TASK-0352` | `verifying` | PLAN-0020 | [Windows沙箱制品完整性与运行时定位](TASK-0352-windows-sandbox-artifact-repair.md)：恢复固定受控 release 供应链，钉死 hash/commit 并做能力探针。 |
 | `TASK-0351` | `verifying` | PLAN-0006 | [点选元素后与 Agent 对话并改页面](TASK-0351-browser-element-agent-edit.md) |
 | `TASK-0349` | `verifying` | — | [完善会话管理闭环：项目会话导出、导入后即时可见与反馈体验](TASK-0349-session-management-export-import.md) |
 | `TASK-0341` | `verifying` | — | [浏览器运行时探测缓存与并发去重](TASK-0341-browser-runtime-probe-cache.md) |
