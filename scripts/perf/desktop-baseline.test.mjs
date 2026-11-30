@@ -1,8 +1,8 @@
 // Copyright The Open Forge contributors.
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, constants, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
 	createIsolatedEnv,
@@ -11,6 +11,22 @@ import {
 	registerTerminationHandlers,
 	summarizeFirstRestSamples,
 } from "./desktop-baseline.mjs";
+
+function commandOnPath(command) {
+	const extensions = process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM").split(";") : [""];
+	for (const directory of (process.env.PATH ?? "").split(delimiter)) {
+		if (!directory) continue;
+		for (const extension of extensions) {
+			try {
+				accessSync(join(directory, `${command}${extension}`), constants.X_OK);
+				return true;
+			} catch {
+				// 继续检查 PATH 中的其他扩展或目录。
+			}
+		}
+	}
+	return false;
+}
 
 describe("scan first/rest summary", () => {
 	it("keeps the first sample separate from subsequent steadier samples", () => {
@@ -38,8 +54,13 @@ describe("scan report contract", () => {
 			expect(scan.walk.firstRest.firstMs).toBe(scan.walk.samplesMs[0]);
 			expect(scan.walk.firstRest.restSamplesMs).toEqual(scan.walk.samplesMs.slice(1));
 			expect(scan.walk.firstRest.restSummary.n).toBe(2);
-			if (scan.search.available) expect(scan.search.arguments).toContain("--no-config");
-			else expect(scan.search.reason).toContain("rg was not found");
+			if (commandOnPath("rg")) {
+				expect(scan.search.available).toBe(true);
+				expect(scan.search.arguments).toContain("--no-config");
+			} else {
+				expect(scan.search.available).toBe(false);
+				expect(scan.search.reason).toContain("rg was not found");
+			}
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -53,10 +74,12 @@ describe("scan report contract", () => {
 			writeFileSync(join(root, "ripgrep.conf"), "--glob\n!needle.txt\n");
 			process.env.RIPGREP_CONFIG_PATH = join(root, "ripgrep.conf");
 			const scan = measureScan(root, 3, "TODO");
-			if (!scan.search.available) {
+			if (!commandOnPath("rg")) {
+				expect(scan.search.available).toBe(false);
 				expect(scan.search.reason).toContain("rg was not found");
 				return;
 			}
+			expect(scan.search.available).toBe(true);
 			expect(scan.search.matchedFiles).toBe(1);
 		} finally {
 			if (previousConfig === undefined) delete process.env.RIPGREP_CONFIG_PATH;
