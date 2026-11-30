@@ -1,8 +1,39 @@
 // Copyright The Open Forge contributors.
 /** benchmark 趋势比较共享 helper；只承载当前 compare CLI 共同需要的参数、数值与 JSON 报告逻辑。 */
+import { statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { realpathOrSelf } from "./direct-run.mjs";
+
+export function assertPlainObject(value, label) {
+	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label} must be an object`);
+	return value;
+}
+
+export function nonEmptyString(value, label) {
+	if (typeof value !== "string" || value.length === 0) throw new Error(`${label} must be a non-empty string`);
+	return value;
+}
+
+export function positiveInteger(value, label) {
+	if (!Number.isSafeInteger(value) || value < 1) throw new Error(`${label} must be a positive integer`);
+	return value;
+}
+
+export function nonNegativeInteger(value, label) {
+	if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${label} must be a non-negative integer`);
+	return value;
+}
+
+export function assertSameValue(baseline, current, label) {
+	if (baseline !== current) {
+		throw new Error(`${label} differs: baseline=${String(baseline)} current=${String(current)}`);
+	}
+}
+
+export function assertSameArray(baseline, current, label) {
+	assertSameValue(JSON.stringify(baseline), JSON.stringify(current), label);
+}
 
 export function finiteNumber(value, label) {
 	if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${label} must be a finite number`);
@@ -73,12 +104,26 @@ export function parseCompareArgs(argv, { defaultToleranceRatio = 0.1 } = {}) {
 			const real = realpathOrSelf(resolve(path));
 			return process.platform === "win32" ? real.toLowerCase() : real;
 		};
-		const out = normalize(options.out);
+		const sameFile = (left, right) => {
+			if (normalize(left) === normalize(right)) return true;
+			try {
+				const leftStat = statSync(left);
+				const rightStat = statSync(right);
+				return (
+					leftStat.ino !== 0 &&
+					rightStat.ino !== 0 &&
+					leftStat.dev === rightStat.dev &&
+					leftStat.ino === rightStat.ino
+				);
+			} catch {
+				return false;
+			}
+		};
 		for (const [flag, input] of [
 			["--baseline", options.baseline],
 			["--current", options.current],
 		]) {
-			if (input && out === normalize(input)) throw new Error(`--out must not overwrite ${flag}`);
+			if (input && sameFile(options.out, input)) throw new Error(`--out must not overwrite ${flag}`);
 		}
 	}
 	return options;
