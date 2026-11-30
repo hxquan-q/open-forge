@@ -16,7 +16,7 @@
 使用 `team_delegate_task` 交给 `requirements`：
 
 - 有实体表单附件时先 `entity-form-attachment-parsing`，再把可见结构/原始字段与用户需求交给 `requirements-design-to-delivery`；没有附件直接需求闭环。
-- 需求闭环确定字段规格时调用 `form-field-specification-and-base-data`；原件标记是输入证据，统一规格是输出。F# 只作非展示关联标识。
+- 需求闭环确定字段规格时调用 `form-field-specification-and-base-data`，先实体语义、后非实体标准类型的两步判定；业务判型与后续实现映射核验分开，具体规则只在该 Skill 维护。原件标记是输入证据，统一规格是输出。F# 只作非展示关联标识。
 - 生命周期仅在需求或已核实项目行为显示状态流转时低优先级触发；明确新增/修改表单操作审计时才调用 `operation-audit-domain`。
 - 电子签先确认字段规格；最终清单含 `signature` 且本次明确要求新增/修改电子签功能，才派开发调用实现 Skill。只有一项成立不调用，缺规格先补。
 

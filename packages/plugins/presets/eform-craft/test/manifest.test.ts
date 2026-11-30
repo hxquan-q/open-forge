@@ -325,6 +325,54 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 		expect(requirements).toContain("form-field-specification-and-base-data");
 	});
 
+	it("routes requirements through the entity gate before assigning non-entity standard types", async () => {
+		const manifest = await readManifest();
+		const agent = manifest.agent!.agents!.find((item) => item.id === "requirements")!;
+		const prompt = await readPluginFile(agent.systemPromptPath!);
+		const skill = await readSkill("form-field-specification-and-base-data");
+		const first = skill.indexOf("## 第一步：实体判定门");
+		const second = skill.indexOf("## 第二步：标准类型分配");
+		expect(first).toBeGreaterThanOrEqual(0);
+		expect(second).toBeGreaterThan(first);
+		for (const marker of [
+			"每个字段（包括明细行字段）",
+			"只有确认不是实体引用的字段才进入第二步",
+			"单属性引用仍是实体引用",
+			"介质形态不是类型证据",
+			"同一实体的多个属性",
+			"不因缺少编码列而降为文本",
+			"保留前导零",
+		])
+			expect(skill).toContain(marker);
+		expect(prompt).toContain("先过实体判定门，再给非实体字段分配标准类型");
+		expect(prompt).toContain("原型沿用同一字段规格");
+		expect(await readSkill("requirements-design-to-delivery")).toContain("两步判定");
+		expect(await readPluginFile("agent/workflows/studio.md")).toContain("两步判定");
+	});
+
+	it("separates semantic field typing from verified implementation mapping without demo fallback types", async () => {
+		const skill = await readSkill("form-field-specification-and-base-data");
+		for (const marker of [
+			"Schema 核验不是两步判型的前置条件",
+			"语义不确定时标待确认",
+			"目标类型待验证",
+			"不把不确定字段强行定为 object 或 string",
+			"不假设所有引用都存整个对象",
+			"不凭属性标签相似擅自合并字段或删除已有列",
+			"classXxx",
+			"BigDecimal",
+			"Integer",
+			"BigInt",
+			"Boolean",
+			"signature",
+			"只读授权",
+		])
+			expect(skill).toContain(marker);
+		expect(skill).toContain("品名 | 物料实体引用");
+		expect(skill).toContain("批号 | 非实体纯编码 | string");
+		expect(skill).toContain("不把原型虚构对象形状当作正式 API 合同");
+	});
+
 	it("documents each conditional Skill's positive and negative trigger", async () => {
 		const signature = await readSkill("electronic-signature-field-implementation");
 		for (const marker of [

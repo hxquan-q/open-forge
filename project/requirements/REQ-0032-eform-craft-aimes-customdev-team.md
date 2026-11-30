@@ -8,7 +8,7 @@ source: user-request（2026-11-06 AIMES CustomDev 五角色 Agent Team 改造合
 created: 2026-11-06
 updated: 2026-11-30
 related_plan: []
-related_tasks: [TASK-0480, TASK-0561]
+related_tasks: [TASK-0480, TASK-0561, TASK-0562]
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -46,7 +46,7 @@ related_tasks: [TASK-0480, TASK-0561]
 
 - Given 用户提出 AIMES CustomDev 表单二开请求；When Team 开始工作；Then 主控从当前会话上下文识别项目根和 AI workspace 根，先检查现场与项目配置来源，不硬编码本机路径或把未知事实当规则。
 - Given 用户提供实体表单附件；When 需求角色开始规格工作；Then 先解析可见结构和原始字段，再把结果与用户需求交给需求闭环继续澄清；无附件的一般二开不调用附件解析 Skill。
-- Given 字段规格需确认；When 需求闭环处理字段；Then 只输出统一基本类型、经目标表关系核实的 `classXxx` 或独立追加的 `signature`，不并行输出旧 `double`/`object`；F# 仅作非展示关联标识，CustomDev `fieldName` 按实际标准列名核实。
+- Given 字段规格需确认；When 需求闭环处理字段；Then 每字段先判断是否实体引用，只有确认非实体才分标准类型；介质不作类型证据，单属性引用不降为文本，同实体属性保持关联。语义不明标待确认，语义已确认但具体映射未知标目标类型待验证，不以查 Schema 为业务判型前置；正式类型仍用统一基本类型、经目标关系核实的 `classXxx` 或独立追加的 `signature`，不并行输出旧 `double`/`object`。原型共用同一规格，F# 仅非展示关联，CustomDev `fieldName` 及实际实体/属性/API 映射在实现阶段核实，不猜名称或存储结构。
 - Given 生命周期、电子签或操作审计未被需求/项目事实支持；When Agent 规划实现；Then 不默认套用旧演示状态或能力，且仅按各自已确认触发条件调用领域 Skill。
 - Given 用户需求进入实施与验收；When 开发、测试、部署角色执行；Then 以当前 CustomDev 项目合同为事实，严格遵守测试环境、安全、Git 与生产边界，如实记录验证和未执行项。
 - Given 团队成员正常工作；When 主控收到交接或普通技术阻塞；Then 核对任务结果与证据并路由责任角色，不重新解析、实现、测试或部署。

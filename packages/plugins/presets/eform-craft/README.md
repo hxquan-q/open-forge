@@ -38,7 +38,7 @@ SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五�
 | Skill | 主要角色与触发 | 旧 preset 去重 |
 |---|---|---|
 | `entity-form-attachment-parsing` | 需求：仅实体表单附件作为需求来源；先解析再交需求闭环 | 吸收旧 eform/结构模板的可见结构与层级方法，去掉固定生成骨架 |
-| `form-field-specification-and-base-data` | 需求闭环确定字段规格；开发/测试核对 | 取代旧字段目录，统一基本类型/classXxx/signature，不并列旧 double/object |
+| `form-field-specification-and-base-data` | 需求闭环先实体语义、再非实体标准类型的两步判定；原型共用规格，具体实体映射在后续核实 | 统一基本类型/classXxx/signature，不并列旧 double/object，不把查库当业务判型前置 |
 | `form-record-lifecycle` | 需求/开发/测试：低优先级，仅需求/证据有状态流转 | 保留状态建模问题，不默认旧 draft→saved→approved |
 | `electronic-signature-field-implementation` | 开发：最终规格含 signature 且本次明确增改电子签；需求先确认 | 吸收 esign 的领域问题，移除演示身份/组件注入，不承诺合规签署 |
 | `operation-audit-domain` | 需求先确认、开发/测试按范围：仅明确增改审计功能 | 吸收 eaudit 的本记录事件问题，不保留固定五事件/全量快照平台 |
