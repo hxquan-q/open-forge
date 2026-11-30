@@ -11,8 +11,8 @@ related_plan: []
 related_tasks: []
 related_issues: []
 related_bugs: [BUG-0200]
-execution: serial
-branch: task/TASK-0548-batch-queue-review-followup
+execution: parallel
+branch: task/TASK-0548-batch-queue-review-followup-2
 worktree: ../open-forge-pr30
 base_commit: 839b5a6af
 read_paths:
@@ -39,7 +39,7 @@ write_paths:
   - .github/release-notes/v0.1.5.md
 exclusive_paths: []
 depends_on: []
-conflicts_with: []
+conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391, TASK-0556, TASK-0557, TASK-0558]
 integration_status: pending
 created: 2026-11-30
 updated: 2026-11-30
@@ -65,7 +65,7 @@ updated: 2026-11-30
 
 ## 交付
 
-- 实际修改与验证：队列连接组件订阅 `batch-tasks` catalog 并传入模型；`statusLabel`/`relativeTime`/`computeCounts` 迁入 shared，状态文案按分支惰性查译；新增 `queue.title`/`queue.progressTitle`；失败/等待视觉改用 `destructive`/`amber` token，清除搜索补 `aria-label`；`paused` 视图输入保持可选兼容；新增 hook/view、语言切换和仅暂停启动确认测试。已运行：hook 定向 6/6、view 定向 2/2、`bun run test:impact -- <changed files>`（desktop direct 6/6、related 165/165；theme-ui related 2/2）、`bun run check` 全绿。
+- 实际修改与验证：队列连接组件订阅 `batch-tasks` catalog 并传入模型；`statusLabel`/`relativeTime`/`computeCounts` 迁入 shared，状态文案按分支惰性查译；新增 `queue.title`/`queue.progressTitle`；失败/等待视觉改用 `destructive`/`amber` token，清除搜索补 `aria-label`；`paused` 视图输入保持可选兼容；新增 hook/view、语言切换和仅暂停启动确认测试。已运行：hook 定向 7/7、view 定向 3/3、`bun run test:impact -- <changed files>`（desktop direct 6/6、related 165/165；theme-ui related 2/2）、`bun run test:changed --base origin/xquan`（presets/git 109/109、externals/kanban 102/102、theme-ui 298/298、themes/xianxia 1/1、desktop 6899/6899）、`bun run check` 全绿。
 - 评审与集成：初版已合并；Devin Review 6 项发现已在本后续分支修复并完成 triage。已自审 diff，未发现越权写入、密钥、语义回归或未走 i18n 的新增文案；待后续 PR 与 CI 复核。
 - 未运行与风险：未运行实机 `verify:ui:*`（本切片未获明确实机授权）；文案以 catalog/组件测试验证，视觉 token 以静态组件测试验证。
 - 发布：未授权发布；发布说明 fragment 已随本切片更新并重新汇编。
