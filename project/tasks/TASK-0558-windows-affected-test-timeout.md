@@ -16,6 +16,9 @@ read_paths:
 write_paths:
   - .github/workflows/quality.yml
   - scripts/quality/quality-gates.test.mjs
+  - .github/workflows/desktop-release.yml
+  - scripts/quality/desktop-release-workflow.test.mjs
+  - scripts/agents/runner.test.mjs
   - project/tasks/TASK-0558-windows-affected-test-timeout.md
   - project/tasks/README.md
   - project/bugs/BUG-0210-windows-affected-tests-timeout.md
@@ -36,7 +39,7 @@ updated: 2026-11-30
 ## 合同
 
 - 目标：修复 BUG-0210；Windows PR affected tests 在完整桌面影响面下不再被 45 分钟 job timeout 误杀。
-- 做/不做：只调整 Windows matrix job 超时预算与 workflow 合同测试；不改测试选择、worker 并发、断言、产品代码或其他平台预算。
+- 做/不做：调整 Windows matrix job 超时预算，并修复该 PR 暴露的 macOS 质量测试可移植性问题；不改测试选择、worker 并发、产品代码或 Unix 平台预算。
 - Given / When / Then：PR 触发完整 desktop `test:changed`；Windows runner 正常执行超过 45 分钟；job 不因固定 45 分钟上限被取消。
 - 保留：三平台矩阵、fail-fast、PR/manual 触发边界、dev push 轻量预算与 lockfile 缓存合同。
 - 验证：quality-gates 定向测试、test:impact、bun run check。
@@ -44,6 +47,6 @@ updated: 2026-11-30
 
 ## 交付
 
-- 实际修改：Windows affected-test matrix job 改为 90 分钟独立预算，Ubuntu/macOS 保持 45 分钟；质量合同测试锁定该表达式，避免误回退。
-- 验证：`quality-gates.test.mjs` 113/113 通过；`test:impact` 触发 quality 套件 875 通过 / 9 失败，9 个失败均为本机 macOS `/var` vs `/private/var` 路径断言，已在未修改的 xquan 基线复现同文件同数量失败；`bun run check` 通过；`bun run check:quick` 通过。
+- 实际修改：Windows affected-test matrix job 改为 90 分钟独立预算，Ubuntu/macOS 保持 45 分钟；质量合同测试锁定该表达式，避免误回退。同步修复 macOS CI 暴露的 release workflow 空数组展开与 detached review 临时路径 realpath 断言可移植性问题。
+- 验证：`quality-gates.test.mjs` 113/113 通过；`desktop-release-workflow.test.mjs` + `runner.test.mjs` 49/49 通过；`test:impact` 触发 quality 套件 875 通过 / 9 失败，9 个失败均为本机 macOS `/var` vs `/private/var` 路径断言，已在未修改的 xquan 基线复现同文件同数量失败；`bun run check` 通过；`bun run check:quick` 通过。
 - 未运行与风险：未手动触发远端 workflow；90 分钟是纠正错误取消的上限，不缩短 Windows 测试本身耗时，后续可另切分/提速 desktop 影响面。

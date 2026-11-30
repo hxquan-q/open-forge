@@ -6,6 +6,7 @@ import {
 	existsSync,
 	mkdtempSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	statSync,
 	writeFileSync,
@@ -429,7 +430,9 @@ describe("detached review candidate", () => {
 			expect(author.contextId).toBe(repo);
 			expect(author.contextId).not.toBe(candidate);
 		}
-		expect(readFileSync(join(context.store.root, "artifacts", attempt.id, "tmp", "cwd.txt"), "utf8")).toBe(candidate);
+		expect(readFileSync(join(context.store.root, "artifacts", attempt.id, "tmp", "cwd.txt"), "utf8")).toBe(
+			join(realpathSync(dirname(candidate)), basename(candidate)),
+		);
 		expect(git(repo, ["worktree", "list"]).replaceAll("\\", "/")).not.toContain(candidate.replaceAll("\\", "/"));
 		await verifyRun({
 			...context,

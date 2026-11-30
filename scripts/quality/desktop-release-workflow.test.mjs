@@ -630,6 +630,8 @@ describe("Desktop release workflow contracts", () => {
 		expect(workflow).not.toContain('"Vetta ${VERSION}"');
 		expect(workflow).toContain("=~ ^0\\.");
 		expect(workflow).toContain('PRERELEASE_ARGS+=("--prerelease")');
+		// biome-ignore lint/suspicious/noTemplateCurlyInString: asserting the literal workflow shell expression
+		expect(workflow).toContain('${PRERELEASE_ARGS[@]+"${PRERELEASE_ARGS[@]}"}');
 	});
 
 	it("excludes macOS legs from published releases when signing secrets are absent", () => {
