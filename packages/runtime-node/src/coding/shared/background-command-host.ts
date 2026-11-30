@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 export interface BackgroundCommandProcess {
 	stop(): void;
 }
@@ -19,7 +20,7 @@ export interface BackgroundCommandOutput {
 	readonly path: string;
 	append(text: string): void;
 	read(offset: number): string;
-	close(): void;
+	close(): void | Promise<void>;
 }
 
 export interface BackgroundCommandOutputStore {

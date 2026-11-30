@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type {
 	BackgroundCommandHost,
 	BackgroundCommandOutput,
@@ -20,6 +21,7 @@ interface BackgroundCommandTask {
 	readOffset: number;
 	writtenBytes: number;
 	ended: boolean;
+	finalized: boolean;
 	notified: boolean;
 	promoted: boolean;
 	notifyOnlyIfPromoted: boolean;
@@ -70,29 +72,39 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 			clearTimeout(task.outputTimer);
 			task.outputTimer = undefined;
 		}
-		task.output.close();
-		task.snapshot = {
-			...task.snapshot,
-			status: task.stopReason ? "killed" : status,
-			exitCode,
-			endedAt: Date.now(),
-			...(task.stopReason ? { endedBy: task.stopReason } : {}),
-		};
+		const finalize = (): void => {
+			if (task.finalized) return;
+			task.finalized = true;
+			task.snapshot = {
+				...task.snapshot,
+				status: task.stopReason ? "killed" : status,
+				exitCode,
+				endedAt: Date.now(),
+				...(task.stopReason ? { endedBy: task.stopReason } : {}),
+			};
 
-		const waiters = task.waiters.splice(0, task.waiters.length);
-		for (const waiter of waiters) {
-			try {
-				waiter();
-			} catch {
-				// A waiter must not interrupt task finalization.
+			const waiters = task.waiters.splice(0, task.waiters.length);
+			for (const waiter of waiters) {
+				try {
+					waiter();
+				} catch {
+					// A waiter must not interrupt task finalization.
+				}
 			}
-		}
 
-		emit({ type: "task_ended", task: { ...task.snapshot } });
-		const shouldNotify = !task.notifyOnlyIfPromoted || task.promoted;
-		if (shouldNotify && !task.notified) {
-			task.notified = true;
-			notifyObservers(notificationListeners, { ...task.snapshot });
+			emit({ type: "task_ended", task: { ...task.snapshot } });
+			const shouldNotify = !task.notifyOnlyIfPromoted || task.promoted;
+			if (shouldNotify && !task.notified) {
+				task.notified = true;
+				notifyObservers(notificationListeners, { ...task.snapshot });
+			}
+		};
+		try {
+			const closing = task.output.close();
+			if (closing === undefined) finalize();
+			else void closing.then(finalize, finalize);
+		} catch {
+			finalize();
 		}
 	};
 
@@ -155,6 +167,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 				readOffset: 0,
 				writtenBytes: 0,
 				ended: false,
+				finalized: false,
 				notified: false,
 				promoted: false,
 				notifyOnlyIfPromoted: options.notifyOnlyIfPromoted ?? false,
@@ -181,7 +194,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		async wait(taskId, options) {
 			const task = tasks.get(taskId);
 			if (!task) throw new Error(`Background task "${taskId}" not found.`);
-			if (task.ended) return { stillRunning: false, snapshot: { ...task.snapshot } };
+			if (task.finalized) return { stillRunning: false, snapshot: { ...task.snapshot } };
 			if (options.signal?.aborted) {
 				stop(taskId);
 				throw new Error("aborted");
@@ -215,7 +228,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 				timer = setTimeout(() => settle(true), Math.max(0, options.maxMs));
 				task.waiters.push(onEnd);
 				options.signal?.addEventListener("abort", onAbort, { once: true });
-				if (task.ended) settle(false);
+				if (task.finalized) settle(false);
 			});
 		},
 		get(taskId) {
@@ -228,7 +241,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		clearFinished() {
 			let cleared = 0;
 			for (const [taskId, task] of tasks) {
-				if (!task.ended) continue;
+				if (!task.finalized) continue;
 				tasks.delete(taskId);
 				cleared += 1;
 			}
@@ -255,13 +268,13 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		async shutdown() {
 			const completions: Promise<void>[] = [];
 			for (const [id, task] of tasks) {
-				if (task.ended) continue;
+				if (task.finalized) continue;
 				completions.push(
 					new Promise((resolve) => {
 						task.waiters.push(resolve);
 					}),
 				);
-				stop(id, "dispose");
+				if (!task.ended) stop(id, "dispose");
 			}
 			await Promise.all(completions);
 		},

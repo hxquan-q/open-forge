@@ -11,6 +11,7 @@ import type {
 	BackgroundCommandProcessOperations,
 } from "../shared/background-command-host.js";
 import type { ForegroundCommandExecutorOptions } from "../shared/foreground-command-executor.js";
+import { scheduleProcessExitFlushFallback } from "./process-exit-flush.js";
 import { killNodeProcessTree } from "./process-tree.js";
 
 export interface NodeShellCommand {
@@ -119,8 +120,7 @@ function createForegroundOperations(
 					// so fall back to the shell exit after a bounded grace period. The
 					// budget must survive heavily scheduled CI workers, where the next
 					// loop iteration can otherwise exceed a small millisecond timeout.
-					exitFlushHandle = setTimeout(() => resolveOnce(exitCode), 1_000);
-					exitFlushHandle.unref();
+					exitFlushHandle = scheduleProcessExitFlushFallback(() => resolveOnce(exitCode));
 				});
 				child.once("close", (exitCode) => {
 					if (signal?.aborted) rejectOnce(new Error("aborted"));
@@ -173,8 +173,7 @@ function createBackgroundProcessOperations(
 			child.stdout?.on("data", onData);
 			child.stderr?.on("data", onData);
 			child.once("exit", (exitCode) => {
-				exitFlushHandle = setTimeout(() => settleExit(exitCode), 1_000);
-				exitFlushHandle.unref();
+				exitFlushHandle = scheduleProcessExitFlushFallback(() => settleExit(exitCode));
 			});
 			child.once("close", settleExit);
 			child.once("error", settleError);
@@ -196,7 +195,16 @@ const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 			path,
 			append: (text) => stream.write(text),
 			read: (offset) => readFileSync(path).subarray(offset).toString("utf-8"),
-			close: () => stream.end(),
+			close: () =>
+				new Promise<void>((resolve) => {
+					if (stream.closed) {
+						resolve();
+						return;
+					}
+					stream.once("error", () => resolve());
+					stream.once("close", () => resolve());
+					stream.end();
+				}),
 		};
 	},
 };
