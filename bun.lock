@@ -113,6 +113,7 @@
         "@xyflow/react": "^12.10.2",
         "adm-zip": "^0.6.1",
         "ajv": "^8.20.0",
+        "better-sqlite3": "13.0.3",
         "builder-util-runtime": "9.7.0",
         "canvas-confetti": "^1.9.4",
         "chart.js": "^4.5.0",

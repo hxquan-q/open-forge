@@ -40,6 +40,16 @@ afterEach(async () => {
 });
 
 describe("记忆控制面服务", () => {
+	it("记忆目录不存在时列表自愈创建空库", async () => {
+		const missingService = new MemoryControlService({
+			memoryDirectory: join(workDir, "missing", "profile-default"),
+			allowedScopes: [FIXTURE_USER_SCOPE],
+		});
+		const result = await missingService.list({ scope: "user" });
+		expect(result.items).toEqual([]);
+		expect(result.hasMore).toBe(false);
+	});
+
 	it("分页列表：按 recordedAt 倒序、scope 过滤与 hasMore", async () => {
 		for (let i = 0; i < 5; i += 1) {
 			await seed.write(FIXTURE_PROJECT_SCOPE, {

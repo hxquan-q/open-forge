@@ -39,6 +39,7 @@ export class MemoryControlService {
 	private readonly allowedScopes: readonly MemoryScope[];
 
 	constructor(options: { readonly memoryDirectory: string; readonly allowedScopes: readonly MemoryScope[] }) {
+		mkdirSync(options.memoryDirectory, { recursive: true });
 		this.databasePath = join(options.memoryDirectory, "memory.sqlite");
 		this.policyPath = join(options.memoryDirectory, POLICY_FILE);
 		this.allowedScopes = options.allowedScopes;

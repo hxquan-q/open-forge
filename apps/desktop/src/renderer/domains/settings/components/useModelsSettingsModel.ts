@@ -80,7 +80,7 @@ export interface ModelsSettingsModel {
 	providerTestResults: Record<string, ProviderTestResult>;
 	setProviderForm: React.Dispatch<React.SetStateAction<ProviderFormState>>;
 	setModelForm: React.Dispatch<React.SetStateAction<ModelFormState>>;
-	saveConfig: (newConfig: ModelsConfigData) => Promise<void>;
+	saveConfig: (newConfig: ModelsConfigData) => Promise<boolean>;
 	onStartAddProvider: () => void;
 	onCancelAddProvider: () => void;
 	onAddProvider: () => Promise<void>;
@@ -193,16 +193,27 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 		void modelCatalog.revalidate({ sources: ["local"] });
 	}, []);
 
-	const saveConfig = useCallback(async (newConfig: ModelsConfigData) => {
-		setSaving(true);
-		try {
-			await window.vetta.models.set(newConfig);
-			// 刚写过盘，必须绕开 TTL 重新读回主进程规范化后的结果。
-			await modelCatalog.revalidate({ force: true, sources: ["local"] });
-		} finally {
-			setSaving(false);
-		}
-	}, []);
+	const saveConfig = useCallback(
+		async (newConfig: ModelsConfigData): Promise<boolean> => {
+			setSaving(true);
+			try {
+				await window.vetta.models.set(newConfig);
+				// 刚写过盘，必须绕开 TTL 重新读回主进程规范化后的结果。
+				await modelCatalog.revalidate({ force: true, sources: ["local"] });
+				return true;
+			} catch (error) {
+				showToast({
+					variant: "error",
+					title: t("saveFailed"),
+					message: error instanceof Error ? error.message : String(error),
+				});
+				return false;
+			} finally {
+				setSaving(false);
+			}
+		},
+		[t],
+	);
 
 	const providerFormToData = useCallback(() => {
 		const headers = parseHeadersString(providerForm.headers);
@@ -226,7 +237,7 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 	const handleAddProvider = useCallback(async () => {
 		if (!config || !providerForm.name.trim()) return;
 		const name = providerForm.name.trim();
-		await saveConfig({
+		const saved = await saveConfig({
 			...config,
 			providers: {
 				...config.providers,
@@ -236,6 +247,7 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 				},
 			},
 		});
+		if (!saved) return;
 		setAddingProvider(false);
 		setProviderForm({ ...emptyProvider });
 		setExpandedProvider(name);
@@ -261,7 +273,8 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 				...providerData,
 			};
 
-			await saveConfig({ ...config, providers: newProviders });
+			const saved = await saveConfig({ ...config, providers: newProviders });
+			if (!saved) return;
 			clearProviderTests(oldName, nextName);
 			setEditingProvider(null);
 			setProviderForm({ ...emptyProvider });
@@ -279,7 +292,8 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 			const newProviders = { ...config.providers };
 			delete newProviders[name];
 			const defaultModel = config.defaultModel?.startsWith(`${name}/`) ? undefined : config.defaultModel;
-			await saveConfig({ ...config, defaultModel, providers: newProviders });
+			const saved = await saveConfig({ ...config, defaultModel, providers: newProviders });
+			if (!saved) return;
 			clearProviderTests(name);
 			if (expandedProvider === name) setExpandedProvider(null);
 			recordSettingsUsage({ tab: "models", action: "deleted", target: "provider" });
@@ -327,13 +341,14 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 			const provider = config.providers[providerName];
 			if (!provider) return;
 			const models = [...(provider.models || []), formToModelDef(modelForm)];
-			await saveConfig({
+			const saved = await saveConfig({
 				...config,
 				providers: {
 					...config.providers,
 					[providerName]: { ...provider, models },
 				},
 			});
+			if (!saved) return;
 			setAddingModelFor(null);
 			setModelForm({ ...emptyModel });
 			recordSettingsUsage({
@@ -356,7 +371,7 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 			);
 			const oldKey = `${providerName}/${oldModelId}`;
 			const newKey = `${providerName}/${modelForm.id.trim()}`;
-			await saveConfig({
+			const saved = await saveConfig({
 				...config,
 				defaultModel: config.defaultModel === oldKey ? newKey : config.defaultModel,
 				providers: {
@@ -364,6 +379,7 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 					[providerName]: { ...provider, models },
 				},
 			});
+			if (!saved) return;
 			setEditingModel(null);
 			setModelForm({ ...emptyModel });
 			recordSettingsUsage({
@@ -383,7 +399,7 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 			if (!provider) return;
 			const models = (provider.models || []).filter((model) => model.id !== modelId);
 			const modelKey = `${providerName}/${modelId}`;
-			await saveConfig({
+			const saved = await saveConfig({
 				...config,
 				defaultModel: config.defaultModel === modelKey ? undefined : config.defaultModel,
 				providers: {
@@ -391,6 +407,7 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 					[providerName]: { ...provider, models },
 				},
 			});
+			if (!saved) return;
 			recordSettingsUsage({ tab: "models", action: "deleted", target: "model" });
 		},
 		[config, saveConfig],
@@ -401,7 +418,8 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 			if (!config) return;
 			const modelKey = `${providerName}/${modelId}`;
 			const newDefault = config.defaultModel === modelKey ? undefined : modelKey;
-			await saveConfig({ ...config, defaultModel: newDefault });
+			const saved = await saveConfig({ ...config, defaultModel: newDefault });
+			if (!saved) return;
 			if (newDefault) {
 				localStorage.setItem("vetta-selected-model", newDefault);
 			}
@@ -494,7 +512,7 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 			const current = config.providers[name];
 			if (!current || (current.models || []).length === 0) return;
 			void (async () => {
-				await saveConfig({
+				const saved = await saveConfig({
 					...config,
 					defaultModel: config.defaultModel?.startsWith(`${name}/`) ? undefined : config.defaultModel,
 					providers: {
@@ -502,6 +520,7 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 						[name]: { ...current, models: [] },
 					},
 				});
+				if (!saved) return;
 				recordSettingsUsage({ tab: "models", action: "deleted", target: "model", value: "cleared" });
 			})();
 		},
@@ -539,13 +558,14 @@ export function useModelsSettingsModel(): ModelsSettingsModel {
 				setFetchedModels(null);
 				return;
 			}
-			await saveConfig({
+			const saved = await saveConfig({
 				...config,
 				providers: {
 					...config.providers,
 					[providerName]: { ...provider, models: [...(provider.models || []), ...added] },
 				},
 			});
+			if (!saved) return;
 			setFetchedModels(null);
 			recordSettingsUsage({ tab: "models", action: "added", target: "model", value: "fetched" });
 		},

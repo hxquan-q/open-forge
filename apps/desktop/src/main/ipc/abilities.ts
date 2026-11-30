@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+// Modified by The Open Forge contributors.
+import { BrowserWindow, ipcMain } from "electron";
 import type {
 	AbilityInstallMetadata,
 	AbilityInstallOrigin,
@@ -11,6 +12,7 @@ import { DEFAULT_MARKETPLACE_SOURCE_ID } from "../abilities/open-marketplace/off
 import { getOpenMarketplaceManager } from "../abilities/open-marketplace/open-marketplace-manager.js";
 import { listLocalAbilityPresentations } from "../abilities/presentation/local-ability-presentations.js";
 import { recordAppMonitorEvent } from "../app-monitor/app-monitor-service.js";
+import { getAppVersion } from "../app-version.js";
 import { readMcpConfig } from "../mcp/mcp-settings-service.js";
 
 function requireString(value: unknown, field: string): string {
@@ -113,7 +115,7 @@ function parseMcpInstallMetadata(value: unknown): AbilityInstallMetadata | undef
 }
 
 export function registerAbilitiesIpc(): () => void {
-	const openMarketplace = getOpenMarketplaceManager(app.getVersion());
+	const openMarketplace = getOpenMarketplaceManager(getAppVersion());
 	const unsubscribeFromUpdates = openMarketplace.subscribeToUpdates(() => {
 		for (const win of BrowserWindow.getAllWindows()) {
 			if (!win.isDestroyed()) win.webContents.send("vetta:abilities:open-marketplaces-updated");

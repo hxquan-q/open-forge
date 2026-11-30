@@ -3,6 +3,7 @@
 import type { ProviderTestResult } from "@preload/api.js";
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { showToast } from "@shared/store/toast-atoms";
 import { describe, expect, it, vi } from "vitest";
 import type { TFunction } from "i18next";
 import { ModelsProviderRow } from "./ModelsProviderRow";
@@ -25,6 +26,8 @@ vi.mock("@shared/store/model-catalog", async () => {
 		modelCatalog: { revalidate: vi.fn(async () => undefined) },
 	};
 });
+
+vi.mock("@shared/store/toast-atoms", () => ({ showToast: vi.fn() }));
 
 function installVettaApi(overrides: Record<string, unknown> = {}) {
 	const models = {
@@ -166,6 +169,37 @@ describe("useModelsSettingsModel - 从接口拉取模型", () => {
 			},
 		});
 		expect(result.current.fetchedModels).toBeNull();
+	});
+});
+
+describe("useModelsSettingsModel - 保存失败反馈", () => {
+	it("保存服务商失败时提示错误，且不关闭正在填写的表单", async () => {
+		vi.mocked(showToast).mockClear();
+		installVettaApi({
+			set: vi.fn(async () => {
+				throw new Error("Secure credential storage is unavailable");
+			}),
+		});
+		const { result } = renderModel();
+		act(() => {
+			result.current.onStartAddProvider();
+			result.current.setProviderForm({
+				name: "relay-2",
+				baseUrl: "http://relay.local/v1",
+				apiKey: "cmd:echo sk-mock",
+				api: "openai-completions",
+				headers: "",
+				authHeader: false,
+			});
+		});
+		await act(async () => {
+			await result.current.onAddProvider();
+		});
+
+		const toast = vi.mocked(showToast).mock.calls[0]?.[0];
+		expect(vi.mocked(showToast).mock.calls).toHaveLength(1);
+		expect(toast).toMatchObject({ variant: "error", title: "saveFailed" });
+		expect(result.current.addingProvider).toBe(true);
 	});
 });
 

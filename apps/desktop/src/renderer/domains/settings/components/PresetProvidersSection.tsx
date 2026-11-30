@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { ModelsConfigData } from "@preload/api.js";
 import { PresetProvidersSectionView } from "./PresetProvidersSectionView";
 import { usePresetProvidersSectionModel } from "./usePresetProvidersSectionModel";
@@ -7,7 +8,7 @@ export function PresetProvidersSection({
 	saveConfig,
 }: {
 	config: ModelsConfigData;
-	saveConfig: (config: ModelsConfigData) => Promise<void>;
+	saveConfig: (config: ModelsConfigData) => Promise<boolean>;
 }): JSX.Element {
 	const model = usePresetProvidersSectionModel({ config, saveConfig });
 	return <PresetProvidersSectionView model={model} />;
