@@ -9,7 +9,7 @@ import { AgentCard } from "./AgentCard";
 
 vi.mock("react-i18next", () => ({
 	useTranslation: () => ({
-		i18n: { language: "zh" },
+		i18n: { language: "en" },
 		t: (key: string) => key,
 	}),
 }));
@@ -67,7 +67,7 @@ describe("AgentCard", () => {
 		expect(screen.queryByText("settings.profileMissing")).toBeNull();
 	});
 
-	it("resolves plugin blueprint descriptions through plugin locales", () => {
+	it("uses the interface locale for plugin blueprint descriptions", () => {
 		const pluginBlueprint: AgentBlueprint = {
 			...blueprint(),
 			id: "plugin:preset-agent:researcher",
@@ -87,14 +87,18 @@ describe("AgentCard", () => {
 						id: "preset-agent",
 						name: "Preset Agents",
 						defaultLocale: "zh",
-						locales: { zh: { "agent.researcher.description": "检索说明" } },
+						locales: {
+							zh: { "agent.researcher.description": "检索说明" },
+							en: { "agent.researcher.description": "Research brief" },
+						},
 					},
 				]}
 				onActivate={vi.fn()}
 			/>,
 		);
 
-		expect(screen.getByText("检索说明")).toBeDefined();
+		expect(screen.getByText("Research brief")).toBeDefined();
+		expect(screen.queryByText("检索说明")).toBeNull();
 		expect(screen.queryByText("settings.profileMissing")).toBeNull();
 	});
 });
