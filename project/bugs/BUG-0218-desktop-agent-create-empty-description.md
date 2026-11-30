@@ -28,6 +28,7 @@ updated: 2026-12-01
 
 ## 环境与失败证据
 
+- 应用版本、提交、操作系统：Open Forge Desktop 0.1.5 工作树；Linux x86_64；Fresh `verify:ui` 复现时未单独记录 commit。
 - Fresh `verify:ui`（workspaceId `5863c82a`）：`/agents` 空白 Create 后新增卡片显示空简介/配置缺失；对应 `agent.json` 的 `description` 为空。
 - 定向回归：`useAgentCenterModel` 空白草稿旧实现会把空白 `description` 写入 `updateAgent`。
 
