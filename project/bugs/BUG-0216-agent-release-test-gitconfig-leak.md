@@ -22,7 +22,7 @@ updated: 2026-11-30
 
 1. 宿主机配置 `git config --global url.https://git-manager.devin.ai/proxy/github.com/.insteadOf https://github.com/`。
 2. 运行 `bun scripts/quality/run-vitest.mjs --run scripts/agents/release.test.mjs`。
-3. 修复前 8/17 个用例失败，首个错误为 `publisher repository does not match origin`；`git config --get remote.origin.url` 是正确 GitHub URL，但 `git remote get-url origin` 被 rewrite 成代理 URL。
+3. 修复前 8/9 个用例失败，首个错误为 `publisher repository does not match origin`；`git config --get remote.origin.url` 是正确 GitHub URL，但 `git remote get-url origin` 被 rewrite 成代理 URL。
 
 ## 回归测试
 
