@@ -5,7 +5,9 @@
  */
 import {
 	evaluateMetric as evaluateBenchmarkMetric,
+	nonEmptyString,
 	parseCompareArgs,
+	positiveInteger,
 	positiveNumber,
 	readJsonReport,
 	verdictFromStatuses,
@@ -24,16 +26,6 @@ const SCENARIO_INVARIANTS = Object.freeze(["sourceCharacters", "updates"]);
 
 export function parseArgs(argv) {
 	return parseCompareArgs(argv, { defaultToleranceRatio: 0.25 });
-}
-
-function positiveInteger(value, label) {
-	if (!Number.isSafeInteger(value) || value < 1) throw new Error(`${label} must be a positive integer`);
-	return value;
-}
-
-function nonEmptyString(value, label) {
-	if (typeof value !== "string" || value.length === 0) throw new Error(`${label} must be a non-empty string`);
-	return value;
 }
 
 function assertScenario(scenario, label) {
