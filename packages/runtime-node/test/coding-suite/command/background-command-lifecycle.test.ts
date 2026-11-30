@@ -179,11 +179,16 @@ describe("background command lifecycle", () => {
 
 			override create(taskId: string): BackgroundCommandOutput {
 				const output = super.create(taskId);
+				let closed = false;
 				return {
 					...output,
+					read: (offset) => (closed ? output.read(offset) : ""),
 					close: () =>
 						new Promise<void>((resolve) => {
-							this.releaseClose = resolve;
+							this.releaseClose = () => {
+								closed = true;
+								resolve();
+							};
 						}),
 				};
 			}
@@ -206,6 +211,7 @@ describe("background command lifecycle", () => {
 
 		expect(waitResult).toBeUndefined();
 		expect(service.get(task.id)).toMatchObject({ status: "running" });
+		expect(service.readOutput(task.id, { fromStart: true, advanceCursor: false })).toBe("");
 		expect(events).toEqual(["task_started"]);
 
 		outputStore.releaseClose();
