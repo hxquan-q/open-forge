@@ -54,5 +54,7 @@ describe("markdown benchmark browser selection", () => {
 		await expect(launchMarkdownBenchmarkBrowser(chromium, {})).rejects.toThrow(
 			/VETTA_TEST_BROWSER.*bundled Chromium.*system Chrome|bundled Chromium.*system Chrome.*VETTA_TEST_BROWSER/,
 		);
+		await expect(launchMarkdownBenchmarkBrowser(chromium, {})).rejects.toThrow(/Executable doesn't exist/);
+		await expect(launchMarkdownBenchmarkBrowser(chromium, {})).rejects.toThrow(/Chromium distribution 'chrome' is not found/);
 	});
 });
