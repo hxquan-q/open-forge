@@ -68,18 +68,19 @@ describe("Vetta Desktop packaged host transport", () => {
 					};
 					let stage = "start";
 					let created;
+					let token;
+					const api = window.vetta;
 					const cleanupSession = async () => {
 						if (!created) return;
 						await api.session.dispose(token, created.sessionId).catch(() => {});
 						await api.session.delete(token, created.sessionPath).catch(() => {});
 					};
 					try {
-						const api = window.vetta;
 						if (!api?.hostAccess?.claim || typeof api.session?.subscribe !== "function") {
 							return { ok: false, stage: "preload-api", message: "window.vetta session API is unavailable" };
 						}
 						stage = "claim-token";
-						const token = api.hostAccess.claim();
+						token = api.hostAccess.claim();
 						stage = "session-create";
 						created = await api.session.create(token, { cwd: ${JSON.stringify(probeCwd)}, scenario: "conversation" }, "conversation");
 						stage = "subscribe-call";
