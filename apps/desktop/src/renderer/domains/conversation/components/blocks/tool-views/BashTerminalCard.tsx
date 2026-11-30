@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import {
 	BashTerminal,
 } from "@vetta-org/theme-ui/chat";
@@ -20,11 +21,18 @@ interface BgTask {
 }
 
 function BackgroundTaskTail({ task }: { task: BgTask }): JSX.Element {
+	const { t } = useTranslation("chat");
+	const statusKey =
+		task.status === "completed"
+			? "bashTerminalCard.backgroundTaskCompleted"
+			: task.status === "killed"
+				? "bashTerminalCard.backgroundTaskKilled"
+				: "bashTerminalCard.backgroundTaskFailed";
 	const statusLine =
 		task.status === "running" ? (
 			<>
 				<span className="icon-[solar--refresh-linear] h-3 w-3 animate-spin" />
-				<span className="tool-call-shimmer-text">后台任务 {task.id} 运行中···</span>
+				<span className="tool-call-shimmer-text">{t("bashTerminalCard.backgroundTaskRunning", { id: task.id })}</span>
 			</>
 		) : (
 			<>
@@ -38,8 +46,7 @@ function BackgroundTaskTail({ task }: { task: BgTask }): JSX.Element {
 					}
 				/>
 				<span>
-					后台任务 {task.id}{" "}
-					{task.status === "completed" ? "已完成" : task.status === "killed" ? "已终止" : "失败"}
+					{t(statusKey, { id: task.id })}
 					{task.exitCode !== undefined ? ` (exit ${task.exitCode})` : ""}
 				</span>
 			</>
@@ -88,8 +95,8 @@ export function BashTerminalCard({
 			headerLabel={bashHeaderLabel(status, command)}
 			labels={{
 				metaDescription: t("bashTerminalCard.metaDescription"),
-				executing: "正在执行···",
-				meta: "meta",
+				executing: t("bashTerminalCard.executing"),
+				meta: t("bashTerminalCard.metaLabel"),
 			}}
 		>
 			<BashTerminal.Card>

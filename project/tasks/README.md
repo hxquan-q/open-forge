@@ -31,6 +31,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
 | `TASK-0551` | `verifying` | — | [本地观测 append 热路径优化](TASK-0551-observability-append-performance.md)：移除稳态全量扫描/排序，保留精确容量淘汰语义。 |
+| `TASK-0549` | `verifying` | — | [Bash 终端卡片后台任务状态本地化收口](TASK-0549-bash-terminal-i18n-polish.md)：英文界面去硬编码中文，保留现有终端卡片语义。 |
 | `TASK-0555` | `verifying` | — | [命令退出 flush 宽限期修正](TASK-0555-command-exit-flush-grace.md)：扩大 close 宽限预算，兼顾高负载 CI 输出保留与 daemon 有界返回。 |
 | `TASK-0554` | `verifying` | — | [远程命令测试超时预算修复](TASK-0554-remote-command-test-timeout.md)：测试超时与 20 秒命令预算对齐，消除 macOS CI 高负载误红。 |
 | `TASK-0552` | `verifying` | — | [命令工具退出边界输出保留修复](TASK-0552-command-output-flush.md)：修复 exit/close 竞态导致短输出丢失，保持 daemon 管道有界返回。 |
