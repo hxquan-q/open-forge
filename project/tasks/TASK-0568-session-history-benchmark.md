@@ -1,7 +1,7 @@
 ---
 id: TASK-0568
 type: task
-status: in_progress
+status: verifying
 priority: P1
 owner: packages/runtime-node
 source: pi-desktop-performance-reference
@@ -45,3 +45,5 @@ updated: 2026-11-30
 - 默认夹具：24 sessions/240 turns，整读 p50 8.84ms、增量读取 p50 2.30ms、speedup 3.85x、verdict `ship`。
 - held-out：24 sessions/277 turns，整读 p50 11.45ms、增量读取 p50 3.02ms、speedup 3.79x、verdict `ship`。
 - correctness：unchanged identity 与 incremental deep-equal fresh whole read 均通过。
+- 影响面：quality/perf harness 72 个文件 889/889 通过。
+- 完整：`bun run check` 通过。
