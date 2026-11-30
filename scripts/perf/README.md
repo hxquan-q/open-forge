@@ -71,7 +71,8 @@ node scripts/perf/desktop-baseline.mjs --runs 5 --sessions 2 \
 启动方法：
 
 - `log-marker:content-frame-visible` 首选：从启动子进程到日志里 "renderer content frame visible" 时间戳的外部耗时。
-- `log-marker:boot-frame-visible`：没有内容帧时退到 boot 帧。
+- `log-marker:content-paint-skipped-hidden`：隔离测量常从隐藏窗口启动，renderer 已完成内容提交屏障但跳过实际绘制；它代表 harness 就绪，不代表用户看见了内容。
+- `log-marker:boot-frame-visible` / `log-marker:boot-paint-skipped-hidden`：没有内容信号时退到 boot 帧或 boot 隐藏跳过信号。
 - `first-renderer-process`：没有可用日志时的近似值。
 
 `internalDurationMs` 是 Desktop 日志自报的 `durationMs`，起点是主进程注册完协议、开始准备会话与创建窗口之前（`main.ts` 中 `rendererBootStartedAt` 的重置点），不含 Electron 启动与 app ready 之前的时间。
@@ -83,7 +84,7 @@ node scripts/perf/desktop-baseline.mjs --runs 5 --sessions 2 \
 - 事件循环延迟无外部读取通道，本任务不改 Desktop 运行时，需另拆埋点 Task。
 - 每次运行都是全新 userData，测的是首启冷状态，不代表日常热启动。GUI 模式会初始化主进程遥测，其是否发起网络请求未核实；打包形态在 app ready 后后台检查一次更新，dev 形态不检查。两者都可能影响启动与空闲数值。
 - POSIX 的 `ps` 没有私有内存列，`privateBytes` 为 `null`，聚合时不汇总私有字节。只有 Windows 的 `PrivatePageCount`（提交的私有字节）可用，两平台的工作集也不完全等价。
-- 启动时间点靠轮询，分辨率等于一次进程表查询加 250ms；Windows 的 CIM 查询本身约需数百毫秒。日志时间戳精确到 ms，跨进程时钟同源。
+- 启动时间点靠轮询，分辨率等于一次进程表查询加 250ms；Windows 的 CIM 查询本身约需数百毫秒。日志时间戳精确到 ms，跨进程时钟同源。renderer 进程已出现后只为更精确日志标记再等 12s（覆盖 renderer 自身 10s paint timeout 与 IPC/轮询余量，可用 `--fallback-log-grace-ms` 调整），避免日志埋点失效时每轮空等完整 startup timeout。
 - 会话数由操作者手工打开，不自动化；会话内存受操作内容影响。
 - 首次遍历通常偏慢；`firstRest.firstMs` 保留首轮样本（通常更接近冷缓存，但跨平台不保证 OS cache 已清空），`restSummary` 只汇总后续样本。遍历跳过 `.git`、`node_modules`；`rg` 遵循 `.gitignore`，两者口径不同。
 - 波动阈值 `--max-relative-range` 只用于标注，不是承诺指标；单机数值不能写成承诺。
