@@ -51,4 +51,7 @@ updated: 2026-12-01
 
 ## 验证记录
 
-- 待补。
+- 定向：scripts/perf 相关 5 个测试文件 87/87 通过；评审修补后相关 5 个文件 88/88 通过。
+- 影响面：质量/perf harness 925/925 通过。
+- 完整：`bun run check` 通过。
+- VM 端到端：用真实 `measureScan` 生成两份同负载报告，比较为 stable 且退出 0；构造 warm p50 2x 恶化报告为 regression 且退出 1；`--report-only` 退出 0。
