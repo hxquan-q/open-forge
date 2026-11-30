@@ -16,6 +16,7 @@
 
 | ID | 标题 | 状态 | 优先级 | 关联计划 |
 |---|---|---|---|---|
+| `BUG-0213` | vetta-ui-design macOS 临时目录测试受 /var 符号链接误红 | verifying | P2 | — |
 | `BUG-0200` | 批量队列状态面板硬编码中文且统计重复扫描任务列表 | verifying | P2 | — |
 | `BUG-0208` | 高负载事件循环下命令退出输出 flush 仍可能未完成 | verifying | P1 | — |
 | `BUG-0211` | Desktop release 默认矩阵固定包含 Linux，违背当前只发布 Windows/macOS 的范围 | verifying | P1 | — |
