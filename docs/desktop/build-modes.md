@@ -243,4 +243,4 @@ VETTA_R2_PREFIX      = desktop/stable
 
 发布矩阵前会先等待独立质量 Job：根 `bun run check`、质量脚本测试、Desktop packaging 合同测试全部通过后才开始平台构建。每个平台构建后还会校验 updater metadata、hash、blockmap 和可安装内容。
 
-匹配 Desktop 版本的 tag，以及解析后 channel 为 `stable` / `test` 的 `workflow_dispatch` 会进入发布流程；其他手动构建只保留 Actions Artifact。发布完成后，独立任务按本次平台矩阵通过公开 URL 检查 `latest.yml`、可选的 `latest-mac.yml` / `latest-linux.yml` 及其引用的安装包；默认只发布 Windows/macOS，手动选择 `platforms=all` 才加入 Linux。表单定义必须在 GitHub 默认分支上才看得到。下载预热、阶段检查点和失败重跑方法见 [发版缓存与失败恢复](./release-ci.md)。
+匹配 Desktop 版本的 tag，以及解析后 channel 为 `stable` / `test` 的 `workflow_dispatch` 会进入发布流程；其他手动构建只保留 Actions Artifact。发布完成后，独立任务按本次平台矩阵通过公开 URL 检查 `latest.yml`、可选的 `latest-mac.yml` / `latest-linux.yml` 及其引用的安装包；默认只发布 Windows/macOS（正式发布缺 macOS 签名/公证凭据时 macOS leg 仍会按既有规则剔除），手动选择 `platforms=all` 才加入 Linux。表单定义必须在 GitHub 默认分支上才看得到。下载预热、阶段检查点和失败重跑方法见 [发版缓存与失败恢复](./release-ci.md)。
