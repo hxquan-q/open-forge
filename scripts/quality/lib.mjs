@@ -1,5 +1,3 @@
-// Modified by The Open Forge contributors.
-
 /**
  * Shared helpers for quality-gate scripts.
  * Keep these dependency-free (Node/Bun built-ins only).
@@ -178,15 +176,10 @@ export function normalizeRepoPath(input, root = repoRoot) {
 /** Parse a Git base plus optional task-owned files for changed-file quality commands. */
 export function parseFileSelectionArgs(args, defaultBase = "origin/dev", root = repoRoot) {
 	let base = defaultBase;
-	let skipQuality = false;
 	const files = [];
 	for (let i = 0; i < args.length; i += 1) {
 		const arg = args[i];
 		if (arg === "--") continue;
-		if (arg === "--skip-quality") {
-			skipQuality = true;
-			continue;
-		}
 		if (arg === "--base") {
 			const value = args[i + 1];
 			if (!value || value.startsWith("--")) throw new Error("--base requires a git ref");
@@ -213,7 +206,7 @@ export function parseFileSelectionArgs(args, defaultBase = "origin/dev", root = 
 		if (arg.startsWith("--")) throw new Error(`unknown argument: ${arg}`);
 		files.push(normalizeRepoPath(arg, root));
 	}
-	return { base, files: [...new Set(files)].sort(), ...(skipQuality ? { skipQuality: true } : {}) };
+	return { base, files: [...new Set(files)].sort() };
 }
 
 export function packagesFromPaths(paths) {

@@ -36,20 +36,18 @@ export function isGlobalTestTrigger(file) {
 	return GLOBAL_TEST_FILES.has(normalized) || normalized.startsWith("scripts/quality/");
 }
 
-export function createChangedTestPlan(files, { skipQuality = false } = {}) {
+export function createChangedTestPlan(files) {
 	const touched = packagesFromPaths(files);
 	const globalTriggers = files.filter(isGlobalTestTrigger);
-	const runQuality =
-		!skipQuality &&
-		files.some((file) => {
-			const normalized = file.replaceAll("\\", "/");
-			return (
-				normalized === "package.json" ||
-				normalized === "turbo.json" ||
-				normalized.startsWith("scripts/quality/") ||
-				normalized.startsWith("scripts/perf/")
-			);
-		});
+	const runQuality = files.some((file) => {
+		const normalized = file.replaceAll("\\", "/");
+		return (
+			normalized === "package.json" ||
+			normalized === "turbo.json" ||
+			normalized.startsWith("scripts/quality/") ||
+			normalized.startsWith("scripts/perf/")
+		);
+	});
 	const direct = globalTriggers.length > 0 ? Object.keys(TESTABLE_PACKAGES) : touched;
 	return {
 		direct,
@@ -64,7 +62,7 @@ export function main(args = process.argv.slice(2)) {
 	try {
 		const selection = parseArgs(args);
 		const files = selection.files.length > 0 ? selection.files : changedFiles(selection.base);
-		const plan = createChangedTestPlan(files, { skipQuality: selection.skipQuality === true });
+		const plan = createChangedTestPlan(files);
 
 		console.log(
 			selection.files.length > 0

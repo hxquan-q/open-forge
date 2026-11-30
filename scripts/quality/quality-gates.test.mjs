@@ -351,10 +351,6 @@ describe("affected package selection", () => {
 		const plan = createChangedTestPlan(["scripts/quality/test-changed.mjs"]);
 		expect(plan.runQuality).toBe(true);
 		expect(plan.toTest).toEqual(Object.keys(TESTABLE_PACKAGES));
-		expect(createChangedTestPlan(["scripts/quality/test-changed.mjs"], { skipQuality: true })).toMatchObject({
-			runQuality: false,
-			toTest: Object.keys(TESTABLE_PACKAGES),
-		});
 	});
 
 	it.each(["scripts/perf/desktop-baseline.mjs", "scripts/perf/baseline-stats.test.mjs"])(
@@ -366,11 +362,6 @@ describe("affected package selection", () => {
 
 	it("accepts both base argument forms and rejects unknown arguments", () => {
 		expect(parseArgs(["--base", "origin/main"])).toEqual({ base: "origin/main", files: [] });
-		expect(parseArgs(["--skip-quality", "--base", "origin/main"])).toEqual({
-			base: "origin/main",
-			files: [],
-			skipQuality: true,
-		});
 		expect(parseArgs(["--base=origin/release"])).toEqual({ base: "origin/release", files: [] });
 		expect(() => parseArgs(["--unknown"])).toThrow("unknown argument");
 	});
@@ -443,7 +434,7 @@ describe("CI unit test coverage", () => {
 		expect(workflow).toContain("command -v rg >/dev/null || { sudo apt-get update");
 		expect(workflow).toContain("command -v rg >/dev/null || brew install ripgrep");
 		expect(workflow).toContain("Get-Command rg -ErrorAction SilentlyContinue");
-		expect(workflow).toContain("bun run test:changed --skip-quality --base");
+		expect(workflow).toContain("bun run test:changed --base");
 	});
 
 	it("keeps dev pushes light and reserves the cross-platform matrix for pull requests and manual runs", () => {

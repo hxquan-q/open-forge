@@ -2,13 +2,17 @@
 import { execFileSync } from "node:child_process";
 import {
 	appendFileSync,
-	cpSync,
+	copyFileSync,
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
+	readlinkSync,
 	realpathSync,
 	rmSync,
 	statSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,11 +68,27 @@ beforeAll(() => {
 afterAll(() => {
 	if (template) rmSync(template, { recursive: true, force: true });
 }, 30_000);
+function copyDirectory(source, target) {
+	mkdirSync(target, { recursive: true });
+	for (const entry of readdirSync(source, { withFileTypes: true })) {
+		const from = join(source, entry.name);
+		const to = join(target, entry.name);
+		if (entry.isDirectory()) {
+			copyDirectory(from, to);
+		} else if (entry.isSymbolicLink()) {
+			symlinkSync(readlinkSync(from), to);
+		} else if (entry.isFile()) {
+			copyFileSync(from, to);
+		}
+	}
+}
 function fixture({ processes, roots }) {
 	processes.signal.throwIfAborted();
 	const root = mkdtempSync(join(tmpdir(), "forge-autonomy-runner-"));
 	roots.push(root);
-	cpSync(template, root, { recursive: true });
+	// Node 的 cpSync 曾在 macOS CI 拷贝嵌套 .git 对象时偶发 ENOENT；显式先建父目录再复制，
+	// 避免把夹具正确性绑定到平台递归复制实现细节。
+	copyDirectory(template, root);
 	const repo = join(root, "repo");
 	const task = {
 		id: "TASK-0001",
