@@ -29,7 +29,10 @@ const emptyGitConfig = join(gitConfigRoot, "gitconfig");
 writeFileSync(emptyGitConfig, "");
 vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
 vi.stubEnv("GIT_CONFIG_GLOBAL", emptyGitConfig);
-afterAll(() => rmSync(gitConfigRoot, { recursive: true, force: true }));
+afterAll(() => {
+	rmSync(gitConfigRoot, { recursive: true, force: true });
+	vi.unstubAllEnvs();
+});
 
 const roots = [];
 function fixture({ loseResponse = false } = {}) {
