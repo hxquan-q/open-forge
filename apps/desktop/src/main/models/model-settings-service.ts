@@ -509,7 +509,6 @@ export class ModelSettingsService {
 	}
 
 	private ensureLegacyCredentialsMigrated(): Promise<void> {
-		if (!this.options.credentials.isAvailable()) return Promise.resolve();
 		this.legacyMigration ??= this.migrateLegacyCredentials().catch((error) => {
 			this.legacyMigration = undefined;
 			throw error;
@@ -520,6 +519,12 @@ export class ModelSettingsService {
 	private async migrateLegacyCredentials(): Promise<void> {
 		const config = await this.options.readConfig();
 		const migrated = cloneModelsConfig(config);
+		// safeStorage.isEncryptionAvailable() 在 macOS 上也可能首次创建钥匙串条目并触发系统授权；
+		// 空配置或只有 env/cmd 外部密钥引用时绝不能在启动路径触碰它。先按配置判断是否真的需要加密后端。
+		const needsCredentialStorage = Object.values(migrated.providers).some(
+			(provider) => Boolean(provider.apiKey) && normalizeExternalApiKeySource(provider.apiKey ?? "") === undefined,
+		);
+		if (needsCredentialStorage && !this.options.credentials.isAvailable()) return;
 		const snapshots = new Map<string, string | undefined>();
 		let changed = false;
 		const changedProviderIds: string[] = [];

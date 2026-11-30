@@ -37,6 +37,22 @@ function createCredentialStore(initial: Record<string, string> = {}): ModelCrede
 }
 
 describe("ModelSettingsService", () => {
+	it("does not touch secure credential storage when there is no legacy plaintext key", async () => {
+		const service = new ModelSettingsService({
+			readConfig: async () => ({ providers: {} }),
+			writeConfig: vi.fn(),
+			refreshRegistry: vi.fn(),
+			credentials: {
+				...createCredentialStore(),
+				isAvailable: () => {
+					throw new Error("secure credential storage must stay uninitialized");
+				},
+			},
+		});
+
+		await expect(service.getConfig()).resolves.toEqual({ providers: {} });
+	});
+
 	it("persists plugin reasoning and chat input choices through capability parsing and model read-back", async () => {
 		let config: ModelsConfig = { providers: {} };
 		const service = new ModelSettingsService({
@@ -73,6 +89,27 @@ describe("ModelSettingsService", () => {
 			credentials: createCredentialStore(),
 		});
 		expect((await restored.getRendererConfig()).providers["cli-proxy-api.responses"]?.models).toEqual(models);
+	});
+
+	it("normalizes external key references without touching secure credential storage", async () => {
+		let config: ModelsConfig = { providers: { openai: { apiKey: "cmd:printenv OPENAI_KEY" } } };
+		const service = new ModelSettingsService({
+			readConfig: async () => config,
+			writeConfig: async (next) => {
+				config = next;
+			},
+			refreshRegistry: vi.fn(),
+			credentials: {
+				...createCredentialStore(),
+				isAvailable: () => {
+					throw new Error("secure credential storage must stay uninitialized");
+				},
+			},
+		});
+
+		await expect(service.getConfig()).resolves.toMatchObject({
+			providers: { openai: { apiKey: "!printenv OPENAI_KEY" } },
+		});
 	});
 
 	it("returns masked renderer config and sanitized capability data", async () => {
