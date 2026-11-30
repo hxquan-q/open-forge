@@ -43,6 +43,23 @@ describe("scan report contract", () => {
 			rmSync(root, { recursive: true, force: true });
 		}
 	});
+
+	it("ignores user ripgrep config while measuring search", () => {
+		const root = mkdtempSync(join(tmpdir(), "of-scan-no-config-"));
+		const previousConfig = process.env.RIPGREP_CONFIG_PATH;
+		try {
+			writeFileSync(join(root, "needle.txt"), "TODO\n");
+			writeFileSync(join(root, "ripgrep.conf"), "--glob\n!needle.txt\n");
+			process.env.RIPGREP_CONFIG_PATH = join(root, "ripgrep.conf");
+			const scan = measureScan(root, 3, "TODO");
+			expect(scan.search.available).toBe(true);
+			expect(scan.search.matchedFiles).toBe(1);
+		} finally {
+			if (previousConfig === undefined) delete process.env.RIPGREP_CONFIG_PATH;
+			else process.env.RIPGREP_CONFIG_PATH = previousConfig;
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
 });
 
 describe("desktop baseline termination", () => {
