@@ -1,6 +1,6 @@
 // Copyright The Open Forge contributors.
 import { EventEmitter } from "node:events";
-import { accessSync, constants, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, constants, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -19,7 +19,9 @@ function commandOnPath(command) {
 		const directory = pathEntry || ".";
 		for (const extension of extensions) {
 			try {
-				accessSync(join(directory, `${command}${extension}`), constants.X_OK);
+				const candidate = join(directory, `${command}${extension}`);
+				if (!statSync(candidate).isFile()) continue;
+				accessSync(candidate, constants.X_OK);
 				return true;
 			} catch {
 				// 继续检查 PATH 中的其他扩展或目录。
