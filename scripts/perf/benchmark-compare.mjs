@@ -1,6 +1,8 @@
 // Copyright The Open Forge contributors.
 /** benchmark 趋势比较共享 helper；只承载当前 compare CLI 共同需要的参数、数值与 JSON 报告逻辑。 */
 import { readFile, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { realpathOrSelf } from "./direct-run.mjs";
 
 export function finiteNumber(value, label) {
 	if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${label} must be a finite number`);
@@ -65,6 +67,19 @@ export function parseCompareArgs(argv, { defaultToleranceRatio = 0.1 } = {}) {
 	if (!options.help) {
 		if (!options.baseline) throw new Error("--baseline is required");
 		if (!options.current) throw new Error("--current is required");
+	}
+	if (options.out) {
+		const normalize = (path) => {
+			const real = realpathOrSelf(resolve(path));
+			return process.platform === "win32" ? real.toLowerCase() : real;
+		};
+		const out = normalize(options.out);
+		for (const [flag, input] of [
+			["--baseline", options.baseline],
+			["--current", options.current],
+		]) {
+			if (input && out === normalize(input)) throw new Error(`--out must not overwrite ${flag}`);
+		}
 	}
 	return options;
 }
