@@ -14,8 +14,9 @@ import {
 
 function commandOnPath(command) {
 	const extensions = process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM").split(";") : [""];
-	for (const directory of (process.env.PATH ?? "").split(delimiter)) {
-		if (!directory) continue;
+	for (const pathEntry of (process.env.PATH ?? "").split(delimiter)) {
+		if (!pathEntry && process.platform === "win32") continue;
+		const directory = pathEntry || ".";
 		for (const extension of extensions) {
 			try {
 				accessSync(join(directory, `${command}${extension}`), constants.X_OK);
