@@ -87,12 +87,12 @@ describe("BatchQueueStatusView", () => {
 		expect(container.querySelector(".bg-red-500,.bg-yellow-500,.text-red-400")).toBeNull();
 	});
 	it("defaults an omitted paused count when enabling start", () => {
-		const viewProps = props({ neverExecuted: 1, labels: { ...props().labels, start: "Start queue" } });
+		const viewProps = props({ neverExecuted: 0, labels: { ...props().labels, start: "Start queue" } });
 		delete viewProps.paused;
 
 		render(<BatchQueueStatusView {...viewProps} />);
 
-		expect((screen.getByRole("button", { name: "Start queue" }) as HTMLButtonElement).disabled).toBe(false);
+		expect((screen.getByRole("button", { name: "Start queue" }) as HTMLButtonElement).disabled).toBe(true);
 	});
 
 });

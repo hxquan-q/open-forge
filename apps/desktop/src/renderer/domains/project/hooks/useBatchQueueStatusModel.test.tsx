@@ -4,7 +4,7 @@ import enBatchTasks from "@/shared/i18n/locales/en/batch-tasks.json";
 import zhBatchTasks from "@/shared/i18n/locales/zh/batch-tasks.json";
 import type { BatchProject, BatchTask } from "@shared/store/atoms";
 import { confirmDialogAtom } from "@shared/store/atoms";
-import { act, render, renderHook, screen } from "@testing-library/react";
+import { act, render, renderHook, screen, within } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { createStore, Provider } from "jotai";
 import type { PropsWithChildren } from "react";
@@ -204,7 +204,9 @@ describe("useBatchQueueStatusModel", () => {
 		});
 
 		expect(screen.getByText("Task queue")).toBeTruthy();
-		expect(screen.getAllByText("Running").length).toBeGreaterThan(0);
+		const row = screen.getByText("Task running").closest(".group");
+		expect(row).not.toBeNull();
+		expect(within(row as HTMLElement).getByText("Running")).toBeTruthy();
 	});
 
 });
