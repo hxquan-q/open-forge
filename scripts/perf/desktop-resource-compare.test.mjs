@@ -279,6 +279,21 @@ describe("compareDesktopResourceReports", () => {
 		expect(compareDesktopResourceReports(resourceReport(), current).verdict).toBe("stable");
 	});
 
+	it("omits optional metrics that are unavailable in both reports", () => {
+		const baseline = withoutMetric(
+			withoutMetric(resourceReport(), `startup.${STARTUP_METHOD}.internalDurationMs`),
+			"idle.total.privateBytes",
+		);
+		const current = withoutMetric(
+			withoutMetric(resourceReport(), `startup.${STARTUP_METHOD}.internalDurationMs`),
+			"idle.total.privateBytes",
+		);
+		const result = compareDesktopResourceReports(baseline, current);
+		expect(result.verdict).toBe("stable");
+		expect(result.metrics.startupInternalP50Ms).toBeUndefined();
+		expect(result.metrics.idleTotalPrivateP50Bytes).toBeUndefined();
+	});
+
 	it("omits the auxiliary first-renderer metric when any run lacks that observation", () => {
 		const current = resourceReport();
 		delete current.runs[0].metrics["startup.firstRendererObservedMs"];

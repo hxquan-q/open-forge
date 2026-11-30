@@ -257,6 +257,7 @@ function compareOptionalMetric(
 ) {
 	const baselineMetric = summaryMetric(baseline, key, "baseline", { required: false });
 	const currentMetric = summaryMetric(current, key, "current", { required: false });
+	if (!baselineMetric && !currentMetric) return;
 	if (!baselineMetric || !currentMetric) {
 		if (bestEffort) return;
 		throw new Error(`${key} presence differs between reports`);
