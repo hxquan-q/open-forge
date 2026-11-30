@@ -38,11 +38,11 @@ desktop baseline README 已明确“冷/热缓存未区分”。遍历与 rg 搜
 ## 验收
 
 - Given 多样本扫描；When 输出 JSON；Then 同时保留原始 samples、首个 cold 样本和 warm 样本汇总。
-- Given 只有一个样本；When 拆分；Then cold 有值、warmSummary 为 null。
+- Given 只有一个样本；When 拆分；Then cold 有值、restSummary 为 null。
 - Given 空或非法样本；When 调用纯函数；Then 明确抛错。
 
 ## 验证记录
 
 - 定向：desktop-baseline 14/14 通过。
 - 影响面：质量/perf harness 891/891 通过。
-- 完整：`bun run check` 通过。
+- 完整：`bun run check` 通过；Review 修补后 15/15 定向通过并再次完整通过。

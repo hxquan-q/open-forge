@@ -659,23 +659,23 @@ function walkTree(root) {
 	return { files, directories };
 }
 
-/** 首轮通常是冷缓存；保留 cold 单点，其余作为 warm 稳态样本汇总。 */
-export function summarizeColdWarmSamples(samplesMs) {
+/** 首轮通常更接近冷缓存；跨平台无法强制清空 OS cache，因此输出命名为 first/rest，不伪称严格冷缓存。 */
+export function summarizeFirstRestSamples(samplesMs) {
 	if (!Array.isArray(samplesMs) || samplesMs.length === 0) throw new Error("samplesMs must be a non-empty array");
 	for (const value of samplesMs) {
 		if (typeof value !== "number" || !Number.isFinite(value))
 			throw new Error("samplesMs must contain finite numbers");
 	}
-	const warmSamplesMs = samplesMs.slice(1);
+	const restSamplesMs = samplesMs.slice(1);
 	return {
-		coldMs: samplesMs[0],
-		warmSamplesMs,
-		warmSummary: warmSamplesMs.length > 0 ? summarizeValues(warmSamplesMs) : null,
+		firstMs: samplesMs[0],
+		restSamplesMs,
+		restSummary: restSamplesMs.length > 0 ? summarizeValues(restSamplesMs) : null,
 	};
 }
 
 /** 大仓遍历与 rg 搜索各重复 iterations 次；第一次通常是冷缓存，全部原始样本保留在输出里。 */
-function measureScan(scanRoot, iterations, keyword) {
+export function measureScan(scanRoot, iterations, keyword) {
 	const walkSamplesMs = [];
 	let counts = null;
 	for (let index = 0; index < iterations; index += 1) {
@@ -689,7 +689,7 @@ function measureScan(scanRoot, iterations, keyword) {
 		...counts,
 		samplesMs: walkSamplesMs,
 		summary: summarizeValues(walkSamplesMs),
-		coldWarm: summarizeColdWarmSamples(walkSamplesMs),
+		firstRest: summarizeFirstRestSamples(walkSamplesMs),
 	};
 
 	const rgVersion = toolVersion("rg");
@@ -723,7 +723,7 @@ function measureScan(scanRoot, iterations, keyword) {
 			matchedFiles,
 			samplesMs: searchSamplesMs,
 			summary: summarizeValues(searchSamplesMs),
-			coldWarm: summarizeColdWarmSamples(searchSamplesMs),
+			firstRest: summarizeFirstRestSamples(searchSamplesMs),
 		},
 	};
 }
