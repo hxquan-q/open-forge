@@ -34,18 +34,24 @@ import { readSavedMemoryPolicyState } from "./policy-entry.js";
 const POLICY_FILE = "settings.json";
 
 export class MemoryControlService {
+	private readonly memoryDirectory: string;
 	private readonly databasePath: string;
 	private readonly policyPath: string;
 	private readonly allowedScopes: readonly MemoryScope[];
 
 	constructor(options: { readonly memoryDirectory: string; readonly allowedScopes: readonly MemoryScope[] }) {
-		mkdirSync(options.memoryDirectory, { recursive: true });
+		this.memoryDirectory = options.memoryDirectory;
 		this.databasePath = join(options.memoryDirectory, "memory.sqlite");
 		this.policyPath = join(options.memoryDirectory, POLICY_FILE);
 		this.allowedScopes = options.allowedScopes;
 	}
 
+	private ensureMemoryDirectory(): void {
+		mkdirSync(this.memoryDirectory, { recursive: true });
+	}
+
 	private async withStore<T>(action: (store: SqliteMemoryWorkerStore) => Promise<T>): Promise<T> {
+		this.ensureMemoryDirectory();
 		const store = await SqliteMemoryWorkerStore.open({
 			databasePath: this.databasePath,
 			allowedScopes: this.allowedScopes,
@@ -98,6 +104,7 @@ export class MemoryControlService {
 		}
 		const limit = Math.min(20, Math.max(1, request.limit ?? 10));
 		const scopeFilter = request.scope ?? "all";
+		this.ensureMemoryDirectory();
 		const index = await LexicalMemoryIndex.open({ databasePath: this.databasePath });
 		try {
 			const items: MemoryListItem[] = [];
@@ -205,7 +212,7 @@ export class MemoryControlService {
 			...(state.dailyRequestLimit === undefined ? {} : { dailyRequestLimit: state.dailyRequestLimit }),
 		};
 		const temporaryPath = `${this.policyPath}.tmp`;
-		mkdirSync(join(this.policyPath, ".."), { recursive: true });
+		this.ensureMemoryDirectory();
 		writeFileSync(temporaryPath, `${JSON.stringify(payload, null, "\t")}\n`, "utf8");
 		renameSync(temporaryPath, this.policyPath);
 		return payload;
