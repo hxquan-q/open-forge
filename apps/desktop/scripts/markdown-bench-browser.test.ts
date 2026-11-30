@@ -6,6 +6,10 @@ function missingBrowserError() {
 	return new Error("browserType.launch: Executable doesn't exist at /tmp/chromium\nPlease run the following command to download new browsers");
 }
 
+function missingSystemChromeError() {
+	return new Error("Chromium distribution 'chrome' is not found at /usr/bin/google-chrome");
+}
+
 describe("markdown benchmark browser selection", () => {
 	it("uses bundled Chromium first and system Chrome as the implicit fallback", () => {
 		expect(browserLaunchPlans({})).toEqual([
@@ -16,6 +20,7 @@ describe("markdown benchmark browser selection", () => {
 
 	it("does not override an explicit browser channel", async () => {
 		expect(browserLaunchPlans({ VETTA_TEST_BROWSER: "msedge" })).toEqual([{ kind: "explicit", channel: "msedge" }]);
+		expect(browserLaunchPlans({ VETTA_TEST_BROWSER: "  " })).toEqual([{ kind: "explicit", channel: "  " }]);
 		const chromium = { launch: async () => Promise.reject(missingBrowserError()) };
 		await expect(launchMarkdownBenchmarkBrowser(chromium, { VETTA_TEST_BROWSER: "msedge" })).rejects.toThrow("Executable doesn't exist");
 	});
@@ -42,7 +47,10 @@ describe("markdown benchmark browser selection", () => {
 	});
 
 	it("reports an actionable diagnostic when every implicit browser is missing", async () => {
-		const chromium = { launch: async () => Promise.reject(missingBrowserError()) };
+		const chromium = {
+			launch: async (options: { headless: boolean; channel?: string }) =>
+				Promise.reject(options.channel === "chrome" ? missingSystemChromeError() : missingBrowserError()),
+		};
 		await expect(launchMarkdownBenchmarkBrowser(chromium, {})).rejects.toThrow(
 			/VETTA_TEST_BROWSER.*bundled Chromium.*system Chrome|bundled Chromium.*system Chrome.*VETTA_TEST_BROWSER/,
 		);

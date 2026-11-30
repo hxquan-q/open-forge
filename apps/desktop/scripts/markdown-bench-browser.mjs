@@ -3,7 +3,7 @@
 /** @typedef {{ kind: "explicit" | "bundled" | "system-chrome", channel: string | undefined }} BrowserLaunchPlan */
 
 export function browserLaunchPlans(env = process.env) {
-	const explicit = env.VETTA_TEST_BROWSER?.trim();
+	const explicit = env.VETTA_TEST_BROWSER;
 	if (explicit) return [{ kind: "explicit", channel: explicit }];
 	return [
 		{ kind: "bundled", channel: undefined },
@@ -13,7 +13,11 @@ export function browserLaunchPlans(env = process.env) {
 
 export function isMissingBrowserExecutable(error) {
 	const message = error instanceof Error ? error.message : String(error);
-	return message.includes("Executable doesn't exist") || message.includes("Please run the following command to download new browsers");
+	return (
+		message.includes("Executable doesn't exist") ||
+		message.includes("Please run the following command to download new browsers") ||
+		/Chromium distribution ['"].+['"] is not found/.test(message)
+	);
 }
 
 function describePlan(plan) {
