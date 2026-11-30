@@ -55,5 +55,5 @@ updated: 2026-11-30
 
 ## 交付
 
-- 实际修改与验证：新增 hidden-skipped content/boot 启动日志识别；renderer fallback 出现后日志标记等待收敛为默认 12 秒并可配置。定向 baseline-stats/desktop-baseline 59/59 通过；影响面 948/948 通过；完整 `bun run check` 通过。真实 macOS dev-dist baseline（3 runs、sessions=0、startup timeout 20s）初版 5s 宽限 41 秒完成；评审后默认 12s 宽限复测 61 秒完成，leftoverProcessCount 全 0；当前 dev-dist 未产生任何 renderer paint/startup 日志，startupMethods 仍为 first-renderer-process，说明另存在 renderer 加载/埋点运行时问题，未在本 harness 切片中掩盖；`fallbackLogGraceMs` 已写入报告参数并参与资源趋势比较的环境一致性校验。
+- 实际修改与验证：新增 hidden-skipped content/boot 启动日志识别；renderer fallback 出现后日志标记等待收敛为默认 12 秒并可配置。定向 baseline-stats/desktop-baseline 59/59 通过；影响面 949/949 通过；完整 `bun run check` 通过。真实 macOS dev-dist baseline（3 runs、sessions=0、startup timeout 20s）初版 5s 宽限 41 秒完成；评审后默认 12s 宽限复测 61 秒完成，leftoverProcessCount 全 0；当前 dev-dist 未产生任何 renderer paint/startup 日志，startupMethods 仍为 first-renderer-process，说明另存在 renderer 加载/埋点运行时问题，未在本 harness 切片中掩盖；`fallbackLogGraceMs` 已写入报告参数并参与资源趋势比较的环境一致性校验（旧报告按不设宽限归一比较）。
 - 发布：未授权。
