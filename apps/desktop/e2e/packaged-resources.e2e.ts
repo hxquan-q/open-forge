@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 const packaged = process.env.VETTA_E2E_PACKAGED === "1";
 
 describe("Vetta Desktop packaged resources", () => {
@@ -30,5 +31,71 @@ describe("Vetta Desktop packaged resources", () => {
 
 		expect(result.url).toContain("remote-desktop-host.html");
 		expect(result.appRoot).toContain("app.asar");
+	});
+});
+
+describe("Vetta Desktop packaged host transport", () => {
+	(packaged ? it : it.skip)("establishes the preload Host MessagePort for session subscriptions", async () => {
+		const result = await browser.electron.execute(async (electron) => {
+			const appRoot = electron.app.getAppPath();
+			const probeCwd = electron.app.getPath("temp");
+			// 独立 about:blank 窗口复用同一份 packaged preload，但不启动业务 renderer；
+			// 这样测试可以像 vite hostApi facade 一样先领取令牌，直接探测 Host 传输层。
+			const probe = new electron.BrowserWindow({
+				show: false,
+				webPreferences: {
+					contextIsolation: true,
+					nodeIntegration: false,
+					preload: `${appRoot}/preload/index.js`,
+				},
+			});
+			try {
+				await probe.loadURL("about:blank");
+				return await probe.webContents.executeJavaScript(`(async () => {
+					const errorMessage = (error) => {
+						if (error instanceof Error) return error.message;
+						if (!error || typeof error !== "object") return String(error);
+						const describe = (value, depth) => {
+							if (value instanceof Error) return value.message;
+							if (!value || typeof value !== "object" || depth <= 0) return String(value);
+							try {
+								return Object.getOwnPropertyNames(value).map((key) => key + "=" + describe(value[key], depth - 1)).join(";");
+							} catch (inspectError) {
+								return String(inspectError);
+							}
+						};
+						return describe(error, 3);
+					};
+					let stage = "start";
+					try {
+						const api = window.vetta;
+						if (!api?.hostAccess?.claim || typeof api.session?.subscribe !== "function") {
+							return { ok: false, stage: "preload-api", message: "window.vetta session API is unavailable" };
+						}
+						stage = "claim-token";
+						const token = api.hostAccess.claim();
+						stage = "session-create";
+						const created = await api.session.create(token, { cwd: ${JSON.stringify(probeCwd)}, scenario: "conversation" }, "conversation");
+						stage = "subscribe-call";
+						const pendingSubscribe = api.session.subscribe(token, created.sessionId, () => {});
+						stage = "subscribe-await";
+						const unsubscribe = await pendingSubscribe;
+						if (typeof unsubscribe !== "function") {
+							return { ok: false, stage: "subscribe-result", message: "session.subscribe did not return an unsubscribe function" };
+						}
+						unsubscribe();
+						stage = "session-dispose";
+						await api.session.dispose(token, created.sessionId);
+						return { ok: true };
+					} catch (error) {
+						return { ok: false, stage: stage, message: errorMessage(error) };
+					}
+				})()`);
+			} finally {
+				if (!probe.isDestroyed()) probe.destroy();
+			}
+		});
+
+		expect(result).toEqual({ ok: true });
 	});
 });

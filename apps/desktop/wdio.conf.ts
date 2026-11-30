@@ -1,6 +1,6 @@
 // Modified by The Open Forge contributors.
 import { createRequire } from "node:module";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -92,6 +92,46 @@ process.env.VETTA_E2E = "1";
 process.env.VETTA_CONFIG_DIR = process.env.VETTA_CONFIG_DIR ?? configDirName;
 // App data roots under VETTA_HOME; user-data-dir only isolates Chromium profile.
 process.env.VETTA_HOME = process.env.VETTA_HOME ?? path.join(homedir(), configDirName);
+
+/**
+ * Session creation requires a configured model even when the test never prompts it.
+ * Seed a deterministic local provider in the isolated E2E home; no network or paid
+ * provider is needed because the harness only exercises Host transport/session setup.
+ */
+function seedE2eModelConfig(): void {
+	const agentDir = path.join(process.env.VETTA_HOME ?? "", "agent");
+	mkdirSync(agentDir, { recursive: true });
+	writeFileSync(
+		path.join(agentDir, "models.json"),
+		JSON.stringify(
+			{
+				defaultModel: "e2e-provider/e2e-model",
+				providers: {
+					"e2e-provider": {
+						baseUrl: "http://127.0.0.1:9/v1",
+						api: "openai-responses",
+						apiKey: "env:VETTA_E2E_MODEL_API_KEY",
+						models: [
+							{
+								id: "e2e-model",
+								name: "E2E Transport Model",
+								reasoning: false,
+								input: ["text"],
+								cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+								contextWindow: 8_000,
+								maxTokens: 1_000,
+							},
+						],
+					},
+				},
+			},
+			null,
+			2,
+		),
+	);
+}
+
+seedE2eModelConfig();
 
 const electronServiceOptions = resolveElectronServiceOptions();
 const specRetryOptions = resolveElectronE2eSpecRetryOptions({
