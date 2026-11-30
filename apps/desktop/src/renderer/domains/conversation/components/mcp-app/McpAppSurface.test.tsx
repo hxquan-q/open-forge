@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 // @vitest-environment jsdom
 import type { DesktopApi, DesktopMcpAppSurface } from "@preload/api";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -39,6 +40,19 @@ describe("McpAppSurface", () => {
 		expect(target).not.toBeNull();
 		const post = vi.spyOn(target as Window, "postMessage");
 
+		const readyMessage = () =>
+			new MessageEvent("message", {
+				origin: "null",
+				source: target,
+				data: { jsonrpc: "2.0", method: "ui/notifications/sandbox-proxy-ready" },
+			});
+		await waitFor(() => {
+			window.dispatchEvent(readyMessage());
+			expect(post).toHaveBeenCalled();
+		});
+		expect(post.mock.calls[0]?.[0]).toMatchObject({ method: "ui/notifications/sandbox-resource-ready" });
+
+		post.mockClear();
 		window.dispatchEvent(
 			new MessageEvent("message", {
 				origin: "https://attacker.example",
@@ -47,15 +61,5 @@ describe("McpAppSurface", () => {
 			}),
 		);
 		expect(post).not.toHaveBeenCalled();
-
-		window.dispatchEvent(
-			new MessageEvent("message", {
-				origin: "null",
-				source: target,
-				data: { jsonrpc: "2.0", method: "ui/notifications/sandbox-proxy-ready" },
-			}),
-		);
-		await waitFor(() => expect(post).toHaveBeenCalled());
-		expect(post.mock.calls[0]?.[0]).toMatchObject({ method: "ui/notifications/sandbox-resource-ready" });
 	});
 });
