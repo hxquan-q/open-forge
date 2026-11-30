@@ -39,7 +39,7 @@ updated: 2026-11-30
 
 ## 合同
 
-借鉴 pi-desktop 的面板宽度操作体验：用户拖乱侧栏后需要一个低学习成本恢复路径。现有 ResizeHandle 保持正常拖拽增量合同不变，新增可选 `onReset`；为避免拖拽覆盖层抢走 click/dblclick 目标，小于 4px 的位移只视为点击抖动，超过阈值才进入覆盖层拖拽。侧栏双击手柄恢复默认宽度并持久化。未传 `onReset` 的其他面板行为不变。
+借鉴 pi-desktop 的面板宽度操作体验：用户拖乱侧栏后需要一个低学习成本恢复路径。现有 ResizeHandle 保持正常拖拽增量合同不变，新增可选 `onReset`；提供 reset 的手柄为避免覆盖层抢走 click/dblclick 目标，小于 4px 的位移只视为点击抖动，超过阈值才进入覆盖层拖拽，并在激活时补齐起点以来的净位移。侧栏双击手柄恢复默认宽度并持久化。未传 `onReset` 的其他面板保持按下即拖拽与小幅微调能力。
 
 ## 验收
 
@@ -49,7 +49,7 @@ updated: 2026-11-30
 
 ## 验证记录
 
-- 定向：SidebarPanel/useSidebarModel 9/9 通过；ActivityPanel resize 1/1 通过。
-- 影响面：首次全量相关包 6916/6916 通过；覆盖层修复后 theme-ui/desktop 定向影响面 30/30 通过。
-- 完整：`bun run check` 通过。
-- macOS Desktop 实机：拖拽 220px→380px、真实双击恢复 220px，panel/dock/localStorage 同步，reload 后保持默认，renderer console 0 error。
+- 定向：SidebarPanel/useSidebarModel/ActivityPanel resize 12/12 通过。
+- 影响面：desktop 6924/6924 通过，theme-ui 298/298 与其余相关包套件通过。
+- 完整：合入最新 `xquan` 后 `bun run check` 通过。
+- macOS Desktop 实机：拖拽 220px→380px、真实双击恢复 220px，panel/dock/localStorage 同步，reload 后保持默认，拖拽后输入框焦点保持，renderer console 0 error。
