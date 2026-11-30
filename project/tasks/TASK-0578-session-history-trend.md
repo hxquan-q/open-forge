@@ -42,7 +42,7 @@ updated: 2026-12-01
 
 ## 验证记录
 
-- 定向：session-history-compare 8/8 通过（先红后绿）。
-- 影响面：质量/perf harness 900/900 通过。
+- 定向：session-history compare/bench 与 desktop baseline 共 27/27 通过（先红后绿）。
+- 影响面：质量/perf harness 901/901 通过。
 - 完整：`bun run check` 通过。
-- CLI 端到端：真实 benchmark 输出可读取；同一份报告比较为 stable 且退出 0；构造 incrementalRead 2x 恶化报告为 regression 且退出 1。
+- CLI 端到端：真实 benchmark 输出可读取；同一份报告比较为 stable 且退出 0；构造 incrementalRead 2x 恶化报告为 regression 且退出 1；URL 特殊字符路径、含 `=` 内联路径和 `--report-only` 退出码均有自动化覆盖。

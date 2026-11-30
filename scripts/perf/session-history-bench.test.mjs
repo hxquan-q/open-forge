@@ -5,6 +5,7 @@ import { incrementalVerdict, median, parseArgs } from "./session-history.bench.m
 describe("session history benchmark harness", () => {
 	it("parses defaults, explicit sizes and holdout variations", () => {
 		expect(parseArgs([])).toMatchObject({ sessions: 24, turns: 240, repeats: 7, payloadBytes: 1200 });
+		expect(parseArgs(["--out=run=bench.json"]).out).toBe("run=bench.json");
 		expect(
 			parseArgs(["--sessions", "3", "--turns=12", "--repeats", "5", "--payload-bytes=10", "--holdout"]),
 		).toMatchObject({

@@ -1,4 +1,9 @@
 // Copyright The Open Forge contributors.
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { compareSessionHistoryReports, parseArgs } from "./session-history-compare.mjs";
 
@@ -97,5 +102,35 @@ describe("session history benchmark comparison", () => {
 		const incomplete = report();
 		delete incomplete.metrics.incrementalSpeedup;
 		expect(() => compareSessionHistoryReports(report(), incomplete)).toThrow("incrementalSpeedup");
+	});
+
+	it("runs as a CLI from URL-significant paths and honors inline values plus report-only exits", () => {
+		const root = mkdtempSync(join(tmpdir(), "session-history-compare-"));
+		try {
+			const checkout = join(root, "checkout #hash");
+			mkdirSync(checkout, { recursive: true });
+			const script = join(checkout, "session-history-compare.mjs");
+			copyFileSync(fileURLToPath(new URL("./session-history-compare.mjs", import.meta.url)), script);
+			copyFileSync(fileURLToPath(new URL("./direct-run.mjs", import.meta.url)), join(checkout, "direct-run.mjs"));
+			const baselinePath = join(root, "baseline.json");
+			const currentPath = join(root, "current.json");
+			writeFileSync(baselinePath, JSON.stringify(report()));
+			writeFileSync(currentPath, JSON.stringify(report({ incrementalReadMedianMs: 200 })));
+			const requestedOut = join(root, "run=compare.json");
+			const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+			const cliArgs = [`--baseline=${baselinePath}`, `--current=${currentPath}`, `--out=${requestedOut}`];
+
+			const regression = run(...cliArgs);
+			expect(regression.status).toBe(1);
+			expect(regression.stdout).toContain("METRIC session-history-compare");
+			expect(JSON.parse(readFileSync(requestedOut, "utf8")).verdict).toBe("regression");
+			expect(existsSync(join(root, "run"))).toBe(false);
+
+			const reportOnly = run(...cliArgs, "--report-only");
+			expect(reportOnly.status).toBe(0);
+			expect(reportOnly.stdout).toContain('"verdict":"regression"');
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 });

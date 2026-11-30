@@ -40,6 +40,7 @@ import {
 	redactHomePath,
 	summarizeValues,
 } from "./baseline-stats.mjs";
+import { isDirectRun, realpathOrSelf } from "./direct-run.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "..", "..");
@@ -242,23 +243,6 @@ export function createIsolatedEnv(baseEnv, { vettaHome, userDataDir, homeDir, pl
 	if (platform === "win32") env.USERPROFILE = homeDir;
 	Object.assign(env, platformDataRoots(homeDir, platform));
 	return env;
-}
-
-/** 解析符号链接 / junction / Windows 8.3 短名；路径不存在时原样返回。 */
-function realpathOrSelf(path) {
-	try {
-		return realpathSync.native(path);
-	} catch {
-		return path;
-	}
-}
-
-function isDirectRun(moduleUrl, argv = process.argv) {
-	if (!argv[1]) return false;
-	const invoked = realpathOrSelf(resolve(argv[1]));
-	const self = realpathOrSelf(fileURLToPath(moduleUrl));
-	// Windows 文件系统大小写不敏感，盘符与目录大小写可能因调用方式不同。
-	return process.platform === "win32" ? invoked.toLowerCase() === self.toLowerCase() : invoked === self;
 }
 
 function redact(value) {

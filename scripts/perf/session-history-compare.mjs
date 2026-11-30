@@ -4,6 +4,7 @@
  * 只比较同一夹具形状；跨机器或跨夹具的数字不能直接视为回归。
  */
 import { readFile, writeFile } from "node:fs/promises";
+import { isDirectRun } from "./direct-run.mjs";
 
 const COMPARED_METRICS = Object.freeze([
 	["listWarmMedianMs", "lower"],
@@ -46,7 +47,9 @@ export function parseArgs(argv) {
 			options.reportOnly = true;
 			continue;
 		}
-		const [flag, inline] = arg.includes("=") ? arg.split("=", 2) : [arg, undefined];
+		const equalsIndex = arg.indexOf("=");
+		const [flag, inline] =
+			equalsIndex === -1 ? [arg, undefined] : [arg.slice(0, equalsIndex), arg.slice(equalsIndex + 1)];
 		const readValue = () => {
 			if (inline !== undefined) return inline;
 			index += 1;
@@ -159,7 +162,7 @@ function usage() {
 	return "node scripts/perf/session-history-compare.mjs --baseline base.json --current current.json [--tolerance 0.1] [--out compare.json] [--report-only]";
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (isDirectRun(import.meta.url)) {
 	try {
 		const options = parseArgs(process.argv.slice(2));
 		if (options.help) {
