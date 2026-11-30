@@ -1,6 +1,15 @@
+// Copyright The Open Forge contributors.
 import type { BatchTask } from "@shared/store/atoms";
 import type { TFunction } from "i18next";
-import type { ProjectCounts } from "../hooks/useBatchTaskListModel";
+
+export interface ProjectCounts {
+	failed: number;
+	running: number;
+	completed: number;
+	paused: number;
+	neverExecuted: number;
+	total: number;
+}
 
 export const TASK_COLLAPSE_THRESHOLD = 9;
 
@@ -35,13 +44,10 @@ export function statusLabel(status: BatchTask["status"], hasSession: boolean, t:
 	if (status === "pending") {
 		return hasSession ? t("status.waiting") : t("status.notRun");
 	}
-	const labels: Record<Exclude<BatchTask["status"], "pending">, string> = {
-		running: t("status.running"),
-		completed: t("status.completed"),
-		failed: t("status.failed"),
-		paused: t("status.paused"),
-	};
-	return labels[status];
+	if (status === "running") return t("status.running");
+	if (status === "completed") return t("status.completed");
+	if (status === "failed") return t("status.failed");
+	return t("status.paused");
 }
 
 export function computeCounts(tasks: BatchTask[]): ProjectCounts {
