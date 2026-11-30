@@ -1,13 +1,12 @@
 // Modified by The Open Forge contributors.
-import { readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { DEFAULT_CONFIG_DIR_NAME, getVettaHomePath } from "@vetta/action-rpc";
 import { app, autoUpdater as nativeAutoUpdater, powerMonitor } from "electron";
 import electronUpdater from "electron-updater";
 
+import { getAppVersion } from "./app-version.js";
 import { mainT } from "./i18n/index.js";
 import {
 	InnoWindowsUpdateController,
@@ -20,15 +19,8 @@ import { markPendingUpdateRelaunch } from "./update-relaunch-marker.js";
 import { ElectronUpdaterEngine } from "./updater-engine.js";
 import { type UpdaterPhase, UpdaterService, type UpdaterState } from "./updater-service.js";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
+export { getAppVersion };
 export type { UpdaterPhase, UpdaterState };
-
-export function getAppVersion(): string {
-	return app.isPackaged
-		? app.getVersion()
-		: (JSON.parse(readFileSync(join(__dirname, "../../package.json"), "utf-8")).version as string);
-}
 
 // electron-updater 是 CommonJS 包；主进程产物为 ESM 且将它 externalize，
 // 因此必须从默认导出解构，不能保留 ESM 命名导入。

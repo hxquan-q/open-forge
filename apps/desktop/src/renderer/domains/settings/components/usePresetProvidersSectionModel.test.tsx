@@ -39,6 +39,7 @@ describe("预设服务商启用", () => {
 		let saved: ModelsConfigData | undefined;
 		const saveConfig = vi.fn(async (next: ModelsConfigData) => {
 			saved = next;
+			return true;
 		});
 		const config: ModelsConfigData = {
 			providers: {
@@ -57,5 +58,27 @@ describe("预设服务商启用", () => {
 			apiKey: "sk-new",
 			headers: { "X-Trace": "1" },
 		});
+	});
+
+	it("保存失败时保留启用草稿与编辑面板", async () => {
+		let attempted: ModelsConfigData | undefined;
+		const saveConfig = vi.fn(async (next: ModelsConfigData) => {
+			attempted = next;
+			return false;
+		});
+		const config: ModelsConfigData = { providers: {} };
+		const { result } = renderHook(() => usePresetProvidersSectionModel({ config, saveConfig }));
+		await waitFor(() => expect(result.current.rows.some((row) => row.id === "deepseek")).toBe(true));
+		const row = result.current.rows.find((item) => item.id === "deepseek");
+		if (!row) throw new Error("missing deepseek row");
+		act(() => result.current.onToggleEditor(row));
+		act(() => result.current.onDraftKeyChange("deepseek", "sk-new"));
+		await act(async () => {
+			await result.current.onAdopt(row);
+		});
+
+		expect(attempted?.providers.deepseek?.apiKey).toBe("sk-new");
+		expect(result.current.draftKeys.deepseek).toBe("sk-new");
+		expect(result.current.rows.find((item) => item.id === "deepseek")?.isOpen).toBe(true);
 	});
 });
