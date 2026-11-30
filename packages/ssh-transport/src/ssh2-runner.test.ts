@@ -357,6 +357,7 @@ describe("ssh2 传输：连接建立", () => {
 	it("握手预算取调用方 deadline：交互提示不被 ConnectTimeout 掐断（BUG-0057）", async () => {
 		const client = new FakeClient();
 		const { runner } = runnerWith([client]);
+		// remainingMs 在 runner.run 的同步窗口内计算；固定这一小段时钟，避免 1ms wall-clock 递进造成误红。
 		const pending = (() => {
 			const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
 			try {
