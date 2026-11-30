@@ -1,7 +1,7 @@
 ---
 id: TASK-0575
 type: task
-status: in_progress
+status: verifying
 priority: P3
 owner: apps/desktop
 source: pi-desktop-uiux-reference
@@ -39,10 +39,17 @@ updated: 2026-11-30
 
 ## 合同
 
-借鉴 pi-desktop 的面板宽度操作体验：用户拖乱侧栏后需要一个低学习成本恢复路径。现有 ResizeHandle 保持拖拽增量合同不变，新增可选 `onReset`；侧栏双击手柄恢复默认宽度并持久化。未传 `onReset` 的其他面板行为不变。
+借鉴 pi-desktop 的面板宽度操作体验：用户拖乱侧栏后需要一个低学习成本恢复路径。现有 ResizeHandle 保持正常拖拽增量合同不变，新增可选 `onReset`；为避免拖拽覆盖层抢走 click/dblclick 目标，小于 4px 的位移只视为点击抖动，超过阈值才进入覆盖层拖拽。侧栏双击手柄恢复默认宽度并持久化。未传 `onReset` 的其他面板行为不变。
 
 ## 验收
 
 - Given 侧栏手柄有 `onReset`；When 双击；Then 调用 reset 且不触发拖拽 resize。
 - Given 模型当前宽度被改宽；When reset；Then committed/localStorage/DOM 宽度恢复默认值。
 - Given 未传 `onReset`；When 双击；Then 不产生额外行为。
+
+## 验证记录
+
+- 定向：SidebarPanel/useSidebarModel 9/9 通过；ActivityPanel resize 1/1 通过。
+- 影响面：首次全量相关包 6916/6916 通过；覆盖层修复后 theme-ui/desktop 定向影响面 30/30 通过。
+- 完整：`bun run check` 通过。
+- macOS Desktop 实机：拖拽 220px→380px、真实双击恢复 220px，panel/dock/localStorage 同步，reload 后保持默认，renderer console 0 error。

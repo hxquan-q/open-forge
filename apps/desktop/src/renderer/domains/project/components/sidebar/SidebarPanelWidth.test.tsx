@@ -36,11 +36,28 @@ describe("SidebarPanel 宽度", () => {
 		let resets = 0;
 		let resizes = 0;
 		const { container } = render(
-			<SidebarPanel onResize={() => { resizes += 1; }} onResizeEnd={() => {}} onResetWidth={() => { resets += 1; }} width={304}>
+			<SidebarPanel
+				onResize={() => {
+					resizes += 1;
+				}}
+				onResizeEnd={() => {}}
+				onResetWidth={() => {
+					resets += 1;
+				}}
+				width={304}
+			>
 				<div>侧边栏内容</div>
 			</SidebarPanel>,
 		);
-		fireEvent.doubleClick(container.querySelector('[data-resize-handle="right"]') as HTMLElement);
+		const handle = container.querySelector('[data-resize-handle="right"]') as HTMLElement;
+		const pointerEvent = (type: string, clientX: number) => new MouseEvent(type, { bubbles: true, clientX });
+		for (let index = 0; index < 2; index += 1) {
+			handle.dispatchEvent(pointerEvent("pointerdown", 300));
+			document.dispatchEvent(pointerEvent("pointermove", 301));
+			expect(document.body.querySelector("[data-resize-overlay]")).toBeNull();
+			document.dispatchEvent(pointerEvent("pointerup", 301));
+		}
+		fireEvent.doubleClick(handle);
 		expect(resets).toBe(1);
 		expect(resizes).toBe(0);
 	});

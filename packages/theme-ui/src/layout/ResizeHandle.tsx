@@ -62,19 +62,23 @@ export function resizeHandleDelta(side: ResizeHandleSide, pointerDelta: number):
 	return side === "right" || side === "bottom" ? pointerDelta : -pointerDelta;
 }
 
+const DRAG_ACTIVATION_DISTANCE_PX = 4;
+
 export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd, onReset }: ResizeHandleProps): JSX.Element {
 	const startRef = useRef(0);
 	const axis = resolveResizeHandleAxis(side);
 
 	const onPointerDown = useCallback(
 		(e: ReactPointerEvent) => {
-			e.preventDefault();
 			onResizeStart?.();
 			const readPosition = (event: { clientX: number; clientY: number }) =>
 				axis.vertical ? event.clientY : event.clientX;
-			startRef.current = readPosition(e);
+			const initialPosition = readPosition(e);
+			startRef.current = initialPosition;
 			let pendingDelta = 0;
 			let animationFrame: number | null = null;
+			let dragging = false;
+			let overlay: HTMLDivElement | null = null;
 
 			const flushResize = () => {
 				animationFrame = null;
@@ -84,20 +88,32 @@ export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd, onRes
 				onResize(delta);
 			};
 
-			// Full-screen overlay during drag: independent WebContents (e.g. <webview>)
+			// Full-screen overlay during an actual drag: independent WebContents (e.g. <webview>)
 			// swallow pointer events; overlay keeps move/up on document until release.
-			const overlay = document.createElement("div");
-			overlay.style.position = "fixed";
-			overlay.style.inset = "0";
-			overlay.style.zIndex = "9999";
-			overlay.style.cursor = axis.overlayCursor;
-			document.body.appendChild(overlay);
-			dispatchOverlayDrag(true);
+			// Keep clicks overlay-free until the pointer passes a small drag threshold,
+			// otherwise the overlay becomes the click/dblclick target during press-release.
+			const activateDrag = () => {
+				if (dragging) return;
+				dragging = true;
+				overlay = document.createElement("div");
+				overlay.dataset.resizeOverlay = side;
+				overlay.style.position = "fixed";
+				overlay.style.inset = "0";
+				overlay.style.zIndex = "9999";
+				overlay.style.cursor = axis.overlayCursor;
+				document.body.appendChild(overlay);
+				dispatchOverlayDrag(true);
+				document.body.style.userSelect = "none";
+			};
 
 			const onPointerMove = (ev: PointerEvent) => {
 				const position = readPosition(ev);
 				const delta = position - startRef.current;
 				startRef.current = position;
+				if (!dragging) {
+					if (Math.abs(position - initialPosition) < DRAG_ACTIVATION_DISTANCE_PX) return;
+					activateDrag();
+				}
 				pendingDelta += resizeHandleDelta(side, delta);
 				if (animationFrame === null) animationFrame = requestAnimationFrame(flushResize);
 			};
@@ -108,16 +124,17 @@ export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd, onRes
 				document.removeEventListener("pointercancel", onPointerUp);
 				if (animationFrame !== null) cancelAnimationFrame(animationFrame);
 				flushResize();
-				overlay.remove();
-				dispatchOverlayDrag(false);
-				document.body.style.userSelect = "";
+				overlay?.remove();
+				if (dragging) {
+					dispatchOverlayDrag(false);
+					document.body.style.userSelect = "";
+				}
 				onResizeEnd?.();
 			};
 
 			document.addEventListener("pointermove", onPointerMove);
 			document.addEventListener("pointerup", onPointerUp);
 			document.addEventListener("pointercancel", onPointerUp);
-			document.body.style.userSelect = "none";
 		},
 		[axis.overlayCursor, axis.vertical, side, onResizeStart, onResize, onResizeEnd],
 	);
