@@ -35,6 +35,7 @@ const PARAMETER_KEYS = Object.freeze([
 	"sessions",
 	"idleMs",
 	"startupTimeoutMs",
+	"fallbackLogGraceMs",
 	"pollIntervalMs",
 	"cooldownMs",
 ]);

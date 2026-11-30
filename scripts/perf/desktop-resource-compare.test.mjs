@@ -86,6 +86,7 @@ function resourceReport(overrides = {}) {
 			sessions: 0,
 			idleMs: 1000,
 			startupTimeoutMs: 15000,
+			fallbackLogGraceMs: 12000,
 			pollIntervalMs: 250,
 			cooldownMs: 1000,
 			maxRelativeRange: 0.4,
