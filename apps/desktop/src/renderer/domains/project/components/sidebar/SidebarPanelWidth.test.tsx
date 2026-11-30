@@ -1,5 +1,6 @@
+// Copyright The Open Forge contributors.
 // @vitest-environment jsdom
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { SidebarPanel } from "@vetta-org/theme-ui/sidebar";
 import { describe, expect, it } from "vitest";
 
@@ -29,6 +30,19 @@ describe("SidebarPanel 宽度", () => {
 		);
 		expect(seen[0]).toBe(container.firstElementChild);
 		expect(seen[0]?.style.width).toBe("304px");
+	});
+
+	it("双击拖拽手柄只触发 reset，不触发增量 resize", () => {
+		let resets = 0;
+		let resizes = 0;
+		const { container } = render(
+			<SidebarPanel onResize={() => { resizes += 1; }} onResizeEnd={() => {}} onResetWidth={() => { resets += 1; }} width={304}>
+				<div>侧边栏内容</div>
+			</SidebarPanel>,
+		);
+		fireEvent.doubleClick(container.querySelector('[data-resize-handle="right"]') as HTMLElement);
+		expect(resets).toBe(1);
+		expect(resizes).toBe(0);
 	});
 
 	it("committed 值不变时重渲染不覆盖拖拽期写进去的宽度", () => {

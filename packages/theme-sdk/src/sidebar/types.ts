@@ -134,6 +134,8 @@ export interface SidebarModel {
 		readonly prefetchNavItem?: (item: SidebarNavItem) => void;
 		readonly resize: (delta: number) => void;
 		readonly resizeEnd: () => void;
+		/** 恢复宿主默认面板宽度；未实现时不显示双击重置能力。 */
+		readonly resetWidth?: () => void;
 		readonly setMoreOpen: (open: boolean) => void;
 		/** 把收纳项移到置顶区末尾；置顶区已满或该项锁定时为 no-op。 */
 		readonly pinNavItem: (key: string) => void;

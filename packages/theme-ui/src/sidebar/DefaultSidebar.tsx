@@ -44,6 +44,7 @@ export function DefaultSidebar({
 			width={model.width}
 			onResize={model.actions.resize}
 			onResizeEnd={model.actions.resizeEnd}
+			onResetWidth={model.actions.resetWidth}
 		>
 			<div className={cn("relative shrink-0", classNames?.topBar)} data-theme-surface-root="sidebar.topBar">
 				<ThemeSurface slot="sidebar.topBar" />

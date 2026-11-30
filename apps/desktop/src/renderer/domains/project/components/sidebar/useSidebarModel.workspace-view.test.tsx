@@ -41,7 +41,13 @@ vi.mock("react-i18next", () => ({
 	useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-import { activeSessionAtom, pluginWorkspaceViewsAtom } from "@shared/store/atoms";
+import {
+	activeSessionAtom,
+	pluginWorkspaceViewsAtom,
+	SIDEBAR_WIDTH_DEFAULT,
+	SIDEBAR_WIDTH_STORAGE_KEY,
+	sidebarWidthAtom,
+} from "@shared/store/atoms";
 import { useSidebarModel } from "./useSidebarModel";
 import { SIDEBAR_NAV_LAYOUT_STORAGE_KEY } from "./sidebar-nav-layout";
 
@@ -61,6 +67,26 @@ function workspaceView(overrides: Record<string, unknown> = {}) {
 	};
 }
 
+it("resetWidth 恢复默认宽度、写回 DOM 并持久化", () => {
+	store.set(sidebarWidthAtom, 340);
+	const { result } = render();
+	const dock = document.createElement("div");
+	const panel = document.createElement("div");
+	dock.className = "sidebar-dock";
+	dock.append(panel);
+	document.body.append(dock);
+	try {
+		result.current.setPanelRef(panel);
+		act(() => result.current.actions.resetWidth?.());
+		expect(result.current.width).toBe(SIDEBAR_WIDTH_DEFAULT);
+		expect(panel.style.width).toBe(`${SIDEBAR_WIDTH_DEFAULT}px`);
+		expect(dock.style.width).toBe(`${SIDEBAR_WIDTH_DEFAULT}px`);
+		expect(localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY)).toBe(String(SIDEBAR_WIDTH_DEFAULT));
+	} finally {
+		dock.remove();
+	}
+});
+
 function render() {
 	return renderHook(() => useSidebarModel({ onCollapse: vi.fn() }));
 }
@@ -72,6 +98,8 @@ beforeEach(() => {
 	hostedRouteOpen.mockReset();
 	routeState.current = { pathname: "/" };
 	localStorage.removeItem(SIDEBAR_NAV_LAYOUT_STORAGE_KEY);
+	localStorage.removeItem(SIDEBAR_WIDTH_STORAGE_KEY);
+	store.set(sidebarWidthAtom, SIDEBAR_WIDTH_DEFAULT);
 	store.set(activeSessionAtom, null);
 	pluginCatalog.current = {
 		"gallery.nav.label": "设计",

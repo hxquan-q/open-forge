@@ -17,6 +17,7 @@ export interface SidebarPanelProps {
 	label?: string;
 	onResize: (delta: number) => void;
 	onResizeEnd: () => void;
+	onResetWidth?: () => void;
 	/**
 	 * 面板根节点的 ref。
 	 *
@@ -34,6 +35,7 @@ export function SidebarPanel({
 	label,
 	onResize,
 	onResizeEnd,
+	onResetWidth,
 	panelRef,
 	width,
 }: SidebarPanelProps): JSX.Element {
@@ -61,7 +63,7 @@ export function SidebarPanel({
 			>
 				{children}
 			</div>
-			<ResizeHandle side="right" onResize={onResize} onResizeEnd={onResizeEnd} />
+			<ResizeHandle side="right" onResize={onResize} onResizeEnd={onResizeEnd} onReset={onResetWidth} />
 		</div>
 	);
 }

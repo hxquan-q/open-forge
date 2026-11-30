@@ -2,6 +2,7 @@
 import { desktopHostedRouteService } from "@shared/hosted-routes/hosted-route-service";
 import {
 	pluginWorkspaceViewsAtom,
+	SIDEBAR_WIDTH_DEFAULT,
 	SIDEBAR_WIDTH_STORAGE_KEY,
 	sidebarFilterAtom,
 	sidebarWidthAtom,
@@ -491,6 +492,18 @@ export function useSidebarModel({
 		localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(liveWidthRef.current));
 	}, [setWidth]);
 
+	const resetWidth = useCallback(() => {
+		liveWidthRef.current = SIDEBAR_WIDTH_DEFAULT;
+		const panel = panelElementRef.current;
+		if (panel) {
+			panel.style.width = `${SIDEBAR_WIDTH_DEFAULT}px`;
+			const dock = dockElementRef.current ?? panel.closest<HTMLElement>(".sidebar-dock");
+			if (dock) dock.style.width = `${SIDEBAR_WIDTH_DEFAULT}px`;
+		}
+		setWidth(SIDEBAR_WIDTH_DEFAULT);
+		localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(SIDEBAR_WIDTH_DEFAULT));
+	}, [setWidth]);
+
 	// committed 值从别处变化（启动时从 localStorage 读回、被夹紧）时对齐实时值。
 	useLayoutEffect(() => {
 		liveWidthRef.current = width;
@@ -552,6 +565,7 @@ export function useSidebarModel({
 			setMoreOpen,
 			resize,
 			resizeEnd,
+			resetWidth,
 			collapse: onCollapse,
 			pinNavItem,
 			unpinNavItem,
