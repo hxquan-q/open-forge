@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0576` | `verifying` | — | [Desktop 记忆/打包评审修补](TASK-0576-desktop-memory-packaging-review-followups.md)：修复记忆注册表启动阻断、SQLite prebuild 异平台裁剪与 packaged 记忆库运行验证。 |
 | `TASK-0575` | `verifying` | — | [Desktop 日常使用 QA 修复切片](TASK-0575-desktop-daily-use-qa-fixes.md)：修复 Fresh 走查发现的记忆 SQLite 驱动解析/目录自愈、dev 版本号回退、模型设置保存失败反馈与评审修补问题。 |
 | `TASK-0564` | `verifying` | — | [vetta-ui-design macOS 临时目录 realpath 修复](TASK-0564-vetta-design-macos-temp-realpath.md)：统一 Vite 测试 fixture 路径表示，解除 macOS CI 误红。 |
 | `TASK-0566` | `verifying` | — | [SSH deadline 测试确定性修复](TASK-0566-ssh-deadline-test-deterministic.md)：固定同步 deadline 计算窗口时钟，消除 macOS CI 1ms 误红。 |
