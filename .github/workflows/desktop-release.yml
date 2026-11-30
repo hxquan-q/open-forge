@@ -7,6 +7,11 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
+      platforms:
+        description: "Desktop release platforms. default = Windows/macOS; all additionally includes Linux."
+        type: choice
+        options: [windows-macos, all]
+        default: windows-macos
       cloud_enabled:
         description: "Desktop edition. default = release target (GitHub=open-source, R2=commercial)."
         type: choice
@@ -192,6 +197,7 @@ jobs:
         id: platforms
         shell: bash
         env:
+          INPUT_PLATFORMS: ${{ github.event.inputs.platforms }}
           OUTPUT_SHOULD_PUBLISH: ${{ steps.config.outputs.should_publish }}
           VAR_MACOS_RELEASE: ${{ vars.VETTA_MACOS_RELEASE }}
           VAR_ALLOW_UNSIGNED: ${{ vars.VETTA_ALLOW_UNSIGNED_RELEASE }}
@@ -227,17 +233,26 @@ jobs:
               ;;
             *) echo "Invalid VETTA_MACOS_RELEASE: ${VAR_MACOS_RELEASE} (expected always|never|auto)" >&2; exit 1 ;;
           esac
+          case "${INPUT_PLATFORMS:-windows-macos}" in
+            windows-macos) INCLUDE_LINUX=0 ;;
+            all) INCLUDE_LINUX=1 ;;
+            *) echo "Invalid platforms selection: ${INPUT_PLATFORMS} (expected windows-macos|all)" >&2; exit 1 ;;
+          esac
           WIN='{"platform":"windows","runner":"windows-latest","command":"dist:win","verify":"verify:updates:windows","macArch":""}'
           LINUX='{"platform":"linux","runner":"ubuntu-latest","command":"dist:linux","verify":"verify:updates:linux:release","macArch":""}'
+          MATRIX="[${WIN}"
+          METADATA="latest.yml"
           if [[ "${INCLUDE_MAC}" -eq 1 ]]; then
             MAC_ARM='{"platform":"macos-arm64","runner":"macos-15","command":"dist:mac:arm64","verify":"verify:updates:mac","macArch":"arm64"}'
             MAC_X64='{"platform":"macos-x64","runner":"macos-15-intel","command":"dist:mac:x64","verify":"verify:updates:mac","macArch":"x64"}'
-            MATRIX="[${WIN},${MAC_ARM},${MAC_X64},${LINUX}]"
-            METADATA="latest.yml,latest-mac.yml,latest-linux.yml"
-          else
-            MATRIX="[${WIN},${LINUX}]"
-            METADATA="latest.yml,latest-linux.yml"
+            MATRIX="${MATRIX},${MAC_ARM},${MAC_X64}"
+            METADATA="${METADATA},latest-mac.yml"
           fi
+          if [[ "${INCLUDE_LINUX}" -eq 1 ]]; then
+            MATRIX="${MATRIX},${LINUX}"
+            METADATA="${METADATA},latest-linux.yml"
+          fi
+          MATRIX="${MATRIX}]"
           {
             echo "platform-matrix=${MATRIX}"
             echo "macos-enabled=${INCLUDE_MAC}"
