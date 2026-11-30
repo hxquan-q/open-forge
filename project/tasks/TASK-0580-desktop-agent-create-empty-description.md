@@ -1,7 +1,7 @@
 ---
 id: TASK-0580
 type: task
-status: in_progress
+status: verifying
 priority: P1
 owner: apps/desktop
 requirement: []
@@ -59,8 +59,8 @@ updated: 2026-12-01
 ## 交付
 
 - 实际修改与验证：`createAgentFromDraft` 空白 name/description 回退已创建档案默认值；`AgentCard` 空简介依次回退 blueprint 说明与默认简介，不再误用 `profileMissing`。新增 hook/component 回归测试与 v0.1.6 release fragment。
-- 验证结果：定向 vitest 5/5 通过；`bun run test:impact -- useAgentCenterModel.ts AgentCard.tsx` related 141/141 通过；`bun run check:quick` 通过；`bun run --cwd apps/desktop typecheck:incremental` 通过。完整 `bun run check` 首轮仅在 desktop typecheck 暴露 `TFunction` 传参类型问题，已按 `AgentProfileSheet` 既有 `(key) => t(key as never)` 模式修复并复跑 desktop typecheck/check:quick 通过。
+- 验证结果：定向 vitest 5/5 通过；`bun run test:impact -- useAgentCenterModel.ts AgentCard.tsx` related 141/141 通过；`bun run check:quick` 通过；完整 `bun run check` 通过；Fresh `verify:ui` 复验 `/agents`：空白 Create 后新增卡片显示默认简介，`profileMissing` 不再出现，已有空简介卡片显示 blueprint 说明兜底。
 - 评审与集成：待补。
-- 编号与索引验证：`node scripts/quality/check-project-indexes.mjs` 与 `check:quick` 已覆盖 task/README/release fragment；待最终提交核对。
-- 未运行与风险：未重跑完整 `bun run check` 与 Fresh UI 复验；风险低，改动仅限创建回退与卡片兜底文案。
+- 编号与索引验证：`node scripts/quality/check-project-indexes.mjs`、`check:quick` 与 pre-commit guards 通过；分支已推送，PR 待 PR #81 合入后创建以避免叠加未合并索引修正。
+- 未运行与风险：未做 packaged 产物验证；风险低，改动仅限创建回退与卡片兜底文案。
 - 发布：未授权。
