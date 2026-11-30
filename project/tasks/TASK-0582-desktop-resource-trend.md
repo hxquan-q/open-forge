@@ -1,7 +1,7 @@
 ---
 id: TASK-0582
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: scripts/perf
 requirement: []
@@ -51,4 +51,7 @@ updated: 2026-12-01
 
 ## 验证记录
 
-- 待补。
+- 定向：scripts/perf 相关 6 个测试文件 102/102 通过。
+- 影响面：质量/perf harness 939/939 通过。
+- 完整：`bun run check` 通过。
+- VM 端到端：macOS dev-dist 真实 Desktop 连续采集 3 份 baseline（每份 3 次启动、sessions=0、固定扫描夹具），清理残留进程均为 0；同报告 self compare 为 stable 且退出 0。首份独立同构建对比在内存 20% 容差下出现 +29.1% working-set 假回归，据此拆出内存独立容差；调整后的 base→current、base→third 均为 stable 且退出 0（启动 p50 偏差约 ±0.6%）。合成内存 1.8x regression CLI 退出 1，`--report-only` 退出 0。

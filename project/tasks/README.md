@@ -30,7 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0582` | `in_progress` | — | [Desktop 启动与内存趋势比较](TASK-0582-desktop-resource-trend.md)：比较同机同负载启动耗时与内存 p50 并输出机器可读 verdict。 |
+| `TASK-0582` | `verifying` | — | [Desktop 启动与内存趋势比较](TASK-0582-desktop-resource-trend.md)：比较同机同负载启动耗时与内存 p50 并输出机器可读 verdict。 |
 | `TASK-0581` | `verifying` | — | [Desktop 扫描冷热趋势比较](TASK-0581-desktop-scan-trend.md)：比较同负载 warm 扫描样本并输出机器可读 verdict。 |
 | `TASK-0580` | `verifying` | — | [Desktop 记忆/打包评审修补](TASK-0580-desktop-memory-packaging-review-followups.md)：修复记忆注册表启动阻断、SQLite prebuild 异平台裁剪与 packaged 记忆库运行验证。 |
 | `TASK-0575` | `verifying` | — | [Desktop 日常使用 QA 修复切片](TASK-0575-desktop-daily-use-qa-fixes.md)：修复 Fresh 走查发现的记忆 SQLite 驱动解析/目录自愈、dev 版本号回退、模型设置保存失败反馈与评审修补问题。 |
