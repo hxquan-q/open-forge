@@ -178,6 +178,17 @@ afterEach(() => {
 	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
+it("keeps release fixtures isolated from host URL rewrites", () => {
+	expect(process.env.GIT_CONFIG_NOSYSTEM).toBe("1");
+	const isolatedConfig = process.env.GIT_CONFIG_GLOBAL;
+	expect(isolatedConfig).toBe(emptyGitConfig);
+	expect(readFileSync(emptyGitConfig, "utf8")).toBe("");
+	const context = fixture();
+	const expected = "https://github.com/hxquan-q/open-forge.git";
+	expect(git(context.repo, ["config", "--get", "remote.origin.url"])).toBe(expected);
+	expect(git(context.repo, ["remote", "get-url", "origin"])).toBe(expected);
+});
+
 it("publishes once only after CI and artifact proofs, then holds, advances and confirms a remote pause", async () => {
 	const context = fixture();
 	const release = await publishRelease(context);
