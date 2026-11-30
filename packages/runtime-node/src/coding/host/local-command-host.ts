@@ -116,8 +116,10 @@ function createForegroundOperations(
 					if (timeoutHandle) clearTimeout(timeoutHandle);
 					// Give `close` a short chance to win so stdout/stderr data emitted around
 					// process exit is not lost; daemon descendants can keep those pipes open,
-					// so fall back to the shell exit after a bounded grace period.
-					exitFlushHandle = setTimeout(() => resolveOnce(exitCode), 100);
+					// so fall back to the shell exit after a bounded grace period. The
+					// budget must survive heavily scheduled CI workers, where the next
+					// loop iteration can otherwise exceed a small millisecond timeout.
+					exitFlushHandle = setTimeout(() => resolveOnce(exitCode), 1_000);
 					exitFlushHandle.unref();
 				});
 				child.once("close", (exitCode) => {
@@ -171,7 +173,7 @@ function createBackgroundProcessOperations(
 			child.stdout?.on("data", onData);
 			child.stderr?.on("data", onData);
 			child.once("exit", (exitCode) => {
-				exitFlushHandle = setTimeout(() => settleExit(exitCode), 100);
+				exitFlushHandle = setTimeout(() => settleExit(exitCode), 1_000);
 				exitFlushHandle.unref();
 			});
 			child.once("close", settleExit);
