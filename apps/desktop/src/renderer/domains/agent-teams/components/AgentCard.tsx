@@ -1,6 +1,7 @@
+// Modified by The Open Forge contributors.
 import { agentAvatarUrl } from "@shared/agent-teams/agent-avatar";
 import type { AgentBlueprint, AgentProfile } from "@vetta/agent-team";
-import { agentUnavailableReason, type BlueprintDisplayPlugin } from "../lib/blueprint-display";
+import { agentBlueprintDescription, agentUnavailableReason, type BlueprintDisplayPlugin } from "../lib/blueprint-display";
 import { Button } from "@vetta-org/ui";
 import { useTranslation } from "react-i18next";
 import { AgentAvatarView } from "@vetta-org/theme-ui/chat";
@@ -39,6 +40,8 @@ export function AgentCard({
 	const { t, i18n } = useTranslation("agent-teams");
 	const hasControls = Boolean(onMakeLeader || onRemove);
 	const unavailable = agentUnavailableReason(agent, blueprint, plugins, i18n.language);
+	const description =
+		agent.description || agentBlueprintDescription(blueprint, (key) => t(key as never), plugins, i18n.language) || t("library.defaultAgentDescription");
 
 	return (
 		<div
@@ -68,7 +71,7 @@ export function AgentCard({
 				<span className="flex min-w-0 flex-1 flex-col">
 					<span className="truncate text-[14px] font-semibold tracking-tight text-foreground">{agent.name}</span>
 					<span className="mt-1.5 line-clamp-2 min-h-9 text-[12px] leading-relaxed text-muted-foreground/80">
-						{agent.description || t("settings.profileMissing")}
+						{description}
 					</span>
 					{unavailable && (
 						<span className="mt-1.5 inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">

@@ -104,4 +104,72 @@ describe("useAgentCenterModel", () => {
 		act(() => result.current.actions.renameAssembly("renamed"));
 		expect(result.current.assemblyDirty).toBe(true);
 	});
+
+	it("falls back to the created agent defaults when the create draft leaves name and description blank", async () => {
+		const blueprint = {
+			id: "builder",
+			nameKey: "agentTeams.blueprint.builder.name",
+			descriptionKey: "agentTeams.blueprint.builder.description",
+			systemPrompt: "",
+			defaultAbilities: { selectionMode: "all", skills: [], mcpServers: [], plugins: [] },
+		} as const;
+		mocks.load.mockResolvedValue({
+			document: { schemaVersion: 1, revision: 1, agents: [], teams: [] } as unknown as AgentTeamDocument,
+			blueprints: [blueprint],
+			plugins: [],
+			capabilities: [],
+		});
+		const createAgent = vi.fn(async (input: { name: string; description: string; mentionHandle: string; blueprintId: string }) => ({
+			id: "agent-1",
+			revision: 1,
+			name: input.name,
+			description: input.description,
+			mentionHandle: input.mentionHandle,
+			blueprintId: input.blueprintId,
+			abilities: { selectionMode: "all", skills: [], mcpServers: [], plugins: [] },
+			scope: { kind: "library" },
+			createdAt: 1,
+			updatedAt: 1,
+		}));
+		const updateAgent = vi.fn(
+			async (
+				_id: string,
+				input: { expectedRevision: number; name: string; description: string; mentionHandle: string; abilities: unknown },
+			) => ({
+				id: "agent-1",
+				revision: input.expectedRevision + 1,
+				name: input.name,
+				description: input.description,
+				mentionHandle: input.mentionHandle,
+				blueprintId: "builder",
+				abilities: input.abilities,
+				scope: { kind: "library" },
+				createdAt: 1,
+				updatedAt: 2,
+			}),
+		);
+		Object.defineProperty(window, "vetta", {
+			configurable: true,
+			value: { agentTeams: { list: vi.fn(), onChanged: () => () => {}, createAgent, updateAgent } },
+		});
+
+		const { result } = renderHook(() => useAgentCenterModel({ defaultName: "New agent", defaultDescription: "Default description" }));
+		await waitFor(() => expect(result.current.blueprints).toHaveLength(1));
+
+		let createdDescription: string | undefined;
+		await act(async () => {
+			createdDescription = (
+				await result.current.actions.createAgentFromDraft({
+					name: "   ",
+					description: "  ",
+					mentionHandle: "agent-1",
+					systemPrompt: "prompt",
+					abilities: { selectionMode: "all", skills: [], mcpServers: [], plugins: [] },
+				})
+			)?.description;
+		});
+
+		expect(createdDescription).toBe("Default description");
+		expect(result.current.agents[0]?.description).toBe("Default description");
+	});
 });
