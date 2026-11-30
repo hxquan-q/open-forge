@@ -58,11 +58,33 @@ export type DesktopHostClient = HostClient<DesktopHostMethodMap> & {
 };
 
 /**
- * renderer 侧 Electron MessagePort 为 EventEmitter 风格（on/once/postMessage/start/close），
- * 结构上即 PortLike；经 unknown 收窄而不引入 electron 类型面。
+ * dev/test 中常见的是 EventEmitter 风格端口；打包 preload 实际收到的是 DOM MessagePort。
+ * DOM 端口没有 Node 风格 `.on/.once`，这里只做形状适配，协议帧仍归 host-protocol。
  */
 function portLikeOf(port: unknown): PortLike {
-	return port as PortLike;
+	const emitter = port as Partial<PortLike>;
+	if (typeof emitter.on === "function" && typeof emitter.once === "function") return emitter as PortLike;
+	const domPort = port as {
+		addEventListener?: (type: string, listener: (event: unknown) => void, options?: { once?: boolean }) => void;
+		postMessage?: (message: unknown) => void;
+		start?: () => void;
+		close?: () => void;
+	};
+	if (typeof domPort.addEventListener !== "function" || typeof domPort.postMessage !== "function") {
+		throw new TypeError("host message port does not expose a supported listener API");
+	}
+	const listen = (event: "message" | "close", listener: (event: { data: unknown }) => void, once = false): void => {
+		domPort.addEventListener?.(event, (nativeEvent) => listener({ data: (nativeEvent as { data?: unknown }).data }), {
+			once,
+		});
+	};
+	return {
+		on: (event, listener) => listen(event, listener),
+		once: (event, listener) => listen(event, listener, true),
+		postMessage: (message) => domPort.postMessage?.(message),
+		start: domPort.start ? () => domPort.start?.() : undefined,
+		close: domPort.close ? () => domPort.close?.() : undefined,
+	};
 }
 
 export function createDesktopHostClient(ipc: IpcRenderer): DesktopHostClient {

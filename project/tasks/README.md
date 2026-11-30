@@ -33,6 +33,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0564` | `verifying` | — | [vetta-ui-design macOS 临时目录 realpath 修复](TASK-0564-vetta-design-macos-temp-realpath.md)：统一 Vite 测试 fixture 路径表示，解除 macOS CI 误红。 |
 | `TASK-0566` | `verifying` | — | [SSH deadline 测试确定性修复](TASK-0566-ssh-deadline-test-deterministic.md)：固定同步 deadline 计算窗口时钟，消除 macOS CI 1ms 误红。 |
 | `TASK-0567` | `verifying` | — | [自主发布 harness Git 配置隔离](TASK-0567-agent-release-test-gitconfig-isolation.md)：消除宿主机 URL rewrite 对发布器测试的污染。 |
+| `TASK-0569` | `verifying` | — | [打包 Desktop Host 端口修复](TASK-0569-desktop-host-port-dom-adapter.md)：修复实机新会话 Host 端口与空会话目录失败。 |
 | `TASK-0565` | `verifying` | — | [项目侧栏添加入口文案修正](TASK-0565-add-project-entry-copy.md)：入口按钮改为“添加项目”，菜单内“新建项目”保持不动。 |
 | `TASK-0563` | `verifying` | — | [Release 沙盒豁免变量收口](TASK-0563-release-sandbox-warning.md)：移除过期一次性豁免对正式发布的降级和误导文案。 |
 | `TASK-0562` | `verifying` | — | [Release 文档硬化](TASK-0562-release-doc-hardening.md)：修正发布凭据边界、动态平台数量与任务登记。 |

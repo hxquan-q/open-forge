@@ -211,6 +211,21 @@ describe("Greenfield runtime session services", () => {
 		expect(session?.fileSizeBytes).toBeGreaterThan(0);
 	});
 
+	it("normalizes fractional empty-session file modification time to the integer host contract", async () => {
+		const rootDir = await createTemporaryRoot();
+		const cwd = join(rootDir, "workspace");
+		const repository = new FileConversationRepository({ rootDir });
+		await repository.create({ sessionId: "fractional-mtime", createdAt: 10, cwd });
+		const sessionPath = repository.resolveConversationPath("fractional-mtime");
+		await repository.close();
+		await utimes(sessionPath, 1_700_000_000.123, 1_700_000_000.123);
+
+		const catalog = new FileConversationRuntimeSessionCatalog();
+		const [session] = await catalog.listSessions(cwd, rootDir);
+
+		expect(Number.isInteger(session?.modifiedAt)).toBe(true);
+	});
+
 	it("truncates the last-message preview for the list index", async () => {
 		const rootDir = await createTemporaryRoot();
 		const cwd = join(rootDir, "workspace");
