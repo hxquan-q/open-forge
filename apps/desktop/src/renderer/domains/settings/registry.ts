@@ -1,7 +1,5 @@
 // Modified by The Open Forge contributors.
 import type { SettingsTab } from "@shared/store/atoms";
-import { DESKTOP_BRAND } from "@/shared/desktop-brand";
-import { isDesktopPetEnabled } from "../../../shared/feature-flags";
 
 export type SettingsTabLabelKey =
 	| "tabAccount"
@@ -11,6 +9,7 @@ export type SettingsTabLabelKey =
 	| "tabModels"
 	| "tabIm"
 	| "tabWebhook"
+	| "tabSpaces"
 	| "tabArchive"
 	| "tabShortcuts"
 	| "tabLauncher"
@@ -18,10 +17,10 @@ export type SettingsTabLabelKey =
 	| "tabEnvironment"
 	| "tabExtensions"
 	| "tabKnowledge"
-	| "tabPet"
 	| "tabPermissions"
 	| "tabRemote"
-	| "tabSshHosts";
+	| "tabSshHosts"
+	| "tabUsage";
 
 export interface SettingsTabRegistration {
 	key: SettingsTab;
@@ -62,9 +61,11 @@ export const SETTINGS_TABS: readonly SettingsTabRegistration[] = [
 		labelKey: "tabSshHosts",
 		icon: "icon-[solar--server-linear]",
 	},
+	{ key: "usage", label: "用量", labelKey: "tabUsage", icon: "icon-[solar--chart-2-linear]" },
 	// MCP 管理已迁至侧栏「扩展 → 连接器」
 	{ key: "im", label: "Claw", labelKey: "tabIm", icon: "icon-[mdi--message-text-outline]" },
 	{ key: "webhook", label: "消息推送", labelKey: "tabWebhook", icon: "icon-[mdi--webhook]" },
+	{ key: "spaces", label: "工作空间", labelKey: "tabSpaces", icon: "icon-[solar--widget-linear]" },
 	// { key: "team", label: "团队管理", labelKey: "tabTeam", icon: "icon-[mdi--account-group-outline]", personalOnly: true },
 	{ key: "archive", label: "已归档", labelKey: "tabArchive", icon: "icon-[mdi--archive-outline]" },
 	{ key: "shortcuts", label: "快捷键", labelKey: "tabShortcuts", icon: "icon-[mdi--keyboard-outline]" },
@@ -83,7 +84,6 @@ export const SETTINGS_TABS: readonly SettingsTabRegistration[] = [
 		labelKey: "tabKnowledge",
 		icon: "icon-[mdi--database-outline]",
 	},
-	{ key: "pet", label: `${DESKTOP_BRAND.displayName} Vivi`, labelKey: "tabPet", icon: "icon-[mdi--paw-outline]" },
 	{
 		key: "permissions",
 		label: "权限管理",
@@ -142,6 +142,7 @@ export const SETTINGS_SECTIONS = [
 	{ tab: "im", id: "imbridge-status", title: "状态与日志", titleKey: "section_imbridge-status" },
 	{ tab: "im", id: "imbridge-logs", title: "实时日志", titleKey: "section_imbridge-logs" },
 	{ tab: "webhook", id: "webhook-channels", title: "渠道列表", titleKey: "section_webhook-channels" },
+	{ tab: "spaces", id: "workspaces", title: "工作空间", titleKey: "section_workspaces" },
 	{ tab: "shortcuts", id: "shortcuts-global", title: "全局快捷键", titleKey: "section_shortcuts-global" },
 	{ tab: "launcher", id: "launcher-features", title: "能做什么", titleKey: "section_launcher-features" },
 	{ tab: "launcher", id: "launcher-shortcut", title: "快捷键", titleKey: "section_launcher-shortcut" },
@@ -155,10 +156,10 @@ export const SETTINGS_SECTIONS = [
 	{ tab: "context", id: "agent-runtime", title: "运行时", titleKey: "section_agent-runtime" },
 	{ tab: "knowledge", id: "knowledge-processing", title: "后台加工", titleKey: "section_knowledge-processing" },
 	{ tab: "knowledge", id: "knowledge-actions", title: "手动操作", titleKey: "section_knowledge-actions" },
-	{ tab: "pet", id: "pet-display", title: "显示与窗口", titleKey: "section_pet-display" },
-	{ tab: "pet", id: "pet-decoration", title: "桌宠装饰", titleKey: "section_pet-decoration" },
-	{ tab: "pet", id: "pet-bubble", title: "气泡样式", titleKey: "section_pet-bubble" },
-	{ tab: "pet", id: "pet-developer", title: "开发调试", titleKey: "section_pet-developer" },
+	{ tab: "usage", id: "usage-overview", title: "概览", titleKey: "section_usage-overview" },
+	{ tab: "usage", id: "usage-trend", title: "用量趋势", titleKey: "section_usage-trend" },
+	{ tab: "usage", id: "usage-models", title: "模型明细", titleKey: "section_usage-models" },
+	{ tab: "usage", id: "usage-heatmap", title: "每日活跃", titleKey: "section_usage-heatmap" },
 ] as const satisfies readonly SettingsSectionRegistration[];
 
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
@@ -194,7 +195,6 @@ export function filterVisibleSettingsTabs(
 ): readonly SettingsTabRegistration[] {
 	return tabs.filter(
 		(tab) =>
-			(isDesktopPetEnabled() || tab.key !== "pet") &&
 			(!tab.personalOnly || isPersonal) &&
 			(!tab.requireAuth || hasAuthUser) &&
 			(!tab.macOnly || isMac) &&

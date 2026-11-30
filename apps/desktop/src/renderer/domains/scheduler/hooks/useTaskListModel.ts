@@ -5,14 +5,19 @@ import type { TFunction } from "i18next";
 import { useAtomValue } from "jotai";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { type AutomationListFilter, automationTaskTone, matchesAutomationFilter } from "../automation-status";
-import { describeSchedule, parseCronExpression } from "../components/schedule-picker/cron-utils";
+import {
+	type AutomationListFilter,
+	type AutomationTaskTone,
+	automationTaskTone,
+	matchesAutomationFilter,
+} from "../automation-status";
+import { describeTaskSchedule } from "../components/schedule-picker/cron-utils";
 
 export interface TaskListItemModel {
 	readonly id: string;
 	readonly name: string;
 	readonly subtitle: string;
-	readonly tone: "active" | "running" | "paused" | "done";
+	readonly tone: AutomationTaskTone;
 	readonly isSelected: boolean;
 }
 
@@ -46,8 +51,9 @@ export function useTaskListModel({ selectedTaskId, filter, search }: UseTaskList
 			}
 			return true;
 		});
+		const sorted = [...filtered].sort((a, b) => b.createdAt - a.createdAt);
 		return {
-			items: filtered.map((task) => {
+			items: sorted.map((task) => {
 				const tone = automationTaskTone(task, runningTaskIds.has(task.id));
 				const schedule = scheduleLabel(task, t);
 				const lastRun =
@@ -62,16 +68,21 @@ export function useTaskListModel({ selectedTaskId, filter, search }: UseTaskList
 					isSelected: selectedTaskId === task.id,
 				};
 			}),
+			// 一个任务都没有时由页面展示推荐模板；有任务但被筛掉时才提示。
 			emptyLabel:
-				filtered.length === 0 ? (normalizedSearch ? t("list.emptySearch") : t("list.emptyFilter")) : undefined,
+				tasks.length === 0
+					? undefined
+					: sorted.length === 0
+						? normalizedSearch
+							? t("list.emptySearch")
+							: t("list.emptyFilter")
+						: undefined,
 		};
 	}, [filter, runningTaskIds, search, selectedTaskId, t, tasks]);
 }
 
 function scheduleLabel(task: ScheduledTask, t: TFunction<"automation">): string {
-	const parsed = parseCronExpression(task.cron, task.isOnce);
-	if (parsed) return describeSchedule(parsed, t);
-	return task.cron;
+	return describeTaskSchedule(task, t);
 }
 
 function formatLastRun(timestamp: number, t: TFunction<"automation">): string {

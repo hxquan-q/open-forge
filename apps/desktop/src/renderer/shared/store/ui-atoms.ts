@@ -61,6 +61,7 @@ export type SettingsTab =
 	| "permissions"
 	| "im"
 	| "webhook"
+	| "spaces"
 	| "shortcuts"
 	| "launcher"
 	| "appshot"
@@ -68,9 +69,9 @@ export type SettingsTab =
 	| "team"
 	| "context"
 	| "knowledge"
-	| "pet"
 	| "remote"
-	| "sshHosts";
+	| "sshHosts"
+	| "usage";
 
 export const fontPreferencesAtom = atom(getStoredFontPreferences());
 

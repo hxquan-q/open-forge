@@ -1,9 +1,9 @@
+// Modified by The Open Forge contributors.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setImmediate } from "node:timers";
 import type { ForegroundCommandOperations } from "@vetta/runtime-tools";
 import type {
 	BackgroundCommandHost,
@@ -70,8 +70,10 @@ function createForegroundOperations(
 				let timedOut = false;
 				let settled = false;
 				let timeoutHandle: NodeJS.Timeout | undefined;
+				let exitFlushHandle: NodeJS.Timeout | undefined;
 				const cleanup = () => {
 					if (timeoutHandle) clearTimeout(timeoutHandle);
+					if (exitFlushHandle) clearTimeout(exitFlushHandle);
 					signal?.removeEventListener("abort", onAbort);
 					child.stdout?.destroy();
 					child.stderr?.destroy();
@@ -111,11 +113,14 @@ function createForegroundOperations(
 				else signal?.addEventListener("abort", onAbort, { once: true });
 				child.once("exit", (exitCode) => {
 					if (signal?.aborted || timedOut) return;
-					// Daemonizing commands can leave descendants holding the inherited
-					// output pipes after the command shell itself exits. Flush queued data
-					// for one turn, then settle from `exit` instead of waiting forever for
-					// `close`; `close` remains the fast path for ordinary commands.
-					setImmediate(() => resolveOnce(exitCode));
+					if (timeoutHandle) clearTimeout(timeoutHandle);
+					// Give `close` a short chance to win so stdout/stderr data emitted around
+					// process exit is not lost; daemon descendants can keep those pipes open,
+					// so fall back to the shell exit after a bounded grace period. The
+					// budget must survive heavily scheduled CI workers, where the next
+					// loop iteration can otherwise exceed a small millisecond timeout.
+					exitFlushHandle = setTimeout(() => resolveOnce(exitCode), 1_000);
+					exitFlushHandle.unref();
 				});
 				child.once("close", (exitCode) => {
 					if (signal?.aborted) rejectOnce(new Error("aborted"));
@@ -147,7 +152,9 @@ function createBackgroundProcessOperations(
 				if (text) request.onOutput(text);
 			};
 			let settled = false;
+			let exitFlushHandle: NodeJS.Timeout | undefined;
 			const cleanup = (): void => {
+				if (exitFlushHandle) clearTimeout(exitFlushHandle);
 				child.stdout?.destroy();
 				child.stderr?.destroy();
 			};
@@ -165,7 +172,10 @@ function createBackgroundProcessOperations(
 			};
 			child.stdout?.on("data", onData);
 			child.stderr?.on("data", onData);
-			child.once("exit", (exitCode) => setImmediate(() => settleExit(exitCode)));
+			child.once("exit", (exitCode) => {
+				exitFlushHandle = setTimeout(() => settleExit(exitCode), 1_000);
+				exitFlushHandle.unref();
+			});
 			child.once("close", settleExit);
 			child.once("error", settleError);
 			return {

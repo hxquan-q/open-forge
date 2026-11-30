@@ -1,5 +1,4 @@
 // Modified by The Open Forge contributors.
-import "./telemetry/bootstrap.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { URL } from "node:url";
@@ -18,7 +17,7 @@ import {
 	shell,
 } from "electron";
 import { APP_RUNTIME_NAME } from "../shared/app-identity.js";
-import { isCloudBuildEnabled, isDesktopPetEnabled } from "../shared/feature-flags.js";
+import { isCloudBuildEnabled } from "../shared/feature-flags.js";
 import { stopAllOpenMarketplaceMcpRuntimes } from "./abilities/open-marketplace/open-marketplace-mcp-runtime-host.js";
 import { createAboutPanelOptions } from "./app-about-panel.js";
 import { ActionApprovalBroker } from "./app-actions/approval-broker.js";
@@ -76,8 +75,6 @@ import { type DesktopLocalRpcServerHandle, startDesktopLocalRpcServer } from "./
 import { getAppLogger } from "./logger.js";
 import { MEDIA_PROTOCOL_PRIVILEGE, registerMediaProtocolHandler } from "./media-protocol.js";
 import { openExternalUrl } from "./open-external.js";
-import { startPetIdleGuard } from "./pet/pet-idle-guard.js";
-import { initializePetWindow } from "./pet-window.js";
 import { stopAllPluginSpawns } from "./plugins/command-spawner.js";
 import { PluginActionService } from "./plugins/plugin-action-service.js";
 import { discoverSystemPlugins } from "./plugins/plugin-catalog.js";
@@ -99,12 +96,12 @@ import { beginSharedRuntimeShutdown, disposeSharedRuntime, getSharedRuntime } fr
 import { getRuntimeManager } from "./runtimes/manager.js";
 import { shutdownRuntimeCommands } from "./runtimes/runtime-command.js";
 import { initializeSandboxCapability } from "./sandbox/capability.js";
-import { initScheduler, scheduleTaskInCron, shutdownScheduler, unscheduleTaskInCron } from "./scheduler/scheduler.js";
+import { createDesktopSchedulerDependencies } from "./scheduler/desktop-scheduler-wiring.js";
+import { initScheduler, shutdownScheduler } from "./scheduler/scheduler.js";
 import { initializeDesktopSchedulerService } from "./scheduler/scheduler-service.js";
 import { StartupPhaseScheduler } from "./startup-phases.js";
 import { getDesktopFileOrganizeBroker } from "./task-activity/file-organize-broker.js";
 import { getDesktopToolApprovalBroker } from "./task-activity/tool-approval-broker.js";
-import { initializeMainTelemetry, shutdownMainTelemetry } from "./telemetry/index.js";
 import { registerThemeProtocol, THEME_PROTOCOL_PRIVILEGE } from "./themes/theme-protocol.js";
 import {
 	createTray,
@@ -173,8 +170,6 @@ const isCliMode =
 	actionCliCommand !== null ||
 	helpCliCommand !== null ||
 	agentRpcArgs !== null;
-
-initializeMainTelemetry({ enabled: !isCliMode });
 
 // 给 V8 老生代一个明确上限：超过会抛 `RangeError: Invalid string length` /
 // JS heap out of memory，能被 uncaughtException 接到并落盘栈；否则任 RSS 自然
@@ -552,11 +547,11 @@ if (!gotSingleLock) {
 
 		const initializeSandbox = async (): Promise<void> => {
 			const sandboxProbeStartedAt = Date.now();
-			const capability = await initializeSandboxCapability();
+			const capability = await initializeSandboxCapability({ windowsActiveProbe: false });
 			mainLog.info("sandbox startup probe", capability, { durationMs: Date.now() - sandboxProbeStartedAt });
 		};
-		// sandbox 会在首次请求 sandbox mode 时按需探测；主动预热放到真实内容绘制后，
-		// 避免与 renderer 首屏和会话恢复竞争。
+		// sandbox 会在首次请求 sandbox mode 时按需做主动探测；启动预热只读取 Windows
+		// 被动能力，避免未选择受限模式的用户被 elevated setup 的管理员授权弹窗打断。
 
 		app.setAboutPanelOptions(createAboutPanelOptions(getAppVersion(), mainT("menu.app.credits"), app.isPackaged));
 
@@ -779,11 +774,7 @@ if (!gotSingleLock) {
 		// 批量项目元数据参与恢复会话的 scenario 判定，需要尽早加载；初始化 Promise
 		// 本身不作为 appLifecycle ready 的门闩。
 		const batchTaskReadyPromise = batchTaskService.initialize();
-		const schedulerService = initializeDesktopSchedulerService({
-			getRuntime: getSharedRuntime,
-			scheduleTask: scheduleTaskInCron,
-			unscheduleTask: unscheduleTaskInCron,
-		});
+		const schedulerService = initializeDesktopSchedulerService(createDesktopSchedulerDependencies(getSharedRuntime));
 		const actionSystem = createAppActionSystem(actionApprovalBroker);
 		const pluginActionService = new PluginActionService(mainWindow.webContents, actionSystem.catalog);
 		const remotePairingService = new DesktopRemotePairingService({
@@ -866,16 +857,12 @@ if (!gotSingleLock) {
 				// resume/unlock 仅观测。纯旁路，任何失败只告警（TASK-0042）。
 				startPowerTrimService(powerMonitor);
 
-				// runtime/CLI 与 sandbox 预热：原先靠固定 500ms 定时器躲开首帧，
+				// runtime/CLI 与 sandbox 被动预热：原先靠固定 500ms 定时器躲开首帧，
 				// 现在由 idle 相位统一调度（同样的 500ms 静默期 + 时间片 + 兜底超时 + 耗时记录）。
 				startupPhases.register("idle", "runtime-and-cli", initializeManagedRuntimeAndCli);
 				startupPhases.register("idle", "sandbox-warmup", initializeSandbox);
 				void startupPhases.advanceTo("postFirstPaint");
 
-				if (isDesktopPetEnabled()) {
-					initializePetWindow();
-					startPetIdleGuard();
-				}
 				// Appshot：据配置启停「双键同按」手势监听。
 				void syncAppshotGesture().catch((err) => {
 					mainLog.error("failed to sync appshot gesture", err);
@@ -1037,7 +1024,6 @@ setQuitCleanup(async () => {
 	} catch (err) {
 		mainLog.warn("app monitor shutdown failed", err);
 	}
-	await shutdownMainTelemetry();
 	reportDisposableLeaks();
 	mainLog.info("quit cleanup finished");
 });

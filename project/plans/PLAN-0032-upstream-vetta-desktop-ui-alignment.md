@@ -1,13 +1,13 @@
 ---
 id: PLAN-0032
 type: plan
-status: draft
+status: in_progress
 priority: P1
 requirement: REQ-0008
 owner: coordinator
 source: user-request; openvetta/open-vetta@641aaf694
 created: 2026-11-24
-updated: 2026-11-24
+updated: 2026-11-27
 depends_on: []
 related_requirement: [REQ-0008]
 related_plan: [PLAN-0014, PLAN-0012, PLAN-0025, PLAN-0003]
@@ -99,6 +99,8 @@ related_tasks: [TASK-0160, TASK-0193]
 - **D7 接受**：新增本机 app-monitor 用量页与云端用量**并存**（云端留账户页，本机入设置/用量）；新增 `chart.js ^4.5.0` 依赖；首用无月份数据返回空数组；核查团队会话用量归属。解开 P6。
 
 决策证据与备选分析：[RESEARCH-0051](../research/RESEARCH-0051-plan-0032-decisions-brief.md)。
+
+基线 `641aaf694` 之后的上游增量（到 `314065cac`，125 个实质提交）逐提交分诊见 [RESEARCH-0052](../research/RESEARCH-0052-upstream-0.6.20-0.6.31-commit-triage.md)，其中四项待用户拍板。
 
 ## 阶段
 
@@ -197,7 +199,7 @@ P4、P5 及后续新增面板都按这套规则做，Task 审查时逐条核对�
 
 ## 需要的 ADR
 
-- P9 自动化数据模型：参照上游 ADR-0127（automation run target），说明与本地 ADR-0132 权限分层的关系，取本地新编号。
+- ✅ P9 自动化数据模型：[ADR-0155](../../docs/adr/0155-automation-run-target-and-schedule-model-v2.md)（参照上游 ADR-0127，保留本地 ADR-0132 权限分层，2026-11-26 事实核对通过后接受）。
 - P9 工作空间：参照上游 ADR-0155、ADR-0158，说明与工作区模式、Allstar 版块的边界，取本地新编号。
 - P2 若跟进细粒度导出（D2），评估是否需要参照上游 ADR-0148 记录导入约定。
 - 其余阶段只是界面与组件适配，不新增 ADR。

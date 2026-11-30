@@ -1,5 +1,6 @@
 // Modified by The Open Forge contributors.
 import {
+	automationSessionLinksAtom,
 	DEFAULT_CONVERSATION_PROJECT_NAME,
 	defaultConversationCwdAtom,
 	defaultImConversationCwdAtom,
@@ -16,6 +17,7 @@ import {
 	sessionLoadingCwdsAtom,
 	sessionsMapAtom,
 } from "@shared/store/atoms";
+import { assignSpace, selectSpace, spaceOf, spacesAtom } from "@shared/store/spaces";
 import { getDefaultStore, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect, useRef } from "react";
 
@@ -96,7 +98,7 @@ export function useProjectActions() {
 	const setProjectsInitialized = useSetAtom(projectsInitializedAtom);
 	const setSessionsMap = useSetAtom(sessionsMapAtom);
 	const setSessionLoadingCwds = useSetAtom(sessionLoadingCwdsAtom);
-	const setScheduledSessionPaths = useSetAtom(scheduledSessionPathsAtom);
+	const setAutomationSessionLinks = useSetAtom(automationSessionLinksAtom);
 	const setScheduledRecordsVersion = useSetAtom(scheduledRecordsVersionAtom);
 	const setExpandedProjects = useSetAtom(expandedProjectsAtom);
 	const removePinnedSessions = useSetAtom(removePinnedSessionsAtom);
@@ -279,12 +281,14 @@ export function useProjectActions() {
 	/** Create a new project directory in workspace and register it; returns resolved cwd. */
 	const createProject = useCallback(
 		async (name: string): Promise<string> => {
+			const spaceId = store.get(spacesAtom).selected;
 			const entry = await window.vetta.project.create({ name });
+			store.set(spacesAtom, (state) => assignSpace(state, { kind: "project", key: entry.path }, spaceId));
 			await refreshProjects();
 			setExpandedProjects((prev) => new Set([...prev, entry.path]));
 			return entry.path;
 		},
-		[refreshProjects, setExpandedProjects],
+		[refreshProjects, setExpandedProjects, store],
 	);
 
 	/**
@@ -292,25 +296,41 @@ export function useProjectActions() {
 	 *
 	 * `path` 既可以是本地绝对路径，也可以是远程项目的 `ssh://<hostId>/<路径>`——
 	 * 两者走同一个服务，校验、授权根登记和变更广播才不会有两套行为。
-	 * `name` 是侧栏显示名（远程选择器里用户起的备注），省略时服务用目录名兜底。
+	 * `name` 是侧栏显示名（远程选择器里用户起的备注），省略时服务用目录名兜底；
+	 * `spaceId` 省略时归入当前选中的工作空间。
 	 */
 	const openProjectPath = useCallback(
-		async (path: string, name?: string): Promise<string> => {
-			await window.vetta.project.open({ path, name: name?.trim() || undefined });
+		async (path: string, options?: { name?: string; spaceId?: string }): Promise<string> => {
+			const spaceId = options?.spaceId ?? store.get(spacesAtom).selected;
+			const config = await window.vetta.config.get();
+			const entry = await window.vetta.project.open({ path, name: options?.name?.trim() || undefined });
+			const resolvedPath = entry.path;
+			// 重新打开已经登记过（含已归档）的项目时跳回它既有的归属空间，
+			// 归属不随这次入口改变；只有新登记的项目才吃进当前空间。
+			const existing = [...config.projects, ...config.archivedProjects].some(
+				(project) => project.path === resolvedPath,
+			);
+			const item = { kind: "project", key: resolvedPath } as const;
+			store.set(spacesAtom, (state) =>
+				existing ? selectSpace(state, spaceOf(state, item)) : assignSpace(state, item, spaceId),
+			);
 			await refreshProjects();
-			setExpandedProjects((prev) => new Set([...prev, path]));
-			await loadSessions(path);
-			return path;
+			setExpandedProjects((prev) => new Set([...prev, resolvedPath]));
+			await loadSessions(resolvedPath);
+			return resolvedPath;
 		},
-		[refreshProjects, setExpandedProjects, loadSessions],
+		[refreshProjects, setExpandedProjects, loadSessions, store],
 	);
 
 	/** Open an existing directory and register it */
 	const openProject = useCallback(async () => {
+		// 选目录的对话框会挡一会儿：归属以点击时所在的空间为准，
+		// 期间切走空间不应把新项目吃进另一个空间。
+		const spaceId = store.get(spacesAtom).selected;
 		const cwd = await window.vetta.dialog.selectFolder();
 		if (!cwd) return null;
-		return openProjectPath(cwd);
-	}, [openProjectPath]);
+		return openProjectPath(cwd, { spaceId });
+	}, [openProjectPath, store]);
 
 	const expandProject = useCallback(
 		(cwd: string) => {
@@ -406,19 +426,10 @@ export function useProjectActions() {
 	const deleteSession = useCallback(
 		async (_cwd: string, sessionPath: string) => {
 			await window.vetta.session.delete(sessionPath);
+			// 主删除已确认成功：先摘行与清置顶（本地状态变更不会失败），再做
+			// 关联清理。关联清理失败不回滚、不中断摘行，由返回值区分「已删除但
+			// 部分信息未清理」，调用方据此给出与「删除失败」不同的反馈（BUG-0191）。
 			removePinnedSessions([sessionPath]);
-			// 定时任务 session：同步删掉「自动化」里的执行记录，否则历史列表会残留。
-			if (store.get(scheduledSessionPathsAtom).has(sessionPath)) {
-				await window.vetta.scheduler.deleteRecordsBySession(sessionPath);
-				setScheduledSessionPaths((prev) => {
-					if (!prev.has(sessionPath)) return prev;
-					const next = new Set(prev);
-					next.delete(sessionPath);
-					return next;
-				});
-				// 驱动正在展示的执行历史重新拉取。
-				setScheduledRecordsVersion((v) => v + 1);
-			}
 			setSessionsMap((prev) => {
 				// ADR-0007: 「对话」项目下的 session.cwd 是 per-session 子目录，但
 				// sessionsMap 的 key 仍是项目根。这里不再用传入的 cwd 反查，而是
@@ -430,8 +441,29 @@ export function useProjectActions() {
 				}
 				return next;
 			});
+			let cleanupFailed = false;
+			// 定时任务 session：同步删掉「自动化」里的执行记录，否则历史列表会残留。
+			if (store.get(scheduledSessionPathsAtom).has(sessionPath)) {
+				try {
+					await window.vetta.scheduler.deleteRecordsBySession(sessionPath);
+					// 归属链接一并摘除（scheduledSessionPaths 由其派生）：被删会话回到
+					// 普通会话的样子，不再折叠进会话组。
+					setAutomationSessionLinks((prev) => {
+						if (!prev.has(sessionPath)) return prev;
+						const next = new Map(prev);
+						next.delete(sessionPath);
+						return next;
+					});
+					// 驱动正在展示的执行历史重新拉取。
+					setScheduledRecordsVersion((v) => v + 1);
+				} catch (error) {
+					cleanupFailed = true;
+					console.error("[projects] delete session: scheduler records cleanup failed", sessionPath, error);
+				}
+			}
+			return { cleanupFailed };
 		},
-		[removePinnedSessions, setSessionsMap, store, setScheduledSessionPaths, setScheduledRecordsVersion],
+		[removePinnedSessions, setSessionsMap, store, setAutomationSessionLinks, setScheduledRecordsVersion],
 	);
 
 	/**

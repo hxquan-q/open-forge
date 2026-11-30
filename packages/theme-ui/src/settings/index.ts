@@ -153,15 +153,6 @@ export type {
 	PermissionsSettingsViewProps,
 } from "./PermissionsSettingsView";
 export { PermissionsSettingsView } from "./PermissionsSettingsView";
-export type { PetBubbleStylePreviewViewProps } from "./PetBubbleStylePreviewView";
-export { PetBubbleStylePreviewView } from "./PetBubbleStylePreviewView";
-export type {
-	PetBubbleStyleOptionView,
-	PetDecorationView,
-	PetSettingsViewLabels,
-	PetSettingsViewProps,
-} from "./PetSettingsView";
-export { PetSettingsView } from "./PetSettingsView";
 export type {
 	PresetProviderModelRowView,
 	PresetProviderModelsListViewLabels,
@@ -224,6 +215,19 @@ export type { ShortcutRecorderViewProps } from "./ShortcutRecorderView";
 export { ShortcutRecorderView } from "./ShortcutRecorderView";
 export type { ShortcutActionRowView, ShortcutsSettingsViewProps } from "./ShortcutsSettingsView";
 export { ShortcutsSettingsView } from "./ShortcutsSettingsView";
+export type {
+	SpaceEditorDialogViewLabels,
+	SpaceEditorDialogViewProps,
+	SpaceEditorIconOption,
+} from "./SpaceEditorDialogView";
+export { SpaceEditorDialogView } from "./SpaceEditorDialogView";
+export type {
+	SpacesFeatureView,
+	SpacesSettingsViewItem,
+	SpacesSettingsViewLabels,
+	SpacesSettingsViewProps,
+} from "./SpacesSettingsView";
+export { SpacesSettingsView } from "./SpacesSettingsView";
 export type { SshHostFormFieldsLabels, SshHostFormValues } from "./SshHostFormFieldsView";
 export { SshHostFormFieldsView } from "./SshHostFormFieldsView";
 export { SubscriptionActionsView } from "./SubscriptionActionsView";

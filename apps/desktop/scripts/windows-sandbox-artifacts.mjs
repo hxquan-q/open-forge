@@ -15,8 +15,8 @@ import { pathToFileURL } from "node:url";
  * 逐个核对存在性与摘要，缺失或不一致**默认阻断**构建；只有显式设置
  * `VETTA_SKIP_SANDBOX_ARTIFACT_CHECK=1`（明确接受「本次产物不带 Windows 沙盒」）才降级为告警。
  *
- * 不引入外部下载源：exe 由受控构建产出后放进来源目录，清单由
- * `--write --source-dir <目录> --commit <提交>` 用真实字节生成。
+ * 制品只接受用户授权的固定受控 release：CI 按 pinned tag/commit/archive SHA-256
+ * 下载并探针后放进来源目录，清单由真实字节钉死；不接受任意网络 exe。
  */
 
 /** 清单在仓库内的相对路径；二进制不进库，清单进库。 */

@@ -17,6 +17,7 @@ import type {
 
 import { CODING_AGENT_SESSION_PROFILE_STATE_READ } from "@vetta/coding-agent/session-extensions";
 import type { HistoryEntry, SessionEvent } from "@vetta/runtime-core";
+import { isUnavailableModel } from "@vetta/runtime-desktop";
 import { isMcpJsonValue, type McpJsonObject } from "@vetta/runtime-mcp";
 import { BrowserWindow, ipcMain, type WebContents } from "electron";
 import type { DesktopMcpAppResourceRead, DesktopMcpAppToolCall } from "../../shared/mcp-app.js";
@@ -55,9 +56,6 @@ import { getDesktopMcpAppRegistry } from "../mcp/mcp-app-runtime.js";
 import { getDesktopMcpTaskRegistry } from "../mcp/mcp-task-runtime.js";
 import { notify } from "../notifications/index.js";
 import { SessionTurnNotificationController } from "../notifications/session-turn-notification-controller.js";
-import { createPetBubbleCommand } from "../pet/pet-bubble-command.js";
-import { mapSessionEventToPetPresentation } from "../pet/session-event-action-policy.js";
-import { sendPetCommandToWindow } from "../pet-window.js";
 import { setDesktopPluginHookInvoker } from "../plugins/coding-agent-hook-invocation.js";
 import { listPlugins, pluginAgentContributionService } from "../plugins/plugin-catalog.js";
 import { createPluginHookRendererDispatcher } from "../plugins/plugin-hook-renderer-dispatcher.js";
@@ -70,6 +68,7 @@ import {
 	tryNormalizeDynamicSystemPromptOperations,
 } from "../plugins/system-prompt-operations.js";
 import { getSharedRuntime } from "../runtime.js";
+import { notifyAutomationSessionsDeleted } from "../scheduler/session-deletion.js";
 import {
 	DEFAULT_CONVERSATION_CWD,
 	DEFAULT_CONVERSATION_SESSION_DIR,
@@ -337,24 +336,8 @@ export function registerSessionIpc(webContents: WebContents): () => void {
 		if (notificationSubs.has(sessionId)) return;
 		// 逐轮跟踪终结状态：message.final 带 stopReason，error 事件、aborted
 		// lifecycle 各自独立。agent_end 时按累积状态判定该不该通知。
-		let lastPetActionId: string | undefined;
-		const hasFinalPetBody = false;
 		const notificationController = new SessionTurnNotificationController();
 		const unsubscribe = runtime.subscribe(sessionId, (ev: SessionEvent) => {
-			const petPresentation = mapSessionEventToPetPresentation(ev);
-			const petActionId = petPresentation?.actionId;
-			if (petActionId && petActionId !== lastPetActionId) {
-				lastPetActionId = petActionId;
-				sendPetCommandToWindow({ type: "set-action", actionId: petActionId, source: "app" });
-			}
-			const petBubble = petPresentation?.bubble;
-			const isRedundantGenericCompletion =
-				ev.type === "session.lifecycle" && ev.phase === "agent_end" && hasFinalPetBody;
-			if (petBubble && !isRedundantGenericCompletion) {
-				const command = createPetBubbleCommand(petBubble, sessionId);
-				if (command) sendPetCommandToWindow(command);
-			}
-
 			const outcome = notificationController.handle(ev);
 			const sessionPath = outcome ? runtime.getSessionPath(sessionId) : undefined;
 			if (outcome && sessionPath) {
@@ -915,6 +898,8 @@ export function registerSessionIpc(webContents: WebContents): () => void {
 		);
 		return {
 			...state,
+			// 没有模型时恢复的旧会话挂的是占位模型:不交给界面,免得模型选择器把它当成一个可选的模型显示。
+			model: isUnavailableModel(state.model) ? undefined : state.model,
 			scenario: productState.scenario,
 			...(productState.agentMode !== undefined ? { agentMode: productState.agentMode } : {}),
 		};
@@ -993,6 +978,8 @@ export function registerSessionIpc(webContents: WebContents): () => void {
 			throw err;
 		}
 		await mkdir(targetSessionDir, { recursive: true });
+		// 会话目录整批清空后通知自动化：绑定到已删会话的任务暂停，绝不顶替（ADR-0155）。
+		notifyAutomationSessionsDeleted((path) => resolve(path).startsWith(sessionDirWithSep));
 	});
 
 	ipcMain.handle(CHANNELS.CLEAR_DEFAULT_ARTIFACTS, async (_event, scope: unknown) => {

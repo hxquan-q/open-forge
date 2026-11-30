@@ -1,6 +1,11 @@
 // Modified by The Open Forge contributors.
 import { isAutomationHostEventName } from "@vetta/coding-agent/runtime";
 import { ipcMain, type WebContents } from "electron";
+import type {
+	AutomationTaskCreateRequest,
+	AutomationTaskEvent,
+	AutomationTaskUpdateRequest,
+} from "../../shared/automation.js";
 import { emitAutomationHostEvent } from "../scheduler/automation-event-dispatcher.js";
 import type { DiscoveredAutomationPackage } from "../scheduler/automation-package-discovery.js";
 import {
@@ -12,7 +17,6 @@ import {
 import { getRuntime } from "../scheduler/scheduler.js";
 import type { SchedulerService } from "../scheduler/scheduler-service.js";
 import { getRunningTaskIds } from "../scheduler/task-executor";
-import type { ScheduledTask } from "../scheduler/task-storage";
 import { deleteRecordsBySessionPath, loadAllScheduledSessionPaths, loadRecords } from "../scheduler/task-storage";
 
 const CHANNELS = {
@@ -25,6 +29,7 @@ const CHANNELS = {
 	GET_RECORDS: "vetta:scheduler:get-records",
 	GET_RUNNING: "vetta:scheduler:get-running",
 	GET_SESSION_PATHS: "vetta:scheduler:get-session-paths",
+	GET_SESSION_LINKS: "vetta:scheduler:get-session-links",
 	DELETE_RECORD_BY_SESSION: "vetta:scheduler:delete-record-by-session",
 	RUN_NOW: "vetta:scheduler:run-now",
 	ABORT: "vetta:scheduler:abort",
@@ -52,24 +57,8 @@ interface TaskStreamEvent {
 	phase?: string;
 }
 
-export type TaskEvent =
-	| {
-			type: "task.started";
-			taskId: string;
-			recordId: string;
-			sessionId: string;
-			sessionPath: string;
-			cwd: string;
-			sessionName: string;
-			firstMessage: string;
-	  }
-	| { type: "task.completed"; taskId: string; recordId: string; status: "success" | "failed" }
-	| { type: "task.failed"; taskId: string; error: string }
-	| { type: "record.updated"; taskId: string; sessionId: string; status: "success" | "aborted" }
-	| { type: "tasks.changed" };
-
 const streamHandlers = new Set<TaskStreamHandler>();
-const eventHandlers = new Set<(event: TaskEvent) => void>();
+const eventHandlers = new Set<(event: AutomationTaskEvent) => void>();
 
 export function emitTaskStreamEvent(event: TaskStreamEvent): void {
 	for (const handler of streamHandlers) {
@@ -77,7 +66,7 @@ export function emitTaskStreamEvent(event: TaskStreamEvent): void {
 	}
 }
 
-export function emitTaskEvent(event: TaskEvent): void {
+export function emitTaskEvent(event: AutomationTaskEvent): void {
 	for (const handler of eventHandlers) {
 		handler(event);
 	}
@@ -90,7 +79,7 @@ export function registerSchedulerIpc(webContents: WebContents, service: Schedule
 	};
 	streamHandlers.add(streamHandler);
 
-	const eventHandler = (event: TaskEvent) => {
+	const eventHandler = (event: AutomationTaskEvent) => {
 		webContents.send(CHANNELS.EVENT, event);
 	};
 	eventHandlers.add(eventHandler);
@@ -102,14 +91,11 @@ export function registerSchedulerIpc(webContents: WebContents, service: Schedule
 		return await service.listTasks();
 	});
 
-	ipcMain.handle(
-		CHANNELS.CREATE_TASK,
-		async (_, task: Omit<ScheduledTask, "id" | "createdAt" | "updatedAt" | "lastRunAt" | "lastRunStatus">) => {
-			return await service.createTask(task);
-		},
-	);
+	ipcMain.handle(CHANNELS.CREATE_TASK, async (_, task: AutomationTaskCreateRequest) => {
+		return await service.createTask(task);
+	});
 
-	ipcMain.handle(CHANNELS.UPDATE_TASK, async (_, id: string, patch: Partial<ScheduledTask>) => {
+	ipcMain.handle(CHANNELS.UPDATE_TASK, async (_, id: string, patch: AutomationTaskUpdateRequest) => {
 		await service.updateTask(id, patch);
 	});
 
@@ -135,6 +121,10 @@ export function registerSchedulerIpc(webContents: WebContents, service: Schedule
 
 	ipcMain.handle(CHANNELS.GET_SESSION_PATHS, async () => {
 		return loadAllScheduledSessionPaths();
+	});
+
+	ipcMain.handle(CHANNELS.GET_SESSION_LINKS, async () => {
+		return await service.listSessionLinks();
 	});
 
 	ipcMain.handle(CHANNELS.DELETE_RECORD_BY_SESSION, async (_, sessionPath: string) => {
@@ -199,6 +189,7 @@ export function registerSchedulerIpc(webContents: WebContents, service: Schedule
 		ipcMain.removeHandler(CHANNELS.GET_RECORDS);
 		ipcMain.removeHandler(CHANNELS.GET_RUNNING);
 		ipcMain.removeHandler(CHANNELS.GET_SESSION_PATHS);
+		ipcMain.removeHandler(CHANNELS.GET_SESSION_LINKS);
 		ipcMain.removeHandler(CHANNELS.DELETE_RECORD_BY_SESSION);
 		ipcMain.removeHandler(CHANNELS.ABORT);
 		ipcMain.removeHandler(CHANNELS.RUN_NOW);

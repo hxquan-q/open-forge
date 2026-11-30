@@ -43,6 +43,8 @@ import {
 	workspaceModeByProjectAtom,
 } from "@shared/store/atoms";
 import { setQueueForSessionAtom, setQueuePausedAtom } from "@shared/store/message-queue-atoms";
+import { assignSpace, spacesAtom } from "@shared/store/spaces";
+import { showToast } from "@shared/store/toast-atoms";
 import { useNavigate } from "@tanstack/react-router";
 import type { HistoryEntry } from "@vetta/runtime-core";
 import type { ConversationScenario } from "@vetta-org/plugin-sdk";
@@ -71,6 +73,7 @@ import { reconcileOptimisticUserMessages } from "../services/optimistic-user-mes
 import { mergeWithCausalAnchors } from "../services/pending-user-anchor";
 import { applySessionHydrationStateAtom } from "../services/session-hydration-state";
 import { commitTranscriptWindow, resetTranscriptWindowState } from "../services/transcript-window-controller";
+import { isNoAvailableModelError, sessionOpenFailureToast } from "./session-open-failure";
 import { useSessionEventController } from "./useSessionEventController";
 
 export interface SessionOpenerController {
@@ -452,7 +455,17 @@ export function useSessionOpener(): SessionOpenerController {
 				activeSessionRef.current = null;
 				setChatStreamOwner(null);
 				clearOwnPendingTransition();
+				const notifyOpenFailure = () =>
+					showToast(
+						sessionOpenFailureToast({
+							message,
+							t: (key) => i18n.t(key),
+							openModelSettings: () =>
+								void navigate({ to: "/settings/$tab", params: { tab: "models" }, search: {} }),
+						}),
+					);
 				if (navigateBeforeCreate) {
+					if (isNoAvailableModelError(message)) notifyOpenFailure();
 					try {
 						options?.onCreateError?.(error);
 					} catch (restoreError) {
@@ -468,6 +481,8 @@ export function useSessionOpener(): SessionOpenerController {
 					if (isUnknownSshHostError(message)) {
 						void navigate({ to: "/new-session", search: { cwd: encodeURIComponent(cwd) } });
 					} else {
+						// 会话流里那条错误会随退回欢迎页清掉,只留它用户会以为「点了没反应」。
+						notifyOpenFailure();
 						void navigate({ to: "/" });
 					}
 				}
@@ -495,6 +510,14 @@ export function useSessionOpener(): SessionOpenerController {
 			// ADR-0007: 「对话」项目下 main 会把 cwd 改写成 per-session 子目录，
 			// 这里以 main 返回的 effective cwd 为准，保证 FilesPanel/调试 cwd 都指向子目录。
 			const effectiveCwd = createResult.cwd ?? cwd;
+			const spaceId = options?.newConversationSpace;
+			const assignNewConversation = (path: string): void => {
+				if (isExistingSessionOpen || !spaceId || !path) return;
+				getDefaultStore().set(spacesAtom, (state) =>
+					assignSpace(state, { kind: "conversation", key: path }, spaceId),
+				);
+			};
+			assignNewConversation(canonicalSessionPath);
 
 			// 拿到 sessionId 就立即写 activeSession；默认再 navigate 到 ChatView。
 			// main 返回 Runtime 实际持有的 canonical sessionPath；历史会话导入时它不同于
@@ -541,6 +564,7 @@ export function useSessionOpener(): SessionOpenerController {
 				});
 			}
 			const cachedKey = resolvedSessionPath;
+			if (!canonicalSessionPath) assignNewConversation(cachedKey);
 			let subscribed = false;
 			const subscribeForPrompt = async (): Promise<boolean> => {
 				perfSendMark("session-subscribe-start", interactionId);
@@ -589,7 +613,7 @@ export function useSessionOpener(): SessionOpenerController {
 			// 新会话没有历史需要回放。草稿迁移后先建立事件订阅并立刻派发首条 Prompt；
 			// getState、上下文恢复和侧边栏对账都不再位于首条发送的关键路径。
 			if (sessionPath === undefined) {
-				claimNewSessionInputDraft(cachedKey, newSessionInputDraftKey(cwd));
+				claimNewSessionInputDraft(cachedKey, options?.newSessionDraftKey ?? newSessionInputDraftKey(cwd));
 				if (!(await subscribeForPrompt())) return;
 			}
 

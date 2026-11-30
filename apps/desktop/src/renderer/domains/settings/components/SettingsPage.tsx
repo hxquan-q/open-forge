@@ -4,7 +4,7 @@ import { useThemeSurface } from "@vetta-org/theme-sdk/appearance";
 import type { SettingsTab } from "@shared/store/atoms";
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "react";
 import { SettingsPageView } from "./SettingsPageView";
-import { SETTINGS_TAB_LOADERS } from "./settings-tab-loaders";
+import { SETTINGS_TAB_LOADERS, useIdleSettingsTabPrefetch } from "./settings-tab-loaders";
 import { useSettingsPageModel } from "./useSettingsPageModel";
 import "./settings-highlight.css";
 
@@ -26,9 +26,10 @@ const SETTINGS_CONTENT: Record<Exclude<SettingsTab, "mcp">, LazyExoticComponent<
 	team: lazy(SETTINGS_TAB_LOADERS.team),
 	context: lazy(SETTINGS_TAB_LOADERS.context),
 	knowledge: lazy(SETTINGS_TAB_LOADERS.knowledge),
-	pet: lazy(SETTINGS_TAB_LOADERS.pet),
 	remote: lazy(SETTINGS_TAB_LOADERS.remote),
 	sshHosts: lazy(SETTINGS_TAB_LOADERS.sshHosts),
+	spaces: lazy(SETTINGS_TAB_LOADERS.spaces),
+	usage: lazy(SETTINGS_TAB_LOADERS.usage),
 };
 
 export function SettingsPage(): JSX.Element {
@@ -38,6 +39,7 @@ export function SettingsPage(): JSX.Element {
 		model.activeTab === "mcp" ? SETTINGS_CONTENT.general : SETTINGS_CONTENT[model.activeTab];
 
 	const activeTab = model.activeTab === "mcp" ? "general" : model.activeTab;
+	useIdleSettingsTabPrefetch(activeTab);
 	const embedded = model.embeddedView;
 
 	// 内嵌的插件视图是整页 surface：给它完整宽高，不套设置页的居中窄栏。

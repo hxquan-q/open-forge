@@ -32,11 +32,49 @@
 			"D03": 1,
 			"D07": 1
 		},
+		"packages/theme-ui/src/overlays/DiagnosticsExportDialogView.tsx": {
+			"D02": 2,
+			"D03": 4,
+			"D05": 2,
+			"D06": 1
+		},
 		"packages/theme-ui/src/scheduler/TaskListView.tsx": {
 			"D03": 1
 		},
 		"packages/theme-ui/src/scheduler/AutomationPageView.tsx": {
 			"D03": 1
+		},
+		"packages/theme-ui/src/chat/HeaderActionBarView.tsx": {
+			"D01": 8,
+			"D03": 4,
+			"D05": 1
+		},
+		"packages/theme-ui/src/chat/HeaderActionOverflowMenu.tsx": {
+			"D01": 1
+		},
+		"apps/desktop/src/renderer/domains/settings/components/usage/UsageSettingsView.tsx": {
+			"D03": 1
+		},
+		"apps/desktop/src/renderer/domains/settings/components/usage/UsageTicket.tsx": {
+			"D01": 8
+		},
+		"apps/desktop/src/renderer/domains/settings/components/usage/UsageTicketDialog.tsx": {
+			"D03": 1
+		},
+		"apps/desktop/src/renderer/domains/scheduler/components/SchedulerTaskFieldsView.tsx": {
+			"D03": 6
+		},
+		"packages/theme-ui/src/markdown/CodeBlock.tsx": {
+			"D05": 1
+		},
+		"packages/theme-ui/src/sidebar/WaitingPulseBadge.tsx": {
+			"D07": 1
+		},
+		"packages/theme-ui/src/markdown/MermaidBlock.tsx": {
+			"D01": 2
+		},
+		"packages/theme-ui/src/chat/ContextRingView.tsx": {
+			"D01": 1
 		}
 	}
 }

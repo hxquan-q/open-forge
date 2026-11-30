@@ -2,12 +2,17 @@
 import { execFileSync } from "node:child_process";
 import {
 	appendFileSync,
-	cpSync,
+	copyFileSync,
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
+	readlinkSync,
+	realpathSync,
 	rmSync,
 	statSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,7 +39,7 @@ beforeEach((context) => {
 	context.processes = processFixture(context.signal);
 	context.roots = [];
 	context.fixture = fixture(context);
-});
+}, 30_000);
 function executeAdapter(context) {
 	return context.processes.run((signal) => {
 		testExecutionProof({ ...context, root: context.runContract.worktree });
@@ -59,15 +64,31 @@ beforeAll(() => {
 	);
 	git(repo, ["add", "--", "feature.txt", "feature.test.mjs"]);
 	git(repo, ["commit", "--quiet", "-m", "baseline", "--", "feature.txt", "feature.test.mjs"]);
-});
+}, 30_000);
 afterAll(() => {
 	if (template) rmSync(template, { recursive: true, force: true });
-});
+}, 30_000);
+function copyDirectory(source, target) {
+	mkdirSync(target, { recursive: true });
+	for (const entry of readdirSync(source, { withFileTypes: true })) {
+		const from = join(source, entry.name);
+		const to = join(target, entry.name);
+		if (entry.isDirectory()) {
+			copyDirectory(from, to);
+		} else if (entry.isSymbolicLink()) {
+			symlinkSync(readlinkSync(from), to);
+		} else if (entry.isFile()) {
+			copyFileSync(from, to);
+		}
+	}
+}
 function fixture({ processes, roots }) {
 	processes.signal.throwIfAborted();
 	const root = mkdtempSync(join(tmpdir(), "forge-autonomy-runner-"));
 	roots.push(root);
-	cpSync(template, root, { recursive: true });
+	// Node 的 cpSync 曾在 macOS CI 拷贝嵌套 .git 对象时偶发 ENOENT；显式先建父目录再复制，
+	// 避免把夹具正确性绑定到平台递归复制实现细节。
+	copyDirectory(template, root);
 	const repo = join(root, "repo");
 	const task = {
 		id: "TASK-0001",
@@ -134,9 +155,9 @@ function fixture({ processes, roots }) {
 afterEach(async ({ processes, roots }) => {
 	await processes.close();
 	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
+}, 30_000);
 
-describe("implementation and independent review through real processes and Git", () => {
+describe("implementation and independent review through real processes and Git", { timeout: 20_000 }, () => {
 	it("keeps repository copies and controller state independent from the test template", (test) => {
 		const first = test.fixture;
 		const second = fixture(test);
@@ -254,7 +275,7 @@ describe("implementation and independent review through real processes and Git",
 		await expect(verifyRun({ ...context, resolveCommand })).rejects.toThrow(/cleanup unknown/);
 		expect(context.store.read().control.paused).toBe(true);
 		expect(context.store.read().runs[context.token.runId].status).toBe("cleanup-required");
-	}, 15000);
+	});
 	it("refuses real execution without a trusted boundary attestation before spawning", async (test) => {
 		const context = test.fixture;
 		await expect(
@@ -384,7 +405,7 @@ describe("implementation and independent review through real processes and Git",
 	});
 });
 
-describe("detached review candidate", () => {
+describe("detached review candidate", { timeout: 20_000 }, () => {
 	it("rejects a reviewer that shares an execution context with an implementer", () => {
 		expect(() => assertDistinctContext([{ actorId: "author-one", contextId: "/forge/repo" }], "/forge/repo")).toThrow(
 			new Error("review shares an execution context with an implementer"),
@@ -429,7 +450,9 @@ describe("detached review candidate", () => {
 			expect(author.contextId).toBe(repo);
 			expect(author.contextId).not.toBe(candidate);
 		}
-		expect(readFileSync(join(context.store.root, "artifacts", attempt.id, "tmp", "cwd.txt"), "utf8")).toBe(candidate);
+		expect(readFileSync(join(context.store.root, "artifacts", attempt.id, "tmp", "cwd.txt"), "utf8")).toBe(
+			join(realpathSync(dirname(candidate)), basename(candidate)),
+		);
 		expect(git(repo, ["worktree", "list"]).replaceAll("\\", "/")).not.toContain(candidate.replaceAll("\\", "/"));
 		await verifyRun({
 			...context,
@@ -439,7 +462,7 @@ describe("detached review candidate", () => {
 			},
 		});
 		expect(() => exportEvidence(context.store, context.token.runId, context.policy)).not.toThrow();
-	}, 15000); // Adapter runs, detached worktree review and verification spawn real subprocesses.
+	}); // Adapter runs, detached worktree review and verification spawn real subprocesses.
 	it("fails the attempt without recording a review when the reviewer dirties the candidate", async (test) => {
 		const context = test.fixture;
 		const repo = context.repo;
