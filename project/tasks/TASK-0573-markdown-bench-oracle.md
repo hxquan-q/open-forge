@@ -51,4 +51,4 @@ updated: 2026-11-30
 
 - 定向：report/browser 8/8 通过。
 - 实跑：system Chrome fallback 下 3 个场景 oracle 全部 pass。
-- 影响面与完整 `bun run check` 通过。
+- Review 修补：可见文本改用浏览器 innerText 比较，保留行内空格信号；9/9 定向通过，实跑 oracle pass，完整 check 通过。

@@ -84,6 +84,7 @@ export async function runMarkdownBenchmark() {
 			document.body.append(oracleHost);
 			const oracleRoot = createRoot(oracleHost);
 			let oracleHtml = "";
+			let oracleText = "";
 			try {
 				oracleRoot.render(
 					<MarkdownContent
@@ -103,9 +104,16 @@ export async function runMarkdownBenchmark() {
 					await paint();
 				}
 				oracleHtml = canonicalMarkdownHtml(oracleHost);
+				oracleText = ((oracleHost as HTMLElement).innerText ?? "").replace(/\s+/g, " ").trim();
 			} finally {
 				oracleRoot.unmount();
 				oracleHost.remove();
+			}
+			const streamedText = ((host as HTMLElement).innerText ?? "").replace(/\s+/g, " ").trim();
+			let textDifferenceIndex: number | null = null;
+			if (streamedText !== oracleText) {
+				textDifferenceIndex = 0;
+				while (textDifferenceIndex < Math.max(streamedText.length, oracleText.length) && streamedText[textDifferenceIndex] === oracleText[textDifferenceIndex]) textDifferenceIndex++;
 			}
 			let firstDifferenceIndex: number | null = null;
 			if (streamedHtml !== oracleHtml) {
@@ -123,7 +131,11 @@ export async function runMarkdownBenchmark() {
 				p95CommitMs: +(sorted[Math.floor(sorted.length * 0.95)] ?? 0).toFixed(1),
 				correctness: {
 					finalMarkerVisible: host.textContent?.includes("BENCHMARK_DONE") === true,
-					matchesPlainRender: streamedHtml === oracleHtml,
+					matchesPlainRender: streamedHtml === oracleHtml && streamedText === oracleText,
+					textContentMatches: streamedText === oracleText,
+					textDifferenceIndex,
+					streamedTextDifference: textDifferenceIndex === null ? "" : streamedText.slice(Math.max(0, textDifferenceIndex - 60), textDifferenceIndex + 120),
+					plainTextDifference: textDifferenceIndex === null ? "" : oracleText.slice(Math.max(0, textDifferenceIndex - 60), textDifferenceIndex + 120),
 					firstDifferenceIndex,
 					streamedHtmlLength: streamedHtml.length,
 					plainHtmlLength: oracleHtml.length,

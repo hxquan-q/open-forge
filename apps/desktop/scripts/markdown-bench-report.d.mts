@@ -4,6 +4,7 @@ export interface MarkdownBenchmarkResult {
 	name?: string;
 	correctness?: {
 		matchesPlainRender?: boolean;
+		textContentMatches?: boolean;
 		firstDifferenceIndex?: number | null;
 	};
 }
