@@ -275,7 +275,7 @@ describe("implementation and independent review through real processes and Git",
 		await expect(verifyRun({ ...context, resolveCommand })).rejects.toThrow(/cleanup unknown/);
 		expect(context.store.read().control.paused).toBe(true);
 		expect(context.store.read().runs[context.token.runId].status).toBe("cleanup-required");
-	}, 15000);
+	});
 	it("refuses real execution without a trusted boundary attestation before spawning", async (test) => {
 		const context = test.fixture;
 		await expect(
@@ -462,7 +462,7 @@ describe("detached review candidate", { timeout: 20_000 }, () => {
 			},
 		});
 		expect(() => exportEvidence(context.store, context.token.runId, context.policy)).not.toThrow();
-	}, 15000); // Adapter runs, detached worktree review and verification spawn real subprocesses.
+	}); // Adapter runs, detached worktree review and verification spawn real subprocesses.
 	it("fails the attempt without recording a review when the reviewer dirties the candidate", async (test) => {
 		const context = test.fixture;
 		const repo = context.repo;
