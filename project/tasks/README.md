@@ -36,6 +36,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0568` | `verifying` | — | [会话历史增量读取性能基准](TASK-0568-session-history-benchmark.md)：量化长会话列表、整读、缓存与追加读取。 |
 | `TASK-0569` | `verifying` | — | [打包 Desktop Host 端口修复](TASK-0569-desktop-host-port-dom-adapter.md)：修复实机新会话 Host 端口与空会话目录失败。 |
 | `TASK-0570` | `verifying` | — | [添加项目菜单项文案回归覆盖](TASK-0570-add-project-menu-regression.md)：防止菜单内“新建项目”入口丢失。 |
+| `TASK-0571` | `verifying` | — | [Markdown 渲染基准浏览器回退](TASK-0571-markdown-bench-browser-fallback.md)：缺少捆绑 Chromium 时自动使用系统 Chrome。 |
 | `TASK-0565` | `verifying` | — | [项目侧栏添加入口文案修正](TASK-0565-add-project-entry-copy.md)：入口按钮改为“添加项目”，菜单内“新建项目”保持不动。 |
 | `TASK-0563` | `verifying` | — | [Release 沙盒豁免变量收口](TASK-0563-release-sandbox-warning.md)：移除过期一次性豁免对正式发布的降级和误导文案。 |
 | `TASK-0562` | `verifying` | — | [Release 文档硬化](TASK-0562-release-doc-hardening.md)：修正发布凭据边界、动态平台数量与任务登记。 |

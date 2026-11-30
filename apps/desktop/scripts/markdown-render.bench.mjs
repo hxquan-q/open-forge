@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
+import { launchMarkdownBenchmarkBrowser } from "./markdown-bench-browser.mjs";
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = resolve(desktop, "../..");
@@ -44,7 +45,8 @@ try {
 		}
 	});
 	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-	browser = await chromium.launch({ headless: true, channel: process.env.VETTA_TEST_BROWSER || undefined });
+	const launched = await launchMarkdownBenchmarkBrowser(chromium, process.env);
+	browser = launched.browser;
 	const page = await browser.newPage();
 	await page.route("**/*", (route) => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
 	await page.goto(`http://127.0.0.1:${server.address().port}`);
@@ -52,7 +54,7 @@ try {
 		const { runMarkdownBenchmark } = await import("/benchmark.js");
 		return runMarkdownBenchmark();
 	});
-	const report = { browser: browser.version(), mode: "production-profiling", results };
+	const report = { browser: browser.version(), browserChannel: launched.channel ?? "bundled", mode: "production-profiling", results };
 	console.log(JSON.stringify(report, null, 2));
 	if (process.argv[2]) await writeFile(resolve(process.argv[2]), `${JSON.stringify(report, null, 2)}\n`);
 } finally {

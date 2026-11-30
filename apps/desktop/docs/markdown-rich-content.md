@@ -47,7 +47,7 @@ node apps/desktop/scripts/markdown-isolation.test.mjs
 
 第二条命令使用 Playwright 的独立无头 Chromium 与临时构建，不连接真实 Vetta 实例。需已安装该版本的 Playwright Chromium；可用 `VETTA_TEST_BROWSER` 选择已安装的浏览器通道。
 
-第三条是可重复运行的长消息基准，包含长正文、大表格和长代码，每个场景按 50ms 间隔追加 40 次，输出解析次数、累计解析字符数和 React 渲染耗时；可追加输出 JSON 文件路径。它使用 production profiling 构建与简化样式，衡量渲染计算，不代表真实 Desktop 的 GPU、滚动或完整布局耗时。耗时只用于同机对比，不作为跨机器的硬性测试门槛；组件测试约束解析频率与最终内容完整性。
+第三条是可重复运行的长消息基准，包含长正文、大表格和长代码，每个场景按 50ms 间隔追加 40 次，输出解析次数、累计解析字符数和 React 渲染耗时；可追加输出 JSON 文件路径。它使用 production profiling 构建与简化样式，衡量渲染计算，不代表真实 Desktop 的 GPU、滚动或完整布局耗时。benchmark 启动优先使用 Playwright 捆绑 Chromium；该浏览器缺失时自动回退系统 Chrome，`VETTA_TEST_BROWSER` 仍可显式指定其他已安装通道。耗时只用于同机对比，不作为跨机器的硬性测试门槛；组件测试约束解析频率与最终内容完整性。
 
 2026-09-23 在 Windows、Chromium 151.0.7922.10 上，以相同夹具分别运行本轮优化前后的观察值：
 
