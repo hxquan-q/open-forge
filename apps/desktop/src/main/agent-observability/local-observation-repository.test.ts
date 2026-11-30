@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -118,6 +119,38 @@ describe("bounded local observability persistence and query", () => {
 		await repository.flush();
 		expect(Buffer.byteLength(await readFile(path, "utf8"), "utf8")).toBeLessThanOrEqual(600);
 		expect((await repository.query({ sessionId: "session" })).health.dropped).toBeGreaterThan(0);
+	});
+	it("keeps exact capacity eviction order for equal timestamps", async () => {
+		const { repository } = await fixture({ maxRecords: 2, retentionMs: 10_000 });
+		repository.append(row("a", 10));
+		repository.append(row("b", 10));
+		repository.append(row("c", 10));
+		expect((await repository.query({ sessionId: "session" })).records.map(({ id }) => id)).toEqual(["c", "b"]);
+	});
+	it("treats a replacement record's current timestamp as its eviction position", async () => {
+		const { repository } = await fixture({ maxRecords: 2, retentionMs: 10_000 });
+		repository.append(row("a", 10));
+		repository.append(row("b", 20));
+		repository.append({ ...row("a", 40), endedAt: 41 });
+		repository.append(row("c", 30));
+		const result = await repository.query({ sessionId: "session" });
+		expect(result.records.map(({ id }) => id)).toEqual(["a", "c"]);
+		expect(result.health.dropped).toBe(1);
+	});
+	it("evicts restored records in the same order after recovery", async () => {
+		const { repository, path } = await fixture({ maxRecords: 2, retentionMs: 10_000 });
+		repository.append(row("a", 10));
+		repository.append(row("b", 20));
+		await repository.flush();
+		const restored = new LocalAgentObservationRepository({
+			path,
+			now: () => 100,
+			maxRecords: 2,
+			retentionMs: 10_000,
+		});
+		repositories.push(restored);
+		restored.append(row("c", 30));
+		expect((await restored.query({ sessionId: "session" })).records.map(({ id }) => id)).toEqual(["c", "b"]);
 	});
 	it("rejects invalid diagnostic queries instead of broadening their scope", async () => {
 		const { repository } = await fixture();

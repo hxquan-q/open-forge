@@ -511,7 +511,13 @@
 	},
 	"bashTerminalCard": {
 		"copyCommand": "Copy command",
-		"metaDescription": "Local metadata, UI only, not sent to the model"
+		"metaDescription": "Local metadata, UI only, not sent to the model",
+		"executing": "Running…",
+		"backgroundTaskRunning": "Background task {{id}} running…",
+		"backgroundTaskCompleted": "Background task {{id}} completed",
+		"backgroundTaskKilled": "Background task {{id}} terminated",
+		"backgroundTaskFailed": "Background task {{id}} failed",
+		"metaLabel": "Meta"
 	},
 	"bottomPanel": {
 		"tablist": "Bottom panel tabs",
