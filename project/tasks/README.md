@@ -30,6 +30,9 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0562` | `verifying` | — | [Release 文档硬化](TASK-0562-release-doc-hardening.md)：修正发布凭据边界、动态平台数量与任务登记。 |
+| `TASK-0561` | `verifying` | — | [Release 评审合同修补](TASK-0561-release-review-contract-repair.md)：修正任务登记、runbook 与部分凭据缺失覆盖。 |
+| `TASK-0560` | `verifying` | — | [Release 平台范围文档与测试补强](TASK-0560-release-docs-test-followup.md)：修正三平台文档承诺并覆盖无 macOS 凭据矩阵。 |
 | `TASK-0548` | `verifying` | — | [批量队列状态面板本地化、单遍统计与视觉 token 收口](TASK-0548-batch-queue-status-polish.md)：英文界面去硬编码中文，计数单遍聚合，失败/等待状态改语义 token。 |
 | `TASK-0556` | `verifying` | — | [命令退出 flush 事件循环让渡修复](TASK-0556-exit-flush-eventloop-yield.md)：保留退出边界输出，并在后台任务完成前等待输出文件 flush 闭合。 |
 | `TASK-0559` | `verifying` | — | [Desktop release 平台范围收口](TASK-0559-release-platform-scope.md)：默认只发布 Windows/macOS，Linux 改为手动显式 opt-in。 |

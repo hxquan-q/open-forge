@@ -339,7 +339,7 @@ bun run publish:updates:r2
 
 ## 9. 正式发版
 
-正式发版由 tag 触发 `.github/workflows/desktop-release.yml`，三平台一次出全，与 Windows 共用同一条编排。macOS 与 Windows、Linux 一样全部使用 GitHub 托管 runner，不依赖任何一台固定的签名机。
+正式发版由 tag 触发 `.github/workflows/desktop-release.yml`，默认 Windows/macOS 一次出全，与 Windows 共用同一条编排；Linux 仅在手动选择 `platforms=all` 时加入。macOS 与 Windows 一样使用 GitHub 托管 runner，不依赖任何一台固定的签名机。
 
 ### 9.1 runner 选择
 
@@ -366,7 +366,7 @@ APPLE_TEAM_ID
 
 **证书必须走 `CSC_LINK`（`.p12` 路径）而不是 `CSC_NAME`**：走 `.p12` 时 electron-builder 会建临时钥匙串导入证书；用 `CSC_NAME` 要读登录钥匙串，非交互环境下它是锁着的，报 `The specified item could not be found in the keychain` 或 `User interaction is not allowed`。
 
-签名步骤仍会优先使用 runner 环境已提供的凭据，只有在 runner 没提供时才回退到上述 Secret——这条分支留给本地或自持签名机，托管 runner 上永远走 Secret 路径。两者都没有时，tag 发版直接失败，`workflow_dispatch` 允许产出未签名测试包。
+签名步骤仍会优先使用 runner 环境已提供的凭据，只有在 runner 没提供时才回退到上述 Secret——这条分支留给本地或自持签名机，托管 runner 上永远走 Secret 路径。两者全缺时，发布型 auto matrix 默认排除 macOS；显式豁免才允许未签名发布包，`workflow_dispatch` 非发布演练可产出未签名测试包。只配置一部分 Secret 会让签名步骤失败。
 
 注意：只要 Secret 配齐，**非发布的 `workflow_dispatch` 演练也会签名并公证**，因为开关只看凭据是否完整。想快速验证构建可以设 `VETTA_SKIP_NOTARIZE=1` 只签名不公证。
 
@@ -382,7 +382,7 @@ tag v<version>
   -> latest-mac.yml 改名为 latest-mac-<arch>.yml
   -> 上传 artifact
 （arm64 与 x64 是两个独立 job，各自在匹配架构的托管 runner 上并行）
-  -> 四个平台 job 全绿后 publish-r2
+  -> prepare matrix 选中的平台 job 全绿后 publish-r2
   -> merge:updates:mac 合并元数据
   -> 发布到 desktop/stable
 ```
@@ -610,6 +610,6 @@ install failed
 | `apps/desktop/scripts/publish-update-artifacts-r2.mjs` | R2 原子发布、缓存头、幂等校验（跨平台共用） |
 | `apps/desktop/build/entitlements.mac.plist` | hardened runtime entitlements |
 | `docs/deploy/apple-code-signing.md` | 证书申请、公证凭据、注入与故障排查 |
-| `.github/workflows/desktop-release.yml` | 三平台构建及 R2/GitHub Release 发布编排 |
+| `.github/workflows/desktop-release.yml` | Windows/macOS 默认构建及 R2/GitHub Release 发布编排（Linux 手动 opt-in） |
 
 修改更新链路时，必须同步检查状态机、签名与公证、双架构产物、元数据合并、R2 发布和真实旧版升级六个层面；仅让其中一个层面的测试通过不足以证明更新可用。

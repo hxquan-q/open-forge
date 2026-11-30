@@ -38,7 +38,7 @@ flowchart LR
     T[匹配 v<package-version> tag] --> P[prepare]
     D[workflow_dispatch] --> P
     P --> Q[check + quality + packaging tests]
-    Q --> B[Windows + macOS arm64/x64 + Linux build]
+    Q --> B[Windows + macOS arm64/x64 build; Linux opt-in]
     B --> V[platform artifact checks + packaged updater E2E]
     V --> A[Actions artifacts]
     A --> R{shouldPublish}
@@ -158,7 +158,7 @@ APPLE_API_ISSUER
 APPLE_TEAM_ID
 ```
 
-所有会发布的构建都要求 macOS 签名和公证。缺少凭据时应让 job 失败；只有不发布的手动构建允许未签名。
+发布型构建默认要求 macOS 签名和公证。仅在 `VETTA_MACOS_RELEASE=auto`（默认）且未启用豁免时，凭据不完整会让 prepare 把 macOS 从发布矩阵排除并继续发布其余平台；`always` 或显式 `VETTA_ALLOW_UNSIGNED_RELEASE=true` 会把 macOS 放入发布会，`never` 始终排除。被放入矩阵且只有部分签名凭据时，macOS 签名步骤会失败而不是按未签名降级；六项全空且启用豁免才会产出未签名发布包。非发布的手动构建允许按未签名演练继续。
 
 ## 正式发布操作
 
@@ -181,7 +181,7 @@ APPLE_TEAM_ID
 
    例如 package 版本是 `0.1.3`，tag 必须是 `v0.1.3`。
 
-6. 等待 `desktop-release`：先看 `prepare` 的 resolved config，再看 quality、四个平台 build、制品校验、E2E 和最终公网 feed 校验。
+6. 等待 `desktop-release`：先看 `prepare` 的 resolved config，再看 quality、prepare matrix 选中的平台 build、制品校验、E2E 和最终公网 feed 校验。
 
 不匹配的 `v*` tag 会被 scope job 忽略，不会打包或发布。正式 tag 不能携带 test channel 语义。
 
@@ -287,7 +287,7 @@ R2 的 `latest*.yml` 不能先于安装包公开。版本化安装包和旧版 b
 
 ### macOS 发布 job 没有上传
 
-发布型 job 缺少签名/公证凭据会主动失败，这是保护 stable/test feed 的门禁，不应通过关闭 `VETTA_REQUIRE_MAC_SIGNATURE` 绕过。
+发布型 job 缺少签名/公证凭据时，prepare 会排除 macOS 腿并继续发布其余平台；检查 workflow 日志中的 `excluding macOS legs`、matrix 输出和 `VETTA_ALLOW_UNSIGNED_RELEASE`。如果需要 macOS 正式制品，必须在同版本首次公开前补齐签名/公证 Secrets；版本一旦公开，GitHub 发布 job 会拒绝修改该 Release；R2 上传按平台清单校验但不阻止同版本补传。为避免两套发布源不一致，只能用下一版本补发 macOS，不应绕过签名门禁。
 
 ### 手动运行没有发布
 
