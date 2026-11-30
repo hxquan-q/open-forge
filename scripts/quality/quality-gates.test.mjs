@@ -428,6 +428,8 @@ describe("CI unit test coverage", () => {
 
 	it("runs affected workspace tests on Linux, macOS, and Windows with complete Git history", () => {
 		expect(workflow).toContain("os: [ubuntu-latest, macos-latest, windows-latest]");
+		// biome-ignore lint/suspicious/noTemplateCurlyInString: asserting the literal GitHub Actions expression
+		expect(workflow).toContain("timeout-minutes: ${{ matrix.os == 'windows-latest' && 90 || 45 }}");
 		expect(workflow).toContain("fetch-depth: 0");
 		expect(workflow).toContain("command -v rg >/dev/null || { sudo apt-get update");
 		expect(workflow).toContain("command -v rg >/dev/null || brew install ripgrep");

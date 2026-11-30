@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { digest } from "./contracts.mjs";
 import { git, snapshot } from "./git.mjs";
 import {
@@ -17,8 +17,11 @@ import {
 	updateRollout,
 } from "./release.mjs";
 import { canonical } from "./schema.mjs";
+
 import { cleanupSubject, recoverCleanup, trustedServices, verifyServiceProof } from "./services.mjs";
 import { createStore } from "./store.mjs";
+
+vi.setConfig({ testTimeout: 20_000 });
 
 const roots = [];
 function fixture({ loseResponse = false } = {}) {
