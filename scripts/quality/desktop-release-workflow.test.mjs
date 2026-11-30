@@ -638,6 +638,66 @@ describe("Desktop release workflow contracts", () => {
 		expect(workflow.match(/\$\{PRERELEASE_ARGS\[@\]\+"\$\{PRERELEASE_ARGS\[@\]\}"\}/g)).toHaveLength(2);
 	});
 
+	it("defaults release platforms to Windows and macOS with Linux as an explicit opt-in", () => {
+		const inputs = parse(workflow).on.workflow_dispatch.inputs;
+		expect(inputs.platforms.options).toEqual(["windows-macos", "all"]);
+		expect(inputs.platforms.default).toBe("windows-macos");
+		// biome-ignore lint/suspicious/noTemplateCurlyInString: asserting the literal GitHub Actions expression
+		expect(workflow).toContain("INPUT_PLATFORMS: ${{ github.event.inputs.platforms }}");
+		// biome-ignore lint/suspicious/noTemplateCurlyInString: asserting the literal bash parameter expansion
+		expect(workflow).toContain('case "${INPUT_PLATFORMS:-windows-macos}" in');
+
+		const step = jobs.prepare.steps.find((entry) => entry.name === "Resolve platform matrix");
+		const runMatrix = (platforms) => {
+			const root = mkdtempSync(join(tmpdir(), "vetta-release-platform-matrix-"));
+			const outputPath = join(root, "github-output");
+			writeFileSync(outputPath, "");
+			const result = spawnSync("bash", ["-euo", "pipefail", "-c", step.run], {
+				env: {
+					...process.env,
+					INPUT_PLATFORMS: platforms,
+					OUTPUT_SHOULD_PUBLISH: "true",
+					VAR_MACOS_RELEASE: "",
+					VAR_ALLOW_UNSIGNED: "",
+					SECRET_MACOS_CERTIFICATE_P12_BASE64: "cert",
+					SECRET_MACOS_CERTIFICATE_PASSWORD: "password",
+					SECRET_APPLE_API_KEY_P8_BASE64: "key",
+					SECRET_APPLE_API_KEY_ID: "id",
+					SECRET_APPLE_API_ISSUER: "issuer",
+					SECRET_APPLE_TEAM_ID: "team",
+					GITHUB_OUTPUT: outputPath,
+				},
+				encoding: "utf8",
+				timeout: 20_000,
+			});
+			const output = readFileSync(outputPath, "utf8");
+			rmSync(root, { recursive: true, force: true });
+			return { result, output };
+		};
+
+		const matrixOutput = (output, key) =>
+			output
+				.split(/\r?\n/)
+				.find((line) => line.startsWith(`${key}=`))
+				?.slice(key.length + 1);
+		const parseMatrix = (output) =>
+			JSON.parse(matrixOutput(output, "platform-matrix")).map((entry) => entry.platform);
+
+		const defaultRun = runMatrix("");
+		expect(defaultRun.result.status, `${defaultRun.result.stdout}\n${defaultRun.result.stderr}`).toBe(0);
+		expect(parseMatrix(defaultRun.output)).toEqual(["windows", "macos-arm64", "macos-x64"]);
+		expect(matrixOutput(defaultRun.output, "update-metadata-files")).toBe("latest.yml,latest-mac.yml");
+
+		const allRun = runMatrix("all");
+		expect(allRun.result.status, `${allRun.result.stdout}\n${allRun.result.stderr}`).toBe(0);
+		expect(parseMatrix(allRun.output)).toEqual(["windows", "macos-arm64", "macos-x64", "linux"]);
+		expect(matrixOutput(allRun.output, "update-metadata-files")).toBe("latest.yml,latest-mac.yml,latest-linux.yml");
+
+		const invalidRun = runMatrix("linux-only");
+		expect(invalidRun.result.status).not.toBe(0);
+		expect(invalidRun.result.stderr).toContain("Invalid platforms selection");
+	});
+
 	it("excludes macOS legs from published releases when signing secrets are absent", () => {
 		// biome-ignore lint/suspicious/noTemplateCurlyInString: asserting the literal GitHub Actions expression
 		expect(jobs.build.strategy.matrix.include).toBe("${{ fromJSON(needs.prepare.outputs.platform-matrix) }}");
