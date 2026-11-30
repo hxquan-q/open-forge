@@ -740,7 +740,14 @@ describe("Desktop release workflow contracts", () => {
 		expect(workflow).not.toContain("VETTA_SKIP_WINDOWS_SANDBOX");
 		expect(workflow).not.toContain("VETTA_SKIP_SANDBOX_ARTIFACT_CHECK");
 		expect(workflow).not.toContain("Windows 产物未包含内置沙盒");
-		expect(workflow).toContain("prepare-windows-sandbox");
+		const sandboxStepIndex = jobs.build.steps.findIndex(
+			(step) => step.uses === "./.github/actions/prepare-windows-sandbox",
+		);
+		expect(sandboxStepIndex).toBeGreaterThanOrEqual(0);
+		expect(jobs.build.steps[sandboxStepIndex].if).toBe("matrix.platform == 'windows'");
+		expect(sandboxStepIndex).toBeLessThan(
+			jobs.build.steps.findIndex((step) => step.name === "Build updater artifacts"),
+		);
 	});
 
 	it("provides an isolated test-channel workflow for real install and restart upgrades", () => {
