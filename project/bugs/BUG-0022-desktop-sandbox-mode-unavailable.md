@@ -1,7 +1,7 @@
 ---
 id: BUG-0022
 type: bug
-status: blocked
+status: verifying
 priority: P1
 owner: apps/desktop; packages/runtime-node
 source: user-report; screenshot; source inspection
@@ -12,7 +12,7 @@ related_issues: []
 related_bugs: []
 depends_on: []
 created: 2026-09-24
-updated: 2026-10-05
+updated: 2026-11-30
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -111,3 +111,9 @@ updated: 2026-10-05
   - 缺口判定按**架构**而非平台族（linux 只 staged x64 时当前不告警）；
   - B 落定后再把 C 的告警升级为失败开关（升级前需先有消费方）。
 - 状态保持 `blocked`：等 B 的产品方向（host 的来源、许可、体积、更新节奏，或明确不支持）。
+
+## 复核（2026-11-30，TASK-0352）
+
+- 用户已明确授权采用固定受控 release 作为 Windows sandbox 制品来源，并要求 hash/commit/probe 三重校验。
+- 本切片恢复 CI 制品 staging：固定 `openvetta/codex@vetta-sandbox-v1.0.0`（commit `0110b9f41e1c841210dc7019e6da4050f029436c`），核验 ZIP SHA-256、manifest 来源提交、三个 exe 单文件 SHA-256，并在 Windows runner 上做能力探针。
+- 候选修复已写入仓库清单 `packages/runtime-core/sandbox/windows/sandbox-artifacts.json`，构建侧仍 fail closed；尚待 Windows packaged CI 与后续安装产物验收，因此状态转为 verifying 而非 done。

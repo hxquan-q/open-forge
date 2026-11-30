@@ -1,7 +1,7 @@
 ---
 id: TASK-0352
 type: task
-status: blocked
+status: verifying
 priority: P1
 owner: desktop-packaging
 requirement: REQ-0002
@@ -12,18 +12,18 @@ related_plan: [PLAN-0020]
 related_tasks: [TASK-0350]
 related_issues: []
 related_bugs: [BUG-0137]
-execution: serial
-branch: main
-worktree: .
-base_commit: a524856ef0cd94a182ebc35380494fda7ec9f21c
-read_paths: ['apps/desktop/scripts/prepare-pack.js', 'apps/desktop/scripts/windows-sandbox-artifacts.mjs', 'apps/desktop/src/main/sandbox']
-write_paths: ['apps/desktop/scripts/prepare-pack.js', 'apps/desktop/scripts/windows-sandbox-artifacts.mjs', 'apps/desktop/src/main/sandbox', 'project/tasks/TASK-0352-windows-sandbox-artifact-repair.md', '.github/release-notes/v0.1.3.md']
+execution: parallel
+branch: task/TASK-0352-windows-sandbox-artifact-release
+worktree: ../open-forge-wt/task-0352-windows-sandbox-artifact-release
+base_commit: 5547e891bed0ec8c55abead0b91817df6e712cef
+read_paths: ['apps/desktop/scripts/prepare-pack.js', 'apps/desktop/scripts/windows-sandbox-artifacts.mjs', 'apps/desktop/src/main/sandbox', '.github/workflows/desktop-packaged.yml', '.github/workflows/desktop-release.yml', 'packages/runtime-core/sandbox/windows/sandbox-artifacts.json']
+write_paths: ['.github/actions/prepare-windows-sandbox/action.yml', '.github/workflows/desktop-packaged.yml', '.github/workflows/desktop-release.yml', 'packages/runtime-core/sandbox/windows/sandbox-artifacts.json', 'apps/desktop/scripts/windows-sandbox-artifacts.mjs', 'apps/desktop/scripts/verify-packaging-contract.mjs', 'apps/desktop/scripts/windows-sandbox-artifacts.node-test.mjs', 'project/tasks/TASK-0352-windows-sandbox-artifact-repair.md', 'project/tasks/README.md', 'project/bugs/BUG-0137-packaged-windows-sandbox-binary-missing.md', 'project/bugs/BUG-0022-desktop-sandbox-mode-unavailable.md', 'project/decisions/waivers/WAIVER-0009-windows-sandbox-skip-0-1-3.md', 'packages/runtime-core/sandbox/docs/README.md', '.github/release-notes/fragments/v0.1.5/task-0352-windows-sandbox-artifacts.md', '.github/release-notes/v0.1.5.md', 'project/bugs/README.md']
 exclusive_paths: []
 depends_on: []
-conflicts_with: []
+conflicts_with: [TASK-0154, TASK-0197, TASK-0218, TASK-0223, TASK-0391]
 integration_status: pending
 created: 2026-10-22
-updated: 2026-10-22
+updated: 2026-11-30
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -47,10 +47,9 @@ updated: 2026-10-22
 
 ## 并发评估
 
-- 条件支持独立只读调查；生产实现由当前Coordinator在main串行执行，不共享目录并行写代码。
-- 本轮原生只读子任务仅查看源码/测试并返回证据，不修改文件/Git、不运行真实实例。
-- branch/worktree：main / 当前主检出。共享Project索引与最终集成由Coordinator维护。归属Open-Forge-only；不创建代码Worktree。
-- 顺序依PLAN-0020；真实发现扩大写域/合同前更新本记录。没有任务依赖不等于同时写入。
+- 本切片在独立 branch/worktree 实施，避免与并行 CI 修复分支相互污染；共享 Project 索引与 release notes 由 Coordinator 统一维护。
+- 已声明与既有活跃条目的元数据/发布说明写域冲突关系；代码实现写域不与其他任务共享。
+- 顺序依 PLAN-0020；真实发现扩大写域/合同前更新本记录。没有任务依赖不等于同时写入。
 
 ## 输入输出与不做项
 
@@ -71,10 +70,20 @@ updated: 2026-10-22
 
 ## 交付记录
 
-- 待记录红/绿、修改、实际命令、评审、未运行项、风险和本地提交。
+- 工程验证：`node --test apps/desktop/scripts/windows-sandbox-artifacts.node-test.mjs` 15/15；`node apps/desktop/scripts/windows-sandbox-artifacts.mjs` 通过；`node apps/desktop/scripts/verify-packaging-contract.mjs` 通过；`bun run --cwd apps/desktop test:packaging` 141/141；`bun run verify:desktop:contracts` 通过；三份 workflow/action YAML 解析通过。
+- 影响面：首次 `bun run test:impact -- apps/desktop/scripts/windows-sandbox-artifacts.mjs apps/desktop/scripts/verify-packaging-contract.mjs apps/desktop/scripts/windows-sandbox-artifacts.node-test.mjs` 因本机 Electron postinstall 二进制缺失失败；按仓库既有脚本 `bun scripts/ensure-electron-binary.mjs` 修复后复跑通过，1178 个测试文件、6884 项测试通过（3 文件、8 项按既有条件跳过）。
+- 完整门禁：`bun run check` 通过；`bun run worktree:check --task TASK-0352` 通过。
+- 独立评审：本轮由实现者按受控供应链边界、fail-closed 语义和 diff 自审；未另行启动原生只读审查。
+- 未运行：真实 Windows 打包/安装验收尚未执行，将由 PR 的 Windows packaged E2E 与后续产物验收补足；未运行 `verify:ui:*`（本任务无 UI 变更且未获该授权）。未读取或提交任何凭据。
+- 风险：制品来源是用户授权的固定外部受控 release，而非 CI 内 bit-for-bit 重建；供应链由固定 tag、源码 commit、归档 SHA-256、单文件 SHA-256 与能力探针共同钉死。若仓库变量 `VETTA_SKIP_WINDOWS_SANDBOX` 仍被显式设置，release workflow 仍会按既有降级开关跳过制品校验，应由发布负责人在发布前确认其已撤销。
 
-## 当前阻断证据
+## 2026-11-30 用户裁定与受控来源
 
-源码复核确认此症状与既有BUG-0022/TASK-0159的受控制品缺失相同：sandbox/bin不存在，清单sourceCommit和三份摘要全为null，现有打包阻断正常。不能把当前预期拒绝伪装为已修复；已向用户询问受控构建来源，未下载/信任任意第三方exe。其余切片继续。
+用户明确授权使用固定受控 release 作为 Windows sandbox 制品来源，并要求实施三重 hash/commit/probe 校验。已核验的受控供应链为 `openvetta/codex` tag `vetta-sandbox-v1.0.0`（commit `0110b9f41e1c841210dc7019e6da4050f029436c`）：公开 workflow 在 Windows runner 构建、测试并 probe，release ZIP SHA256 为 `67eb456349b56ccda979d650b10745d555ff0bd677e999ce1313c4a357328af5`。Windows 子会话实测确认当前源码/工具链不能 bit-for-bit 复现该 release，故本切片不采用“CI 内重建 + 预钉 SHA256”。
 
-用户于本轮确认「这个还没有」：尚无可信构建仓库、固定提交或制品目录。保留既有制品校验与安全拒绝，未编造SHA-256、未信任第三方可执行文件。本记录追踪BUG-0022/TASK-0159的同一外部依赖，并非新的独立沙箱缺陷。解除条件：可信源码/固定提交与三份受控制品齐备，再验证摘要、打包路径和隔离行为。
+## 2026-11-30 实施记录
+
+- 新增 `.github/actions/prepare-windows-sandbox`：Windows CI 只下载固定受控 release，依次核验 ZIP SHA-256、manifest 来源提交、三个 exe 单文件 SHA-256，并执行 `--capabilities --json` 能力探针后 staging 到 `packages/runtime-core/sandbox/bin`。
+- `desktop-packaged` 与 `desktop-release` 的 Windows 路径均已接入该 action；仓库清单改钉真实来源提交与三个 exe 摘要，`prepare-pack` 原有 fail-closed 校验继续生效。
+- 包装合同增加静态断言，防止固定来源、commit、归档摘要、probe 或 workflow 接线被无声移除；制品测试新增仓库清单精确锁定。
+- WAIVER-0009 已标记 resolved；BUG-0022/BUG-0137 转为 verifying，等待 Windows packaged CI 与后续安装产物验收。

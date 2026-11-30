@@ -30,7 +30,7 @@ cargo build -p codex-windows-sandbox --bins
 
 ## 打包期的制品完整性（TASK-0159）
 
-产物里的沙盒 exe 由**受控构建**产出，放进 `packages/runtime-core/sandbox/bin`（二进制不入库），并登记到受控清单 `packages/runtime-core/sandbox/windows/sandbox-artifacts.json`：
+产物里的沙盒 exe 来自 `openvetta/codex` 固定 tag `vetta-sandbox-v1.0.0` 的**受控构建 release**；CI 下载固定 ZIP、核验归档 SHA-256、manifest 来源提交和每个 exe 的 SHA-256，并在 Windows runner 上做能力探针后放进 `packages/runtime-core/sandbox/bin`（二进制不入库）。仓库登记到受控清单 `packages/runtime-core/sandbox/windows/sandbox-artifacts.json`：
 
 - 清单记录制品来源提交（`sourceCommit`）与每个 exe 的 SHA-256；
 - 打包（`prepare-pack.js`）逐个核对存在性与摘要，缺失或不一致**默认中断构建**（`Resources/sandbox/windows/` 不再靠「目录非空」冒充有沙盒）；
@@ -43,4 +43,4 @@ node apps/desktop/scripts/windows-sandbox-artifacts.mjs --write --source-dir pac
 node apps/desktop/scripts/windows-sandbox-artifacts.mjs
 ```
 
-本仓不从网络下载沙盒制品：来源只能是受控构建产物。
+本仓不接受任意网络 exe：唯一许可来源是受控构建 workflow 发布、且被 tag/commit/archive SHA-256/单文件 SHA-256/probe 钉死的固定 release。
