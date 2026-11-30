@@ -34,7 +34,7 @@ write_paths:
   - .github/release-notes/v0.1.5.md
 exclusive_paths: []
 depends_on: []
-conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391]
+conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391, TASK-0557, TASK-0558]
 integration_status: pending
 created: 2026-11-30
 updated: 2026-11-30
