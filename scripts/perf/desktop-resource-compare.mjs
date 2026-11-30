@@ -37,7 +37,6 @@ const PARAMETER_KEYS = Object.freeze([
 	"startupTimeoutMs",
 	"pollIntervalMs",
 	"cooldownMs",
-	"maxRelativeRange",
 ]);
 const MEMORY_TYPES = Object.freeze([...PROCESS_TYPES, "total"]);
 
@@ -242,22 +241,28 @@ function assertSameEnvironment(baseline, current) {
 	assertSameValue(startupMethod(baseline, "baseline"), startupMethod(current, "current"), "startupMethods");
 }
 
-function assertSameOptionalMetricPresence(baseline, current, key) {
-	const baselineHas = Object.hasOwn(baseline.summary.summary, key);
-	const currentHas = Object.hasOwn(current.summary.summary, key);
-	if (baselineHas !== currentHas) throw new Error(`${key} presence differs between reports`);
-	return baselineHas;
-}
-
 function metricName(prefix, type, unit) {
 	return `${prefix}${type[0].toUpperCase()}${type.slice(1)}${unit}`;
 }
 
-function compareOptionalMetric(metrics, statuses, baseline, current, key, name, tolerance) {
-	if (!assertSameOptionalMetricPresence(baseline, current, key)) return;
-	const baselineMetric = summaryMetric(baseline, key, "baseline");
-	const currentMetric = summaryMetric(current, key, "current");
+function compareOptionalMetric(
+	metrics,
+	statuses,
+	baseline,
+	current,
+	key,
+	name,
+	tolerance,
+	{ bestEffort = false } = {},
+) {
+	const baselineMetric = summaryMetric(baseline, key, "baseline", { required: false });
+	const currentMetric = summaryMetric(current, key, "current", { required: false });
+	if (!baselineMetric || !currentMetric) {
+		if (bestEffort) return;
+		throw new Error(`${key} presence differs between reports`);
+	}
 	if (baselineMetric.n !== baseline.parameters.runs || currentMetric.n !== current.parameters.runs) {
+		if (bestEffort) return;
 		throw new Error(`${key} must be present in every run`);
 	}
 	metrics[name] = evaluateBenchmarkMetric({
@@ -335,6 +340,7 @@ export function compareDesktopResourceReports(
 		"startup.firstRendererObservedMs",
 		"firstRendererObservedP50Ms",
 		tolerance,
+		{ bestEffort: true },
 	);
 	for (const type of MEMORY_TYPES) {
 		compareRequiredMetric(

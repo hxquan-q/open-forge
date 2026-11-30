@@ -1,5 +1,6 @@
 // Copyright The Open Forge contributors.
 /** benchmark 趋势比较共享 helper；只承载当前 compare CLI 共同需要的参数、数值与 JSON 报告逻辑。 */
+import { statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { realpathOrSelf } from "./direct-run.mjs";
@@ -103,12 +104,26 @@ export function parseCompareArgs(argv, { defaultToleranceRatio = 0.1 } = {}) {
 			const real = realpathOrSelf(resolve(path));
 			return process.platform === "win32" ? real.toLowerCase() : real;
 		};
-		const out = normalize(options.out);
+		const sameFile = (left, right) => {
+			if (normalize(left) === normalize(right)) return true;
+			try {
+				const leftStat = statSync(left);
+				const rightStat = statSync(right);
+				return (
+					leftStat.ino !== 0 &&
+					rightStat.ino !== 0 &&
+					leftStat.dev === rightStat.dev &&
+					leftStat.ino === rightStat.ino
+				);
+			} catch {
+				return false;
+			}
+		};
 		for (const [flag, input] of [
 			["--baseline", options.baseline],
 			["--current", options.current],
 		]) {
-			if (input && out === normalize(input)) throw new Error(`--out must not overwrite ${flag}`);
+			if (input && sameFile(options.out, input)) throw new Error(`--out must not overwrite ${flag}`);
 		}
 	}
 	return options;

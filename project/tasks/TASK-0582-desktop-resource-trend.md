@@ -52,6 +52,6 @@ updated: 2026-12-01
 ## 验证记录
 
 - 定向：scripts/perf 相关 6 个测试文件 102/102 通过。
-- 影响面：质量/perf harness 939/939 通过。
+- 影响面：质量/perf harness 939/939 通过；评审修补后 942/942 通过。
 - 完整：`bun run check` 通过。
-- VM 端到端：macOS dev-dist 真实 Desktop 连续采集 3 份 baseline（每份 3 次启动、sessions=0、固定扫描夹具），清理残留进程均为 0；同报告 self compare 为 stable 且退出 0。首份独立同构建对比在内存 20% 容差下出现 +29.1% working-set 假回归，据此拆出内存独立容差；调整后的 base→current、base→third 均为 stable 且退出 0（启动 p50 偏差约 ±0.6%）。合成内存 1.8x regression CLI 退出 1，`--report-only` 退出 0。
+- VM 端到端：macOS dev-dist 真实 Desktop 连续采集 3 份 baseline（每份 3 次启动、sessions=0、固定扫描夹具），清理残留进程均为 0；同报告 self compare 为 stable 且退出 0。首份独立同构建对比在内存 20% 容差下出现 +29.1% working-set 假回归，据此拆出内存独立容差；调整后的 base→current、base→third 均为 stable 且退出 0（启动 p50 偏差约 ±0.6%）。合成内存 1.8x regression CLI 退出 1，`--report-only` 退出 0。评审修补补充硬链接输出保护、波动阈值可比性、部分轮次缺测 best-effort 与跨报告启动方法覆盖。

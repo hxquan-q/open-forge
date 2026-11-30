@@ -1,10 +1,11 @@
 // Copyright The Open Forge contributors.
 
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, linkSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { summarize } from "./baseline-stats.mjs";
 import { compareDesktopResourceReports, parseArgs } from "./desktop-resource-compare.mjs";
 
 const STARTUP_METHOD = "log-marker:content-frame-visible";
@@ -126,6 +127,24 @@ function scaleMemoryMetrics(report, prefix, ratio) {
 	return result;
 }
 
+function refreshSummary(report) {
+	report.summary.summary = summarize(report.runs.map((run) => run.metrics));
+	return report;
+}
+
+function withStartupMethod(report, method) {
+	const result = structuredClone(report);
+	for (const run of result.runs) {
+		delete run.metrics[`startup.${STARTUP_METHOD}.externalMs`];
+		delete run.metrics[`startup.${STARTUP_METHOD}.internalDurationMs`];
+		run.startup.method = method;
+		run.metrics[`startup.${method}.externalMs`] = 1000;
+		run.metrics[`startup.${method}.internalDurationMs`] = 820;
+	}
+	result.summary.startupMethods = { [method]: result.parameters.runs };
+	return refreshSummary(result);
+}
+
 function withoutMetric(report, key) {
 	const result = structuredClone(report);
 	for (const run of result.runs) delete run.metrics[key];
@@ -144,6 +163,17 @@ describe("desktop resource compare args", () => {
 		symlinkSync(join(dir, "base.json"), join(dir, "linked.json"));
 		expect(() =>
 			parseArgs(["--baseline", join(dir, "base.json"), "--current", "b.json", "--out", join(dir, "linked.json")]),
+		).toThrow("--out must not overwrite --baseline");
+		linkSync(join(dir, "base.json"), join(dir, "hardlinked.json"));
+		expect(() =>
+			parseArgs([
+				"--baseline",
+				join(dir, "base.json"),
+				"--current",
+				"b.json",
+				"--out",
+				join(dir, "hardlinked.json"),
+			]),
 		).toThrow("--out must not overwrite --baseline");
 	});
 
@@ -240,6 +270,27 @@ describe("compareDesktopResourceReports", () => {
 		const method = resourceReport();
 		method.summary.startupMethods = { "log-marker:boot-frame-visible": 3 };
 		expect(() => compareDesktopResourceReports(resourceReport(), method)).toThrow("startupMethods");
+	});
+
+	it("accepts reports that differ only in the variation annotation threshold", () => {
+		const current = resourceReport();
+		current.parameters.maxRelativeRange = 0.8;
+		current.summary.maxRelativeRange = 0.8;
+		expect(compareDesktopResourceReports(resourceReport(), current).verdict).toBe("stable");
+	});
+
+	it("omits the auxiliary first-renderer metric when any run lacks that observation", () => {
+		const current = resourceReport();
+		delete current.runs[0].metrics["startup.firstRendererObservedMs"];
+		refreshSummary(current);
+		const result = compareDesktopResourceReports(resourceReport(), current);
+		expect(result.verdict).toBe("stable");
+		expect(result.metrics.firstRendererObservedP50Ms).toBeUndefined();
+	});
+
+	it("rejects individually valid reports that use different startup methods", () => {
+		const boot = withStartupMethod(resourceReport(), "log-marker:boot-frame-visible");
+		expect(() => compareDesktopResourceReports(resourceReport(), boot)).toThrow("startupMethods");
 	});
 
 	it("rejects process-count drift instead of interpreting it as a performance trend", () => {
