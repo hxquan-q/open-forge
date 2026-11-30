@@ -6,9 +6,15 @@
 
 import { PROCESS_TYPES, summarize } from "./baseline-stats.mjs";
 import {
+	assertPlainObject,
+	assertSameArray,
+	assertSameValue,
 	evaluateMetric as evaluateBenchmarkMetric,
+	nonEmptyString,
 	nonNegativeNumber as nonNegativeBenchmarkNumber,
+	nonNegativeInteger,
 	parseCompareArgs,
+	positiveInteger,
 	positiveNumber,
 	readJsonReport,
 	verdictFromStatuses,
@@ -39,26 +45,6 @@ export function parseArgs(argv) {
 	return parseCompareArgs(argv, { defaultToleranceRatio: 0.2 });
 }
 
-function assertObject(value, label) {
-	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label} must be an object`);
-	return value;
-}
-
-function nonEmptyString(value, label) {
-	if (typeof value !== "string" || value.length === 0) throw new Error(`${label} must be a non-empty string`);
-	return value;
-}
-
-function positiveInteger(value, label) {
-	if (!Number.isSafeInteger(value) || value < 1) throw new Error(`${label} must be a positive integer`);
-	return value;
-}
-
-function nonNegativeInteger(value, label) {
-	if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${label} must be a non-negative integer`);
-	return value;
-}
-
 function assertStringArray(value, label) {
 	if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
 		throw new Error(`${label} must be a string array`);
@@ -72,14 +58,14 @@ function assertMetricValue(value, label) {
 }
 
 function assertRun(run, label) {
-	assertObject(run, label);
+	assertPlainObject(run, label);
 	nonEmptyString(run.startup?.method, `${label}.startup.method`);
-	const metrics = assertObject(run.metrics, `${label}.metrics`);
+	const metrics = assertPlainObject(run.metrics, `${label}.metrics`);
 	for (const [key, value] of Object.entries(metrics)) assertMetricValue(value, `${label}.metrics.${key}`);
 }
 
 function assertSummaryRecord(value, label) {
-	const record = assertObject(value, label);
+	const record = assertPlainObject(value, label);
 	positiveInteger(record.n, `${label}.n`);
 	for (const key of ["min", "p50", "p95", "max", "mean"]) nonNegativeBenchmarkNumber(record[key], `${label}.${key}`);
 	return record;
@@ -108,16 +94,16 @@ function assertSameStringMap(actual, expected, label) {
 }
 
 function assertConsistentSummary(report, label) {
-	const summary = assertObject(report.summary, `${label}.summary`);
+	const summary = assertPlainObject(report.summary, `${label}.summary`);
 	if (summary.runCount !== report.parameters.runs)
 		throw new Error(`${label}.summary.runCount must match parameters.runs`);
-	assertObject(summary.startupMethods, `${label}.summary.startupMethods`);
+	assertPlainObject(summary.startupMethods, `${label}.summary.startupMethods`);
 	assertSameStringMap(summary.startupMethods, countStartupMethods(report.runs), `${label}.summary.startupMethods`);
 	if (summary.maxRelativeRange !== report.parameters.maxRelativeRange) {
 		throw new Error(`${label}.summary.maxRelativeRange must match parameters.maxRelativeRange`);
 	}
 	const expected = summarize(report.runs.map((run) => run.metrics));
-	const actual = assertObject(summary.summary, `${label}.summary.summary`);
+	const actual = assertPlainObject(summary.summary, `${label}.summary.summary`);
 	const expectedKeys = Object.keys(expected).sort();
 	const actualKeys = Object.keys(actual).sort();
 	if (JSON.stringify(actualKeys) !== JSON.stringify(expectedKeys)) {
@@ -141,35 +127,35 @@ function startupMethod(report, label) {
 }
 
 function assertReport(report, label) {
-	assertObject(report, `${label} report`);
+	assertPlainObject(report, `${label} report`);
 	if (report.schemaVersion !== 1) throw new Error(`${label}.schemaVersion must be 1`);
 	if (report.tool !== "scripts/perf/desktop-baseline.mjs") {
 		throw new Error(`${label}.tool must be scripts/perf/desktop-baseline.mjs`);
 	}
 	if (report.units?.time !== "ms") throw new Error(`${label}.units.time must be ms`);
 	if (report.units?.memory !== "bytes") throw new Error(`${label}.units.memory must be bytes`);
-	assertObject(report.machine, `${label}.machine`);
+	assertPlainObject(report.machine, `${label}.machine`);
 	for (const key of ["platform", "osRelease", "arch", "cpuModel"]) {
 		nonEmptyString(report.machine[key], `${label}.machine.${key}`);
 	}
 	positiveInteger(report.machine.logicalCpuCount, `${label}.machine.logicalCpuCount`);
 	positiveInteger(report.machine.totalMemoryBytes, `${label}.machine.totalMemoryBytes`);
-	const app = assertObject(report.app, `${label}.app`);
+	const app = assertPlainObject(report.app, `${label}.app`);
 	nonEmptyString(app.form, `${label}.app.form`);
 	nonEmptyString(app.path, `${label}.app.path`);
 	if (app.electronVersion !== null && typeof app.electronVersion !== "string") {
 		throw new Error(`${label}.app.electronVersion must be a string or null`);
 	}
-	assertObject(report.tools, `${label}.tools`);
+	assertPlainObject(report.tools, `${label}.tools`);
 	nonEmptyString(report.tools.runtime, `${label}.tools.runtime`);
 	nonEmptyString(report.tools.processSampler, `${label}.tools.processSampler`);
-	const parameters = assertObject(report.parameters, `${label}.parameters`);
+	const parameters = assertPlainObject(report.parameters, `${label}.parameters`);
 	positiveInteger(parameters.runs, `${label}.parameters.runs`);
 	nonNegativeInteger(parameters.sessions, `${label}.parameters.sessions`);
 	for (const key of ["idleMs", "startupTimeoutMs", "pollIntervalMs", "cooldownMs", "maxRelativeRange"]) {
 		nonNegativeBenchmarkNumber(parameters[key], `${label}.parameters.${key}`);
 	}
-	const isolation = assertObject(report.isolation, `${label}.isolation`);
+	const isolation = assertPlainObject(report.isolation, `${label}.isolation`);
 	assertStringArray(isolation.childEnvOverrides, `${label}.isolation.childEnvOverrides`);
 	assertStringArray(isolation.childEnvRemovedPrefixes, `${label}.isolation.childEnvRemovedPrefixes`);
 	assertStringArray(isolation.electronSwitches, `${label}.isolation.electronSwitches`);
@@ -190,16 +176,6 @@ function assertReport(report, label) {
 	}
 	assertConsistentSummary(report, label);
 	startupMethod(report, label);
-}
-
-function assertSameValue(baseline, current, label) {
-	if (baseline !== current) {
-		throw new Error(`${label} differs: baseline=${String(baseline)} current=${String(current)}`);
-	}
-}
-
-function assertSameArray(baseline, current, label) {
-	assertSameValue(JSON.stringify(baseline), JSON.stringify(current), label);
 }
 
 function summaryMetric(report, key, label, { required = true } = {}) {

@@ -4,6 +4,36 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { realpathOrSelf } from "./direct-run.mjs";
 
+export function assertPlainObject(value, label) {
+	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label} must be an object`);
+	return value;
+}
+
+export function nonEmptyString(value, label) {
+	if (typeof value !== "string" || value.length === 0) throw new Error(`${label} must be a non-empty string`);
+	return value;
+}
+
+export function positiveInteger(value, label) {
+	if (!Number.isSafeInteger(value) || value < 1) throw new Error(`${label} must be a positive integer`);
+	return value;
+}
+
+export function nonNegativeInteger(value, label) {
+	if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${label} must be a non-negative integer`);
+	return value;
+}
+
+export function assertSameValue(baseline, current, label) {
+	if (baseline !== current) {
+		throw new Error(`${label} differs: baseline=${String(baseline)} current=${String(current)}`);
+	}
+}
+
+export function assertSameArray(baseline, current, label) {
+	assertSameValue(JSON.stringify(baseline), JSON.stringify(current), label);
+}
+
 export function finiteNumber(value, label) {
 	if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${label} must be a finite number`);
 	return value;
