@@ -1,12 +1,17 @@
 // Modified by The Open Forge contributors.
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
 import {
 	buildStagingPlan,
 	MEMORY_DRIVER_NAME,
 	MEMORY_DRIVER_VERSION,
 	prebuildRelativePath,
 	resolveMemoryDriver,
+	stageMemoryDriver,
+	verifyStagedDriver,
 } from "./memory-native-staging.mjs";
 
 /**
@@ -44,6 +49,19 @@ test("staging 计划包含包清单、入口与 unpack 的 binding", () => {
 	assert.ok(binding.destination.replaceAll("\\", "/").endsWith(prebuildRelativePath().replaceAll("\\", "/")));
 	assert.ok(plan.unpack.includes(prebuildRelativePath().replaceAll("\\", "/")));
 	assert.ok(plan.files.every((file) => !file.source.replaceAll("\\", "/").includes("better-sqlite3/node_modules")));
+});
+
+test("staging 后用显式 nativeBinding 跑最小 SQL 合同", () => {
+	const target = mkdtempSync(join(tmpdir(), "memory-native-staging-"));
+	try {
+		const plan = buildStagingPlan({ target });
+		stageMemoryDriver(plan);
+		const result = verifyStagedDriver(plan);
+		assert.equal(result.ok, true);
+		assert.ok(result.sqliteVersion);
+	} finally {
+		rmSync(target, { recursive: true, force: true });
+	}
 });
 
 test("非法 target 拒绝", () => {

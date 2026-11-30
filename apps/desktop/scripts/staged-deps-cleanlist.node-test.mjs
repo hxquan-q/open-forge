@@ -103,6 +103,40 @@ test("平台变体清单只裁掉本产物加载不到的目录", () => {
 	assert.deepEqual([...unknown.strippedPaths].sort(), ["build/koffi/win32_x64/koffi.lib"]);
 });
 
+test("prebuilds 文件形态（better-sqlite3）按目标平台裁剪并保护本平台 binding", () => {
+	const filePaths = [
+		"package.json",
+		"lib/index.js",
+		"prebuilds/darwin-arm64.node",
+		"prebuilds/darwin-x64.node",
+		"prebuilds/linux-arm64.node",
+		"prebuilds/linux-x64.node",
+		"prebuilds/linuxmusl-arm64.node",
+		"prebuilds/linuxmusl-x64.node",
+		"prebuilds/win32-arm64.node",
+		"prebuilds/win32-x64.node",
+	];
+	const packageJson = { main: "lib/index.js" };
+
+	const linux = planFor(filePaths, { platforms: ["linux"], packageJson });
+	assert.deepEqual([...linux.strippedPaths].sort(), [
+		"prebuilds/darwin-arm64.node",
+		"prebuilds/darwin-x64.node",
+		"prebuilds/win32-arm64.node",
+		"prebuilds/win32-x64.node",
+	]);
+	assert.equal(isStrippedByPlan(linux, "prebuilds/linux-x64.node"), false);
+	assert.equal(isStrippedByPlan(linux, "prebuilds/linuxmusl-x64.node"), false);
+	assert.deepEqual(findStagedDepStrippingViolations({ filePaths, plan: linux, packageJson, label: "better-sqlite3" }), []);
+
+	const win32 = planFor(filePaths, { platforms: ["win32"], packageJson });
+	assert.equal(isStrippedByPlan(win32, "prebuilds/win32-x64.node"), false);
+	assert.equal(isStrippedByPlan(win32, "prebuilds/linux-x64.node"), true);
+	assert.equal(isStrippedByPlan(win32, "prebuilds/linuxmusl-x64.node"), true);
+	assert.equal(isStrippedByPlan(win32, "prebuilds/darwin-x64.node"), true);
+	assert.deepEqual(findStagedDepStrippingViolations({ filePaths, plan: win32, packageJson, label: "better-sqlite3" }), []);
+});
+
 test("目标平台之外的动态库按扩展名裁剪", () => {
 	assert.deepEqual(
 		strippedPaths(["native/helper.dll", "native/helper.dylib", "native/libhelper.so", "native/libhelper.so.1"]),

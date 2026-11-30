@@ -119,19 +119,20 @@ export const STAGED_DEP_NATIVE_SOURCE_DIRECTORIES = Object.freeze(["src/", "deps
 /**
  * 平台变体清单（对应 `.moduleignore.<platform>`）。
  *
- * `prebuilds/<os>-<arch>`（node-gyp-build / prebuildify）与
- * `build/koffi/<os>_<arch>`（koffi 的 triplet 目录）都按 OS 分目录，运行时的
- * `process.platform` 只可能命中本产物那一个；其余目录是本产物永远加载不到的字节。
- * `musl` 归入 linux（Alpine 产物），glibc 产物多带一个目录也无害。
+ * `prebuilds/<os>-<arch>/`（node-gyp-build / prebuildify）或
+ * `prebuilds/<os>-<arch>.node`（better-sqlite3）与
+ * `build/koffi/<os>_<arch>`（koffi 的 triplet 目录）都按 OS 分变体，运行时的
+ * `process.platform` 只可能命中本产物那一个；其余变体是本产物永远加载不到的字节。
+ * `musl`/`linuxmusl` 归入 linux（Alpine 产物），glibc 产物多带一个变体也无害。
  */
 export const STAGED_DEP_PLATFORM_ALIASES = Object.freeze({
 	darwin: Object.freeze(["darwin"]),
 	win32: Object.freeze(["win32"]),
-	linux: Object.freeze(["linux", "musl"]),
+	linux: Object.freeze(["linux", "musl", "linuxmusl"]),
 });
 
 const NATIVE_DIRECTORY_TOKENS = Object.freeze({
-	prebuilds: Object.freeze(["darwin", "linux", "musl", "win32", "freebsd", "openbsd", "sunos", "aix", "android"]),
+	prebuilds: Object.freeze(["darwin", "linux", "linuxmusl", "musl", "win32", "freebsd", "openbsd", "sunos", "aix", "android"]),
 	"build/koffi": Object.freeze(["darwin", "linux", "musl", "win32", "freebsd", "openbsd"]),
 });
 
@@ -150,6 +151,7 @@ function buildPlatformPatterns(platform) {
 		for (const token of tokens) {
 			if (keepTokens.includes(token)) continue;
 			patterns.push(`${directory}/${token}${separator}*/`);
+			if (directory === "prebuilds") patterns.push(`${directory}/${token}${separator}*.node`);
 		}
 	}
 	patterns.push(...FOREIGN_BINARY_EXTENSIONS[platform]);
@@ -263,7 +265,8 @@ function isNativeArtifact(path) {
 
 function isTargetPlatformArtifact(path, platforms) {
 	if (!isNativeArtifact(path)) return false;
-	for (const segment of path.split("/").slice(0, -1)) {
+	// better-sqlite3 的 prebuilds 是 `<os>-<arch>.node` 文件而不是目录，文件名也要参与平台判定。
+	for (const segment of path.split("/")) {
 		const token = segment.split(/[-_]/)[0].toLowerCase();
 		for (const platform of platforms) {
 			if (STAGED_DEP_PLATFORM_ALIASES[platform]?.includes(token)) return true;
