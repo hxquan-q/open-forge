@@ -3,7 +3,14 @@
  * 比较两份 session-history benchmark `--out` 报告，输出机器可读趋势 verdict。
  * 只比较同一夹具形状；跨机器或跨夹具的数字不能直接视为回归。
  */
-import { readFile, writeFile } from "node:fs/promises";
+import {
+	evaluateMetric as evaluateBenchmarkMetric,
+	parseCompareArgs,
+	positiveNumber,
+	readJsonReport,
+	verdictFromStatuses,
+	writeJsonReport,
+} from "./benchmark-compare.mjs";
 import { isDirectRun } from "./direct-run.mjs";
 
 const COMPARED_METRICS = Object.freeze([
@@ -17,81 +24,11 @@ const COMPARED_METRICS = Object.freeze([
 
 const FIXTURE_KEYS = Object.freeze(["sessions", "initialTurns", "finalTurns", "fileSizeBytes", "holdout"]);
 
-function finiteNumber(value, label) {
-	if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${label} must be a finite number`);
-	return value;
-}
-
-function positiveNumber(value, label) {
-	const number = finiteNumber(value, label);
-	if (number <= 0) throw new Error(`${label} must be positive`);
-	return number;
-}
-
 export function parseArgs(argv) {
-	const options = {
-		baseline: null,
-		current: null,
-		toleranceRatio: 0.1,
-		out: null,
-		reportOnly: false,
-		help: false,
-	};
-	for (let index = 0; index < argv.length; index += 1) {
-		const arg = argv[index];
-		if (arg === "--help") {
-			options.help = true;
-			continue;
-		}
-		if (arg === "--report-only") {
-			options.reportOnly = true;
-			continue;
-		}
-		const equalsIndex = arg.indexOf("=");
-		const [flag, inline] =
-			equalsIndex === -1 ? [arg, undefined] : [arg.slice(0, equalsIndex), arg.slice(equalsIndex + 1)];
-		const readValue = () => {
-			if (inline !== undefined) return inline;
-			index += 1;
-			if (index >= argv.length || argv[index].startsWith("--")) throw new Error(`${flag} requires a value`);
-			return argv[index];
-		};
-		if (flag === "--baseline" || flag === "--current" || flag === "--out") {
-			options[flag.slice(2)] = readValue();
-			continue;
-		}
-		if (flag === "--tolerance") {
-			const value = Number(readValue());
-			if (!Number.isFinite(value) || value <= 0) throw new Error("--tolerance must be a positive finite number");
-			options.toleranceRatio = value;
-			continue;
-		}
-		throw new Error(`unknown argument: ${arg}`);
-	}
-	if (!options.help) {
-		if (!options.baseline) throw new Error("--baseline is required");
-		if (!options.current) throw new Error("--current is required");
-	}
-	return options;
+	return parseCompareArgs(argv);
 }
 
-export function evaluateMetric({ name, baseline, current, direction, toleranceRatio }) {
-	const base = positiveNumber(baseline, `${name} baseline`);
-	const now = positiveNumber(current, `${name} current`);
-	const tolerance = positiveNumber(toleranceRatio, "toleranceRatio");
-	const ratio = (now - base) / base;
-	let status = "stable";
-	if (direction === "lower") {
-		if (ratio > tolerance) status = "regression";
-		else if (ratio < -tolerance) status = "improved";
-	} else if (direction === "higher") {
-		if (ratio < -tolerance) status = "regression";
-		else if (ratio > tolerance) status = "improved";
-	} else {
-		throw new Error(`${name} direction must be lower or higher`);
-	}
-	return { name, baseline: base, current: now, direction, delta: now - base, ratio, status };
-}
+export const evaluateMetric = evaluateBenchmarkMetric;
 
 function assertComparableReport(report, label) {
 	if (!report || typeof report !== "object" || Array.isArray(report))
@@ -136,26 +73,13 @@ export function compareSessionHistoryReports(baseline, current, { toleranceRatio
 		});
 	}
 	const statuses = Object.values(metrics).map((metric) => metric.status);
-	const verdict = statuses.includes("regression")
-		? "regression"
-		: statuses.includes("improved")
-			? "improved"
-			: "stable";
+	const verdict = verdictFromStatuses(statuses);
 	return {
 		verdict,
 		toleranceRatio: tolerance,
 		fixture: Object.fromEntries(FIXTURE_KEYS.map((key) => [key, baseline.fixture[key]])),
 		metrics,
 	};
-}
-
-async function readReport(path, label) {
-	try {
-		return JSON.parse(await readFile(path, "utf8"));
-	} catch (error) {
-		const detail = error instanceof Error ? error.message : String(error);
-		throw new Error(`failed to read ${label} report ${path}: ${detail}`);
-	}
 }
 
 function usage() {
@@ -169,10 +93,10 @@ if (isDirectRun(import.meta.url)) {
 			console.log(usage());
 			process.exit(0);
 		}
-		const baseline = await readReport(options.baseline, "baseline");
-		const current = await readReport(options.current, "current");
+		const baseline = await readJsonReport(options.baseline, "baseline");
+		const current = await readJsonReport(options.current, "current");
 		const result = compareSessionHistoryReports(baseline, current, { toleranceRatio: options.toleranceRatio });
-		if (options.out) await writeFile(options.out, `${JSON.stringify(result, null, 2)}\n`, "utf8");
+		if (options.out) await writeJsonReport(options.out, result);
 		console.log(`METRIC session-history-compare ${JSON.stringify(result)}`);
 		if (result.verdict === "regression" && !options.reportOnly) process.exit(1);
 	} catch (error) {

@@ -112,6 +112,10 @@ describe("session history benchmark comparison", () => {
 			const script = join(checkout, "session-history-compare.mjs");
 			copyFileSync(fileURLToPath(new URL("./session-history-compare.mjs", import.meta.url)), script);
 			copyFileSync(fileURLToPath(new URL("./direct-run.mjs", import.meta.url)), join(checkout, "direct-run.mjs"));
+			copyFileSync(
+				fileURLToPath(new URL("./benchmark-compare.mjs", import.meta.url)),
+				join(checkout, "benchmark-compare.mjs"),
+			);
 			const baselinePath = join(root, "baseline.json");
 			const currentPath = join(root, "current.json");
 			writeFileSync(baselinePath, JSON.stringify(report()));
