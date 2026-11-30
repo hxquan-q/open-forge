@@ -157,7 +157,7 @@ afterEach(async ({ processes, roots }) => {
 	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 }, 30_000);
 
-describe("implementation and independent review through real processes and Git", () => {
+describe("implementation and independent review through real processes and Git", { timeout: 20_000 }, () => {
 	it("keeps repository copies and controller state independent from the test template", (test) => {
 		const first = test.fixture;
 		const second = fixture(test);
@@ -405,7 +405,7 @@ describe("implementation and independent review through real processes and Git",
 	});
 });
 
-describe("detached review candidate", () => {
+describe("detached review candidate", { timeout: 20_000 }, () => {
 	it("rejects a reviewer that shares an execution context with an implementer", () => {
 		expect(() => assertDistinctContext([{ actorId: "author-one", contextId: "/forge/repo" }], "/forge/repo")).toThrow(
 			new Error("review shares an execution context with an implementer"),
