@@ -547,11 +547,11 @@ if (!gotSingleLock) {
 
 		const initializeSandbox = async (): Promise<void> => {
 			const sandboxProbeStartedAt = Date.now();
-			const capability = await initializeSandboxCapability();
+			const capability = await initializeSandboxCapability({ windowsActiveProbe: false });
 			mainLog.info("sandbox startup probe", capability, { durationMs: Date.now() - sandboxProbeStartedAt });
 		};
-		// sandbox 会在首次请求 sandbox mode 时按需探测；主动预热放到真实内容绘制后，
-		// 避免与 renderer 首屏和会话恢复竞争。
+		// sandbox 会在首次请求 sandbox mode 时按需做主动探测；启动预热只读取 Windows
+		// 被动能力，避免未选择受限模式的用户被 elevated setup 的管理员授权弹窗打断。
 
 		app.setAboutPanelOptions(createAboutPanelOptions(getAppVersion(), mainT("menu.app.credits"), app.isPackaged));
 
@@ -857,7 +857,7 @@ if (!gotSingleLock) {
 				// resume/unlock 仅观测。纯旁路，任何失败只告警（TASK-0042）。
 				startPowerTrimService(powerMonitor);
 
-				// runtime/CLI 与 sandbox 预热：原先靠固定 500ms 定时器躲开首帧，
+				// runtime/CLI 与 sandbox 被动预热：原先靠固定 500ms 定时器躲开首帧，
 				// 现在由 idle 相位统一调度（同样的 500ms 静默期 + 时间片 + 兜底超时 + 耗时记录）。
 				startupPhases.register("idle", "runtime-and-cli", initializeManagedRuntimeAndCli);
 				startupPhases.register("idle", "sandbox-warmup", initializeSandbox);

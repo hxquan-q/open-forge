@@ -132,7 +132,8 @@ function executeLocal(
 			if (executionOptions?.signal?.aborted) return;
 			// Let `close` win briefly so output emitted around process exit is not
 			// lost; a daemon may keep inherited pipes open, so bound that grace period.
-			exitFlushHandle = setTimeout(() => resolveOnce(code ?? undefined, code === null), 100);
+			// Keep the budget above short event-loop scheduling delays on loaded CI workers.
+			exitFlushHandle = setTimeout(() => resolveOnce(code ?? undefined, code === null), 1_000);
 			exitFlushHandle.unref();
 		});
 		child.once("close", (code) => {

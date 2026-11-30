@@ -17,6 +17,8 @@
 | ID | 标题 | 状态 | 优先级 | 关联计划 |
 |---|---|---|---|---|
 | `BUG-0201` | Bash 终端卡片后台任务与执行状态硬编码中文 | verifying | P2 | — |
+| `BUG-0207` | 命令退出 flush 宽限期在高负载 CI 下过短，仍可能丢输出 | verifying | P1 | — |
+| `BUG-0206` | macOS CI 远程命令测试受默认 5 秒超时误伤 | verifying | P2 | — |
 | `BUG-0204` | Linux CI 命令工具退出瞬间输出丢失：`exit` 后仅等单 event-loop turn，stdio 数据未消费即 settle | verifying | P1 | — |
 | `BUG-0202` | macOS 上 installed-package-root 用例因 /var 符号链接误红 | verifying | P3 | — |
 | `BUG-0198` | 失败的定时任务仍记成成功、列表与历史误显绿色：执行器只看 `agent_end` 生命周期，忽略 runtime `error(turnId)`；上游 c83d5c220 等价行为缺失 | fixing | P2 | PLAN-0032 |
@@ -70,7 +72,7 @@
 | `BUG-0149` | 自动捕获与混合检索未进入生产装配 | fixed | P1 | REQ-0027 |
 | `BUG-0150` | 恒真隔离断言与评测非目标命中计分 | fixed | P1 | REQ-0027 |
 | `BUG-0144` | 内置浏览器在侧边栏与页签切换后错位、溢出，开发态重复加载变慢 | verifying | P1 | — |
-| `BUG-0137` | 安装版Windows沙箱二进制缺失或定位失败 | blocked | P1 | PLAN-0020 |
+| `BUG-0137` | 安装版Windows沙箱二进制缺失或定位失败 | verifying | P1 | PLAN-0020 |
 | `BUG-0138` | 启动绘制超时被记录为内容已可见 | verifying | P1 | PLAN-0020 |
 | `BUG-0139` | 插件HostedRoute能力在模块重载后未注册 | verifying | P2 | PLAN-0020 |
 | `BUG-0140` | Desktop测试日志写入默认用户数据目录 | verifying | P2 | PLAN-0020 |
@@ -180,7 +182,7 @@
 | `BUG-0019` | Browser 面板 allowpopups 属性产生 React 警告 | done | P3 | — |
 | `BUG-0020` | 同一会话中的 Canvas 操作连续被通道占用错误拒绝 | done | P2 | — |
 | `BUG-0021` | 用户消息可能在 Assistant 回复之后显示 | done | P1 | — |
-| `BUG-0022` | Desktop 当前环境无法启用沙盒执行模式 | investigating | P1 | `PLAN-0001` |
+| `BUG-0022` | Desktop 当前环境无法启用沙盒执行模式 | verifying | P1 | `PLAN-0001` |
 | `BUG-0023` | Windows 自带 bsdtar 不认识 `--force-local`，托管运行时安装失败 | done | P1 | — |
 | `BUG-0024` | Renderer 引入 coding-agent Node 入口导致空白页与 renderer 构建失败 | done | P0 | `PLAN-0012` |
 | `BUG-0025` | 二进制读提示点名当前会话不存在的技能，把模型引向死路 | done | P1 | `PLAN-0010` |

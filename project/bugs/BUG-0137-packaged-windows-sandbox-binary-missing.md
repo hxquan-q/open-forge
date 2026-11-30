@@ -1,7 +1,7 @@
 ---
 id: BUG-0137
 type: bug
-status: blocked
+status: verifying
 priority: P1
 owner: desktop
 requirement: REQ-0002
@@ -12,7 +12,7 @@ related_plan: [PLAN-0020]
 related_tasks: [TASK-0352]
 related_issues: []
 created: 2026-10-22
-updated: 2026-10-22
+updated: 2026-11-30
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -47,3 +47,9 @@ Windows、本地Open Forge 0.1.3；default/main/2026-10-21.log:1522。证据来�
 ## 2026-10-22 核查结论
 
 复核对应既有[BUG-0022](BUG-0022-desktop-sandbox-mode-unavailable.md) / TASK-0159的受控制品缺失（链接以仓库实际同号文件为准）。sandbox/bin不存在；清单sourceCommit和三份SHA-256均为null。用户确认尚无可信来源。当前安全阻断符合预期，本轮没有沙箱产品代码修复；继续由TASK-0352等待来源，不能记作已完成。
+
+## 复核（2026-11-30，TASK-0352）
+
+- 用户已明确授权采用固定受控 release 作为 Windows sandbox 制品来源，并要求 hash/commit/probe 三重校验。
+- 本切片恢复 CI 制品 staging：固定 `openvetta/codex@vetta-sandbox-v1.0.0`（commit `0110b9f41e1c841210dc7019e6da4050f029436c`），核验 ZIP SHA-256、manifest 来源提交、三个 exe 单文件 SHA-256，并在 Windows runner 上做能力探针。
+- 候选修复已写入仓库清单 `packages/runtime-core/sandbox/windows/sandbox-artifacts.json`，构建侧仍 fail closed；尚待 Windows packaged CI 与后续安装产物验收，因此状态转为 verifying 而非 done。
