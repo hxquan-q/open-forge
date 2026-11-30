@@ -67,6 +67,12 @@ describe("Vetta Desktop packaged host transport", () => {
 						return describe(error, 3);
 					};
 					let stage = "start";
+					let created;
+					const cleanupSession = async () => {
+						if (!created) return;
+						await api.session.dispose(token, created.sessionId).catch(() => {});
+						await api.session.delete(token, created.sessionPath).catch(() => {});
+					};
 					try {
 						const api = window.vetta;
 						if (!api?.hostAccess?.claim || typeof api.session?.subscribe !== "function") {
@@ -75,7 +81,7 @@ describe("Vetta Desktop packaged host transport", () => {
 						stage = "claim-token";
 						const token = api.hostAccess.claim();
 						stage = "session-create";
-						const created = await api.session.create(token, { cwd: ${JSON.stringify(probeCwd)}, scenario: "conversation" }, "conversation");
+						created = await api.session.create(token, { cwd: ${JSON.stringify(probeCwd)}, scenario: "conversation" }, "conversation");
 						stage = "subscribe-call";
 						const pendingSubscribe = api.session.subscribe(token, created.sessionId, () => {});
 						stage = "subscribe-await";
@@ -86,8 +92,12 @@ describe("Vetta Desktop packaged host transport", () => {
 						unsubscribe();
 						stage = "session-dispose";
 						await api.session.dispose(token, created.sessionId);
+						stage = "session-delete";
+						await api.session.delete(token, created.sessionPath);
+						created = undefined;
 						return { ok: true };
 					} catch (error) {
+						await cleanupSession();
 						return { ok: false, stage: stage, message: errorMessage(error) };
 					}
 				})()`);
