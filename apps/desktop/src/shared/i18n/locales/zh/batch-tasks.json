@@ -62,6 +62,10 @@
 		"selectFolder": "选择文件夹",
 		"folderTextHint": "Linux 目录多选不稳定时，可直接粘贴路径，每行一个文件夹。"
 	},
+	"queue": {
+		"title": "任务队列",
+		"progressTitle": "执行进度"
+	},
 	"status": {
 		"waiting": "等待中",
 		"notRun": "未执行",
