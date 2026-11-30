@@ -722,7 +722,12 @@ export async function assertSandboxAvailableForMode(
 ): Promise<void> {
 	const effectiveMode = requestedMode ?? (await resolveDefaultMode());
 	if (effectiveMode !== "sandbox") return;
-	if (sandboxCapability.status === "unknown") {
+	if (
+		sandboxCapability.status === "unknown" ||
+		(process.platform === "win32" &&
+			sandboxCapability.backend === "windows-host" &&
+			sandboxCapability.features?.activeProbe !== true)
+	) {
 		await initializeSandboxCapability();
 	}
 	if (sandboxCapability.status === "available") return;
