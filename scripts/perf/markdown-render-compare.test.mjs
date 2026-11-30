@@ -70,6 +70,8 @@ describe("markdown render benchmark comparison", () => {
 			toleranceRatio: 0.1,
 		});
 		expect(result.scenarios.prose.metrics.parseRuns.status).toBe("regression");
+		expect(result.scenarios.prose.metrics.parseRuns.toleranceRatio).toBe(0);
+		expect(result.scenarios.prose.metrics.reactRenderMs.toleranceRatio).toBe(0.1);
 		expect(result.verdict).toBe("regression");
 	});
 

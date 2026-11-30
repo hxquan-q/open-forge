@@ -84,7 +84,16 @@ export function evaluateMetric({ name, baseline, current, direction, toleranceRa
 	} else {
 		throw new Error(`${name} direction must be lower or higher`);
 	}
-	return { name, baseline: base, current: now, direction, delta: now - base, ratio, status };
+	return {
+		name,
+		baseline: base,
+		current: now,
+		direction,
+		toleranceRatio: tolerance,
+		delta: now - base,
+		ratio,
+		status,
+	};
 }
 
 export function verdictFromStatuses(statuses) {
