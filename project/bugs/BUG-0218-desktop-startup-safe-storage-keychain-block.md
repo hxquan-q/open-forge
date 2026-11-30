@@ -24,3 +24,8 @@ updated: 2026-11-30
 1. 用隔离 `HOME`、`VETTA_HOME` 与 `--user-data-dir` 启动 dev-dist Desktop。
 2. 观察主进程日志停在窗口创建后，renderer 无加载完成日志。
 3. 采样主进程可见 Security/`SecItemAdd` 授权等待；最小 Electron probe 中仅调用 `safeStorage.isEncryptionAvailable()` 也会在隔离 HOME 下挂起。
+
+## 回归
+
+- `apps/desktop/src/main/models/model-settings-service.test.ts`：空配置不初始化安全凭据后端。
+- `apps/desktop/src/main/models/model-settings-service.test.ts`：env/cmd 外部密钥引用不初始化安全凭据后端，仍完成既有规范化。

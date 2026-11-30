@@ -91,6 +91,29 @@ describe("ModelSettingsService", () => {
 		expect((await restored.getRendererConfig()).providers["cli-proxy-api.responses"]?.models).toEqual(models);
 	});
 
+	it("retries plaintext migration after secure credential storage becomes available", async () => {
+		let config: ModelsConfig = { providers: { openai: { apiKey: "legacy-secret" } } };
+		let available = false;
+		const credentials = createCredentialStore();
+		const service = new ModelSettingsService({
+			readConfig: async () => config,
+			writeConfig: async (next) => {
+				config = next;
+			},
+			refreshRegistry: vi.fn(),
+			credentials: { ...credentials, isAvailable: () => available },
+		});
+
+		await service.getConfig();
+		expect(config.providers.openai?.apiKey).toBe("legacy-secret");
+		available = true;
+		await service.getConfig();
+		const credentialRef = config.providers.openai?.credentialRef;
+		expect(config.providers.openai?.apiKey).toBeUndefined();
+		expect(credentialRef).toBeDefined();
+		expect(credentialRef === undefined ? undefined : credentials.values.get(credentialRef)).toBe("legacy-secret");
+	});
+
 	it("normalizes external key references without touching secure credential storage", async () => {
 		let config: ModelsConfig = { providers: { openai: { apiKey: "cmd:printenv OPENAI_KEY" } } };
 		const service = new ModelSettingsService({

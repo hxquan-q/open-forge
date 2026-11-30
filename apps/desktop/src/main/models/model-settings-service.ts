@@ -524,7 +524,11 @@ export class ModelSettingsService {
 		const needsCredentialStorage = Object.values(migrated.providers).some(
 			(provider) => Boolean(provider.apiKey) && normalizeExternalApiKeySource(provider.apiKey ?? "") === undefined,
 		);
-		if (needsCredentialStorage && !this.options.credentials.isAvailable()) return;
+		if (needsCredentialStorage && !this.options.credentials.isAvailable()) {
+			// 后端暂时不可用不是一次完成的迁移；不能缓存这次跳过，否则恢复后明文 key 永不迁移。
+			this.legacyMigration = undefined;
+			return;
+		}
 		const snapshots = new Map<string, string | undefined>();
 		let changed = false;
 		const changedProviderIds: string[] = [];

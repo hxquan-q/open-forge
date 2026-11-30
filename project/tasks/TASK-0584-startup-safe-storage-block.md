@@ -44,9 +44,9 @@ updated: 2026-11-30
 ## 合同
 
 - 来源与目标：TASK-0583 的真实 baseline 暴露 dev-dist renderer 不加载；最小 probe 证明隔离 HOME 下仅 `safeStorage.isEncryptionAvailable()` 即可阻塞主进程。修复空模型配置启动时无谓触碰 safeStorage 的问题。
-- 输入 → 输出：空 `models.json` 或只有 `credentialRef` 的配置 → `ModelSettingsService.getConfig()` 不调用凭据后端 `isAvailable()`；存在明文 legacy API Key → 仍按原逻辑迁移进安全凭据库。
+- 输入 → 输出：空 `models.json` 或只有 env/cmd 外部密钥引用的配置 → legacy 迁移探测不调用凭据后端 `isAvailable()`；已有 `credentialRef` 的真实读取仍可因解密需要初始化后端。存在明文 legacy API Key → 仍按原逻辑迁移进安全凭据库。
 - 做 / 不做：只修模型设置启动迁移的 lazy 初始化与回归测试；不改 safeStorage 加密格式、不绕过真实凭据读取、不改变 isolated baseline 的 HOME 隔离策略。
-- Given / When / Then：配置无待迁移明文 key → 读取模型配置时 `isAvailable` 调用次数为 0；配置有明文 key → 调用迁移并写入 credentialRef。
+- Given / When / Then：配置无待迁移明文 key 且无 credentialRef 解密需求 → 读取模型配置时 `isAvailable` 调用次数为 0；配置有明文 key → 调用迁移并写入 credentialRef；后端暂不可用时不缓存跳过结果，恢复后会重试迁移。
 - 验证：先补失败单测，再实现；运行 Desktop 定向、影响面、完整 `bun run check`，并用真实 macOS dev-dist baseline 验证 `did-finish-load`/renderer paint 日志恢复。
 
 ## 交付
