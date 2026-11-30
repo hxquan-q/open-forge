@@ -46,6 +46,7 @@ export {
 export {
 	CODING_AGENT_ASK_USER_QUESTION_EXTENSION_ID,
 	CODING_AGENT_ASK_USER_QUESTION_FUNCTION,
+	CODING_AGENT_UNATTENDED_TURN_METADATA_KEY,
 	type CodingAgentQuestionAnswer,
 	type CodingAgentQuestionFunctionRequest,
 	type CodingAgentQuestionItem,
@@ -79,6 +80,7 @@ export {
 	isAllowedBrowserTabUrl,
 	isBrowserTabReadAction,
 	isBrowserTabWriteAction,
+	localPathToBrowserFileUrl,
 	raiseBrowserTabToolRisk,
 	readBrowserElementRef,
 	readBrowserTabToolError,
@@ -104,6 +106,12 @@ export {
 	readBrowserElementSelectionContext,
 	readBrowserElementSelectionPayload,
 } from "../features/browser-tab/element-selection-capsule.js";
+export type { ComputerUseInput, ComputerUseRequest } from "../features/computer-use/computer-use-contract.js";
+export {
+	COMPUTER_USE_FUNCTION,
+	ComputerUseInputSchema,
+	readComputerUseInput,
+} from "../features/computer-use/computer-use-contract.js";
 export {
 	DOCUMENT_ARTIFACT_KIND,
 	type DocumentExportResult,

@@ -1,4 +1,10 @@
+// Modified by The Open Forge contributors.
 import { ipcMain } from "electron";
+import {
+	deleteCodeProjectAiWorkspace,
+	readCodeProjectConfig,
+	writeCodeProjectConfig,
+} from "../projects/code-project-ai-workspace.js";
 import { getDesktopProjectService } from "../projects/project-service-instance.js";
 
 const CHANNELS = {
@@ -9,6 +15,12 @@ const CHANNELS = {
 	ARCHIVE: "vetta:projects:archive",
 	UNARCHIVE: "vetta:projects:unarchive",
 	REMOVE: "vetta:projects:remove",
+	/** ADR-0151：把已存在目录登记进版块册（allstarProjects，第二册）。 */
+	OPEN_ALLSTAR: "vetta:projects:open-allstar",
+	REMOVE_ALLSTAR: "vetta:projects:remove-allstar",
+	READ_CODE_CONFIG: "vetta:projects:read-code-config",
+	WRITE_CODE_CONFIG: "vetta:projects:write-code-config",
+	DELETE_CODE_WORKSPACE: "vetta:projects:delete-code-workspace",
 } as const;
 
 function asString(value: unknown): string {
@@ -17,6 +29,16 @@ function asString(value: unknown): string {
 
 function asOptionalString(value: unknown): string | undefined {
 	return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function requireNonEmptyString(value: unknown, field: string): string {
+	if (typeof value !== "string" || value.trim().length === 0) throw new Error(`Invalid ${field}`);
+	return value;
+}
+
+function requireString(value: unknown, field: string): string {
+	if (typeof value !== "string") throw new Error(`Invalid ${field}`);
+	return value;
 }
 
 /**
@@ -49,6 +71,33 @@ export function registerProjectsIpc(): () => void {
 	ipcMain.handle(CHANNELS.UNARCHIVE, (_event, path: unknown) => getDesktopProjectService().unarchive(asString(path)));
 
 	ipcMain.handle(CHANNELS.REMOVE, (_event, path: unknown) => getDesktopProjectService().remove(asString(path)));
+
+	// ADR-0151 第二册：版块项目与普通项目是两套独立条目，同路径可双册各一条。
+	ipcMain.handle(CHANNELS.OPEN_ALLSTAR, (_event, input: unknown) => {
+		const raw = (input ?? {}) as Record<string, unknown>;
+		return getDesktopProjectService().open(asString(raw.path), asOptionalString(raw.name), "allstar");
+	});
+
+	ipcMain.handle(CHANNELS.REMOVE_ALLSTAR, (_event, path: unknown) =>
+		getDesktopProjectService().remove(asString(path), "allstar"),
+	);
+
+	ipcMain.handle(CHANNELS.READ_CODE_CONFIG, (_event, projectCwd: unknown) =>
+		readCodeProjectConfig(requireNonEmptyString(projectCwd, "projectCwd")),
+	);
+
+	ipcMain.handle(CHANNELS.WRITE_CODE_CONFIG, (_event, input: unknown) => {
+		if (typeof input !== "object" || input === null) throw new Error("Invalid Code project config");
+		const record = input as Record<string, unknown>;
+		return writeCodeProjectConfig(
+			requireNonEmptyString(record.projectCwd, "projectCwd"),
+			requireString(record.content, "content"),
+		);
+	});
+
+	ipcMain.handle(CHANNELS.DELETE_CODE_WORKSPACE, (_event, projectCwd: unknown) =>
+		deleteCodeProjectAiWorkspace(requireNonEmptyString(projectCwd, "projectCwd")),
+	);
 
 	return () => {
 		for (const channel of Object.values(CHANNELS)) ipcMain.removeHandler(channel);

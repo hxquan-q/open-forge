@@ -71,6 +71,11 @@ export interface SessionInfo {
 	parentEntryId?: string;
 	/** Session JSONL size in bytes when known from list indexing. */
 	fileSizeBytes?: number;
+	/**
+	 * 会话创建时固化的工作模式（ADR-0151 决策 6，随 listSessions 下发）。
+	 * 无记录的历史会话不带该字段，按 work 口径处理。
+	 */
+	agentMode?: string;
 }
 
 /** Team session fields retained by the shared context-menu state. */
@@ -80,6 +85,8 @@ export interface AgentTeamSessionInfo extends SessionInfo {
 	teamSessionId: string;
 	sessionTitle: string;
 	memberAvatarUrls: readonly string[];
+	/** 协调会话数据文件已丢失（BUG-0195）：菜单只留删除；缺省视为可用。 */
+	dataFileMissing?: boolean;
 }
 
 export type SessionContextMenuSession = SessionInfo | AgentTeamSessionInfo;
@@ -309,6 +316,8 @@ export const sessionContextMenuAtom = atom<{
 	allowMutations: boolean;
 	/** 仅侧边栏下方的普通会话可打标签；项目内会话没有承载标签筛选的入口。 */
 	canTag: boolean;
+	/** 会话归属独立于项目（默认区独立会话）才能单独移动工作空间；项目内会话随项目走。 */
+	independent: boolean;
 } | null>(null);
 export const renamingSessionPathAtom = atom<string | null>(null);
 export const projectContextMenuAtom = atom<{ x: number; y: number; project: Project } | null>(null);

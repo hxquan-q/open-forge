@@ -3,6 +3,8 @@
 
 export * from "./action-approval-atoms";
 export * from "./activity-atoms";
+export * from "./ai-activity-atoms";
+export * from "./ai-terminal-atoms";
 export * from "./archived-sessions-atoms";
 export * from "./auth-atoms";
 export * from "./background-tasks-atoms";
@@ -18,6 +20,7 @@ export * from "./deploy-mode-atoms";
 export * from "./file-atoms";
 export * from "./file-preview-atoms";
 export * from "./goal-atoms";
+export * from "./hot-tracking-atoms";
 export * from "./knowledge-base-atoms";
 export * from "./mcp-task-atoms";
 export * from "./model-catalog";

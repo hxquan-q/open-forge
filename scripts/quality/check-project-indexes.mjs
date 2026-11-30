@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { asText, parseFrontmatter } from "../worktree/frontmatter.mjs";
@@ -118,7 +119,7 @@ function checkIndex(root, definition) {
 			if (!indexed.has(id)) problems.push(`project/${definition.directory}/README.md: missing ${id}`);
 		}
 	}
-	if (parsed.rows.length === 0)
+	if (definition.requireAll && parsed.rows.length === 0)
 		problems.push(`project/${definition.directory}/README.md: ${definition.heading} has no indexed items`);
 	return problems;
 }

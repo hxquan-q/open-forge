@@ -1,5 +1,4 @@
 // Modified by The Open Forge contributors.
-import "./telemetry/bootstrap.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { URL } from "node:url";
@@ -18,7 +17,7 @@ import {
 	shell,
 } from "electron";
 import { APP_RUNTIME_NAME } from "../shared/app-identity.js";
-import { isCloudBuildEnabled, isDesktopPetEnabled } from "../shared/feature-flags.js";
+import { isCloudBuildEnabled } from "../shared/feature-flags.js";
 import { stopAllOpenMarketplaceMcpRuntimes } from "./abilities/open-marketplace/open-marketplace-mcp-runtime-host.js";
 import { createAboutPanelOptions } from "./app-about-panel.js";
 import { ActionApprovalBroker } from "./app-actions/approval-broker.js";
@@ -45,6 +44,7 @@ import { parseHelpCliCommand, runHelpCliCommand } from "./cli/help-command.js";
 import { parseOcrCliCommand, runOcrCliCommand } from "./cli/ocr-command.js";
 import { parsePdfCliCommand, runPdfCliCommand } from "./cli/pdf-command.js";
 import type { CloudMainHandle } from "./cloud/index.js";
+import { disposeComputerUse, initializeComputerUseControls } from "./computer-use/host.js";
 import { ensureDevCliShim, ensureDevOpenForgeCliShim, ensureOpenForgeCommandShim } from "./dev-cli-shim.js";
 import {
 	getDiagnosticsLogPath,
@@ -67,7 +67,6 @@ import {
 	registerSchedulerIpc,
 	teardownAllIpc,
 } from "./ipc/index.js";
-import { syncQuickPanelTrigger } from "./ipc/quickpanel.js";
 import { disposeAllTerminals } from "./ipc/terminal.js";
 import { registerKnowledgeIpc } from "./knowledge/ipc.js";
 import { reloadKnowledgePoller, shutdownKnowledgePoller } from "./knowledge/poller.js";
@@ -76,8 +75,6 @@ import { type DesktopLocalRpcServerHandle, startDesktopLocalRpcServer } from "./
 import { getAppLogger } from "./logger.js";
 import { MEDIA_PROTOCOL_PRIVILEGE, registerMediaProtocolHandler } from "./media-protocol.js";
 import { openExternalUrl } from "./open-external.js";
-import { startPetIdleGuard } from "./pet/pet-idle-guard.js";
-import { initializePetWindow } from "./pet-window.js";
 import { stopAllPluginSpawns } from "./plugins/command-spawner.js";
 import { PluginActionService } from "./plugins/plugin-action-service.js";
 import { discoverSystemPlugins } from "./plugins/plugin-catalog.js";
@@ -87,7 +84,6 @@ import { migrateLegacyPluginSettings } from "./plugins/plugin-legacy-settings-mi
 import { createDesktopPluginPackageOpenService } from "./plugins/plugin-package-open.js";
 import { PLUGIN_PROTOCOL_PRIVILEGES, registerPluginProtocols } from "./plugins/plugin-protocol.js";
 import { refreshDesktopProxy } from "./proxy/proxy-host.js";
-import { stopAllUiohookConsumers } from "./quickpanel-trigger.js";
 import { isQuitCleanupStarted, runQuitCleanup, setQuitCleanup } from "./quit-cleanup.js";
 import { startDesktopRemoteAccess, stopDesktopRemoteAccess } from "./remote-control/desktop-remote-access-service.js";
 import {
@@ -100,12 +96,12 @@ import { beginSharedRuntimeShutdown, disposeSharedRuntime, getSharedRuntime } fr
 import { getRuntimeManager } from "./runtimes/manager.js";
 import { shutdownRuntimeCommands } from "./runtimes/runtime-command.js";
 import { initializeSandboxCapability } from "./sandbox/capability.js";
-import { initScheduler, scheduleTaskInCron, shutdownScheduler, unscheduleTaskInCron } from "./scheduler/scheduler.js";
+import { createDesktopSchedulerDependencies } from "./scheduler/desktop-scheduler-wiring.js";
+import { initScheduler, shutdownScheduler } from "./scheduler/scheduler.js";
 import { initializeDesktopSchedulerService } from "./scheduler/scheduler-service.js";
 import { StartupPhaseScheduler } from "./startup-phases.js";
 import { getDesktopFileOrganizeBroker } from "./task-activity/file-organize-broker.js";
 import { getDesktopToolApprovalBroker } from "./task-activity/tool-approval-broker.js";
-import { initializeMainTelemetry, shutdownMainTelemetry } from "./telemetry/index.js";
 import { registerThemeProtocol, THEME_PROTOCOL_PRIVILEGE } from "./themes/theme-protocol.js";
 import {
 	createTray,
@@ -114,6 +110,7 @@ import {
 	rebuildTrayContextMenu,
 	setHideToTrayOnClose,
 } from "./tray-manager.js";
+import { stopAllUiohookConsumers } from "./uiohook-gestures.js";
 import { consumePendingUpdateRelaunch } from "./update-relaunch-marker.js";
 import { getAppVersion, runUpgradeE2e, updaterService } from "./updater.js";
 import {
@@ -173,8 +170,6 @@ const isCliMode =
 	actionCliCommand !== null ||
 	helpCliCommand !== null ||
 	agentRpcArgs !== null;
-
-initializeMainTelemetry({ enabled: !isCliMode });
 
 // 给 V8 老生代一个明确上限：超过会抛 `RangeError: Invalid string length` /
 // JS heap out of memory，能被 uncaughtException 接到并落盘栈；否则任 RSS 自然
@@ -526,6 +521,9 @@ if (!gotSingleLock) {
 		}
 		const rendererBootPaintPromise = appLifecycle.waitForRendererBootPaint();
 		const rendererContentPaintPromise = appLifecycle.waitForRendererContentPaint();
+		// renderer 依赖图转换完成（module-loaded）后再启动插件 dev server，避免 18 个 Vite
+		// 子进程在首屏前抢 CPU；不用 content-paint 信号，因为它有 10s 兜底超时会提前放行。
+		const rendererModulesLoadedPromise = appLifecycle.waitForRendererModulesLoaded();
 		void rendererBootPaintPromise.then((result) => {
 			if (mainWindow.isDestroyed()) return;
 			// 被安装器重启时应用不是活动应用（ShipIt 以守护进程身份拉起），
@@ -549,11 +547,11 @@ if (!gotSingleLock) {
 
 		const initializeSandbox = async (): Promise<void> => {
 			const sandboxProbeStartedAt = Date.now();
-			const capability = await initializeSandboxCapability();
+			const capability = await initializeSandboxCapability({ windowsActiveProbe: false });
 			mainLog.info("sandbox startup probe", capability, { durationMs: Date.now() - sandboxProbeStartedAt });
 		};
-		// sandbox 会在首次请求 sandbox mode 时按需探测；主动预热放到真实内容绘制后，
-		// 避免与 renderer 首屏和会话恢复竞争。
+		// sandbox 会在首次请求 sandbox mode 时按需做主动探测；启动预热只读取 Windows
+		// 被动能力，避免未选择受限模式的用户被 elevated setup 的管理员授权弹窗打断。
 
 		app.setAboutPanelOptions(createAboutPanelOptions(getAppVersion(), mainT("menu.app.credits"), app.isPackaged));
 
@@ -776,11 +774,7 @@ if (!gotSingleLock) {
 		// 批量项目元数据参与恢复会话的 scenario 判定，需要尽早加载；初始化 Promise
 		// 本身不作为 appLifecycle ready 的门闩。
 		const batchTaskReadyPromise = batchTaskService.initialize();
-		const schedulerService = initializeDesktopSchedulerService({
-			getRuntime: getSharedRuntime,
-			scheduleTask: scheduleTaskInCron,
-			unscheduleTask: unscheduleTaskInCron,
-		});
+		const schedulerService = initializeDesktopSchedulerService(createDesktopSchedulerDependencies(getSharedRuntime));
 		const actionSystem = createAppActionSystem(actionApprovalBroker);
 		const pluginActionService = new PluginActionService(mainWindow.webContents, actionSystem.catalog);
 		const remotePairingService = new DesktopRemotePairingService({
@@ -804,28 +798,6 @@ if (!gotSingleLock) {
 		appLifecycle.markReady();
 		pluginPackageOpenService?.markReady();
 		void remotePairingService.restore();
-		if (!app.isPackaged) {
-			void startConfiguredPluginDevWatches(appRoot)
-				.then(({ ready, failures }) => {
-					if (ready.length > 0) {
-						mainLog.info("plugin development sessions ready", {
-							plugins: ready.map((project) => project.id),
-						});
-					}
-					if (failures.length > 0) {
-						mainLog.error("some configured plugin development sessions failed", {
-							failures: failures.map(({ project, error }) => ({
-								pluginId: project.id,
-								projectDir: project.projectDir,
-								error: error.message,
-							})),
-						});
-					}
-				})
-				.catch((error: unknown) => {
-					mainLog.error("failed to start configured plugin development sessions", error);
-				});
-		}
 
 		app.on("activate", () => {
 			showMainWindow();
@@ -869,6 +841,7 @@ if (!gotSingleLock) {
 
 		// 托盘属于桌面应用生命周期入口，需要及时可用，但创建不再位于 ready 之前。
 		createTray();
+		initializeComputerUseControls();
 
 		void rendererContentPaintPromise
 			.then((contentPaintResult) => {
@@ -884,23 +857,13 @@ if (!gotSingleLock) {
 				// resume/unlock 仅观测。纯旁路，任何失败只告警（TASK-0042）。
 				startPowerTrimService(powerMonitor);
 
-				// runtime/CLI 与 sandbox 预热：原先靠固定 500ms 定时器躲开首帧，
+				// runtime/CLI 与 sandbox 被动预热：原先靠固定 500ms 定时器躲开首帧，
 				// 现在由 idle 相位统一调度（同样的 500ms 静默期 + 时间片 + 兜底超时 + 耗时记录）。
 				startupPhases.register("idle", "runtime-and-cli", initializeManagedRuntimeAndCli);
 				startupPhases.register("idle", "sandbox-warmup", initializeSandbox);
 				void startupPhases.advanceTo("postFirstPaint");
 
-				if (isDesktopPetEnabled()) {
-					initializePetWindow();
-					startPetIdleGuard();
-				}
-				// 快捷面板：窗口在首次触发（双击功能键）时惰性创建、创建后常驻 hide/show 复用，
-				// 这里仅据配置启停 uiohook 双击监听（与窗口是否存在无关）。
-				// registerAllIpc 已注册快捷面板 IPC（含 RELOAD_HOTKEY）。
-				void syncQuickPanelTrigger().catch((err) => {
-					mainLog.error("failed to sync quick panel trigger", err);
-				});
-				// Appshot：据配置启停「双键同按」手势监听（与快捷面板共享 uiohook 单例）。
+				// Appshot：据配置启停「双键同按」手势监听。
 				void syncAppshotGesture().catch((err) => {
 					mainLog.error("failed to sync appshot gesture", err);
 				});
@@ -926,6 +889,34 @@ if (!gotSingleLock) {
 			.catch((error: unknown) => {
 				mainLog.error("post-renderer startup failed", error);
 			});
+
+		// 插件 dev server 延后到 renderer 依赖图转换完成（module-loaded）后再启动。
+		// dev 下 18 个独立 Vite 子进程并发抢占 CPU，若在首屏前启动会把 renderer 转换从
+		// ~2.5s 拖到 ~41s；插件 activation 本就在首屏之后。保持裸 void，不注册成
+		// postFirstPaint 相位任务，以免阻塞同相位的桌宠/updater。
+		void rendererModulesLoadedPromise.then(() => {
+			if (mainWindow.isDestroyed() || app.isPackaged) return;
+			void startConfiguredPluginDevWatches(appRoot)
+				.then(({ ready, failures }) => {
+					if (ready.length > 0) {
+						mainLog.info("plugin development sessions ready", {
+							plugins: ready.map((project) => project.id),
+						});
+					}
+					if (failures.length > 0) {
+						mainLog.error("some configured plugin development sessions failed", {
+							failures: failures.map(({ project, error }) => ({
+								pluginId: project.id,
+								projectDir: project.projectDir,
+								error: error.message,
+							})),
+						});
+					}
+				})
+				.catch((error: unknown) => {
+					mainLog.error("failed to start configured plugin development sessions", error);
+				});
+		});
 	});
 }
 
@@ -963,7 +954,7 @@ setQuitCleanup(async () => {
 		teardownBatchTasksIpc = undefined;
 	}
 
-	// 退出前注销全部全局键盘监听消费者（快捷面板双击 + appshot 双键同按）。
+	// 退出前注销全部全局键盘监听消费者（appshot 双键同按）。
 	// 必须等它完成：uiohook worker 要自己跑完 uIOhook.stop()，否则进程退出时
 	// uiohook-napi 的 env cleanup hook 会 SIGTRAP（macOS「意外退出」弹窗）。
 	const uiohookShutdown = stopAllUiohookConsumers();
@@ -978,6 +969,7 @@ setQuitCleanup(async () => {
 	disposeAllTerminals();
 
 	const consumerShutdownResults = await Promise.allSettled([
+		disposeComputerUse(),
 		runtimeCommandsShutdown,
 		shutdownScheduler(),
 		shutdownBatchTaskExecutor(),
@@ -1032,7 +1024,6 @@ setQuitCleanup(async () => {
 	} catch (err) {
 		mainLog.warn("app monitor shutdown failed", err);
 	}
-	await shutdownMainTelemetry();
 	reportDisposableLeaks();
 	mainLog.info("quit cleanup finished");
 });

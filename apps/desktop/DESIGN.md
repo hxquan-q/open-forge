@@ -405,6 +405,28 @@ Size：`default`(h-8) / `xs`(h-6) / `sm`(h-7) / `lg`(h-9) / `icon`(size-8) / `ic
 - **SegmentedControl**（`@vetta-org/theme-ui/shared`）：容器 `rounded-[8px] bg-black/[0.06] p-[2px] dark:bg-white/[0.08]`，项 `rounded-[6px] text-[11px] font-medium`，指示器用 `motion/react` spring（`stiffness:480, damping:32, mass:0.8`），tap scale 0.93。
 
 > **已知例外**：`SegmentedControl` 容器与指示器使用 `bg-black/[0.06]`、`dark:bg-white/[0.08]`、`shadow-[0_1px_2px_rgba(0,0,0,0.06),...]` 等字面色值与任意阴影，违反 The Token-Only Rule 与 The Flat-By-Default Rule。它是分段控件的物理惯性所需（需要一个"凹槽"底），改动时优先用 token 表达，但不要为了合规把它改坏。
+>
+> **已知例外**：`ButtonGroup`（`@vetta-org/ui`）与 `VettaKbd`（`@vetta-org/theme-ui/shared`）是从上游 open-vetta 移植的原语，**沿用上游视觉语言**，与本地 D01/D02/D03/D05/D07 结构性冲突：任意阴影刻浮雕、字面色 `bg-red-500` 做角标、`rounded-[4px~10px]` 调键帽/药丸曲率、原语层直接用 `<button>`（组件本身就是按钮的封装，D03 在此是误报）、`text-[9px]` 做角标数字。已在 `scripts/quality/baselines/design-exceptions.json` 逐条登记；改写回归本地设计时删除对应条目，超出计数的新增 token 仍判负。
+>
+> 同口径适用后续移植的原语：`Stepper`（`packages/ui/src/stepper.tsx`，D03 `<button>` 为 − / + 两端按钮）、`StepSlider`、`SessionTopItem`、`ColorSwatchPicker`——均登记在同一基线文件，D03 在原语层一律按「组件即按钮封装」处理。其中 `ColorSwatchPicker` 的 D01/D02 计数偏高：色板本身就是字面 hex/rgb 的载体（预设调色板 `#ff375f/#ff9f0a/...`、滴管取色指示 `rgb(0/255)`、轨道阴影 `shadow-[inset_0_0_0_1px_rgb(...)]` 等），改写回归本地设计时应先评估「颜色数据 vs 视觉 token」的边界——色板内字面色属数据层，不应按 D01 视觉 token 计数。`SessionTopItem` 未新增登记（无字面 token，全部走 ButtonGroup/DropdownMenu 已豁免的原语）。
+>
+> Command Menu 启动器面板的移植原语同口径登记：`CommandMenuRow` 的会话归属 chip 用上游 `rounded-[5px]`（D05，跟随上游 badge 曲率而非本地圆角表）。P3b 玻璃外壳移植后，`CommandMenuRow`/`CommandMenuView`/`SplashParts` 的选中态玻璃底（`bg-foreground/[0.06]` + `dark:shadow-[inset_0_1px_0_…]`）与浮动 `ButtonGroup` 的浅色玻璃叠层都属上游视觉语言（D02 任意阴影），`SplashParts` 的返回键在原语层用 `<button>`（D03，按钮封装自身）、标题用 `text-[17px]`（D07，跟随上游面板标题阶梯而非本地字号表）——均登记在同一基线文件，改写回归本地设计时删除对应条目。
+
+> 工作空间分组移植的原语同口径登记：`WaitingPulseBadge`（`packages/theme-ui/src/sidebar/WaitingPulseBadge.tsx`）的角标问号用 `text-[8px]`（D07，跟随上游角标字形——3×3px 的圆点里能落住的最大字号），登记在同一基线文件。
+>
+> 自动化页分屏布局的移植原语同口径登记：`TaskListView` 的列表行与 `AutomationPageView` 的推荐模板卡片在原语层用 `<button>`（D03，整行/整卡即一个语义化点击目标，替换为 `Button` 会引入按钮样式并破坏上游的整行 hover/选中态几何）——均登记在同一基线文件，改写回归本地设计时删除对应条目。
+>
+> 顶栏按钮组的移植原语同口径登记：`HeaderActionBarView` 与 `HeaderActionOverflowMenu`（`@vetta-org/theme-ui/chat`）沿用上游视觉语言——字面色 `bg-red-500`/`bg-sky-500` 及配对 `text-red-500`/`text-sky-500` 做角标与状态点（D01）、拖拽占位 probe 用 `rgba(128,128,128,0.35)` 中性灰（D01）、原语层直接用 `<button>`（D03，按钮封装自身）、收纳托盘面板用上游 `rounded-[18px]` 曲率（D05）——均登记在同一基线文件，改写回归本地设计时删除对应条目，超出计数的新增 token 仍判负。
+>
+> 用量页的移植原语同口径登记：`UsageSettingsView` 的自定义区间触发器在原语层用 `<button>`（D03，与分段控制器并列的胶囊形触发件，跟随上游几何而非 Button variant）；`UsageTicket` 的 `TICKET_PALETTE` 一组 `rgb(...)` 字面色（D01，小票是用户保存分享的位图，必须在任意主题/外观下渲染一致，有意不读主题 token，数据层色非视觉 token）；`UsageTicketDialog` 的空舞台点击关闭用 `<button>`（D03，铺满舞台的隐形关闭捕获层，非可见按钮）——均登记在同一基线文件，改写回归本地设计时删除对应条目。
+
+> 调度编辑器的移植原语同口径登记：`SchedulerTaskFieldsView` 的星期/月日/cron 字段 chip 与字段胶囊触发器共 6 处在原语层用 `<button>`（D03，toggle chip 网格与 Popover 触发件沿用上游几何——小尺寸格点选中态用 `aria-pressed` + chip 皮肤表达，替换为 `Button` 会引入按钮样式并破坏网格几何与上游移植对照）——登记在同一基线文件，改写回归本地设计时删除对应条目，超出计数的新增 token 仍判负。
+
+> 代码块/表格统一外框（上游 `29ba5969b`/`4866771a5`）的移植原语同口径登记：`CodeBlock` 内面板用 `rounded-[9px]`（D05，与外框 `rounded-xl` 减去 3px 内边距保持同心圆角，与 `MarkdownTable` tbody 面板同一几何）——登记在同一基线文件，改写回归本地设计时删除对应条目。
+
+> 诊断包引导弹窗（上游 `2c376e998`/`925ce0cdc`）的移植原语同口径登记：`DiagnosticsExportDialogView` 沿用上游视觉语言——图标瓷贴与关闭圆钮的任意阴影 `shadow-[...]` 共 2 处（D02，白底浮起图标与圆形关闭钮的浮雕是上游横幅语言）、原语层直接用 `<button>` 共 4 处（D03，关闭圆钮/胶囊主按钮/次要入口沿用上游几何，替换为 `Button` 会引入按钮样式并破坏对照）、瓷贴 `rounded-[18px]` 与面板 `rounded-3xl`（D05，跟随上游大圆角面板曲率）、胶囊按钮 `transition-all`（D06，上游胶囊 hover/press 多属性联动）——登记在同一基线文件，改写回归本地设计时删除对应条目，超出计数的新增 token 仍判负；标题字号从上游 `text-[19px]` 归并到本地阶梯 `text-[20px]`，不再产生 D07。
+
+> Mermaid 图表与用量环的移植原语同口径登记：`MermaidBlock` 的画布字面 hex `#e4e4e7`/`#ffffff`（D01，图画布是导出与跨主题一致性的数据层色——深色模式下图表固定浅色配色衬浅灰底，复制/另存固定白底，必须脱离当前主题 token 渲染，与 `UsageTicket` 数据层色同理）；`ContextRingView` 的轨道字面色 `#888` 是 `var(--muted-foreground, #888)` 里的 CSS 变量兜底值（D01，回退仅在 token 缺失时生效，实际渲染走主题 token，字面量仅作防御性兜底、非视觉 token）——均登记在同一基线文件，改写回归本地设计时删除对应条目，超出计数的新增 token 仍判负。
 
 ### TabBar
 

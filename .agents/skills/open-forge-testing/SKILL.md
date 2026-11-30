@@ -32,7 +32,7 @@ description: 为 Open Forge 的功能、缺陷、重构、UI/协议/CI 合同及
 
 ## 与统一入口的分工
 
-由 `open-forge-task-intake` 按需调用，也支持直接测试请求。直接请求涉及新增或修改测试/实现文件时，先读取 [统一入口的记录路由步骤](../open-forge-task-intake/SKILL.md#3-按记录路由建立文档再进入实施)，完成记录与实施条件核对后继续；已有相关 Task 时续接。上面的行为、Given/When/Then、测试层级和命令写入该 Task 或关联 Verification。仅测试设计、评审或运行已有测试按请求范围执行。记录政策见 [Project 规范](../../../project/CONVENTIONS.md#实施前记录)，验收分工与状态唯一来源是 [交付合同](../open-forge-task-intake/references/delivery.md)。
+由 `open-forge-task-intake` 按需调用，也支持直接测试请求。直接请求涉及新增或修改测试/实现文件时，先按 [统一入口的实施四步](../open-forge-task-intake/SKILL.md#实施四步)核对 Task 准入，已有相关 Task 时续接。行为、Given/When/Then、测试层级和命令写入该 Task 或关联 Verification；仅设计、评审或运行已有测试按请求范围执行。记录政策见 [Project 规范](../../../project/CONVENTIONS.md#实施前记录)，验收状态见 [交付合同](../open-forge-task-intake/references/delivery.md)。
 
 ## TDD 与行为保持型重构
 
@@ -85,7 +85,9 @@ description: 为 Open Forge 的功能、缺陷、重构、UI/协议/CI 合同及
 - 对纯逻辑的多组边界输入优先使用表驱动测试；对用户流程保留可读的独立场景。
 - 时间、随机数、并发和重试使用可控时钟、固定输入或显式同步点；不要用任意 `sleep` 等待。
 - 每个测试独立建立和清理状态，释放计时器、订阅、进程、临时文件和数据库连接，不依赖执行顺序。
-- 快照只用于稳定且整体形状本身就是合同的输出；不要用大面积快照掩盖关键断言。
+- 快照断言（`toMatchSnapshot`/`toMatchInlineSnapshot`）由 `check-test-hygiene` 机械禁止；稳定形状改为断言具体字段、数值或用户可见结果。
+- `.only`、`it.skip`/`it.todo`、空用例体同样被门禁拦截；live/凭据类测试确需保留 skip 时登记 `check-test-hygiene.mjs` 的 `ALLOWED_SKIPS`（带 `reviewBy`），到期复查。
+- `toHaveBeenCalled*` 断言只许降不许升，存量计入 `scripts/quality/baselines/test-assertion-baseline.json`；新增超基线须说明理由。
 
 ## Mock 与测试替身
 

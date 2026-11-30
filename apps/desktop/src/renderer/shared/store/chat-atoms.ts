@@ -254,6 +254,18 @@ export const attachedImagesAtom = atom<AttachedImage[]>([]);
 export const activeSessionAtom = atom<ActiveSession | null>(null);
 
 /**
+ * 当前团队会话语境（BUG-0187）：TeamChatPage 不写 activeSessionAtom（团队会话
+ * 没有 activeSession 投影），跨页消费者（computer-use 授权页等）用它知道「当前
+ * 语境是哪个团队会话」。由 root-layout 的 useActiveTeamSessionContext 路由跟踪器
+ * 写入：团队会话路由激活时记录，进入普通会话面（/、/project、/new-session）时清空。
+ */
+export interface ActiveTeamSessionContext {
+	readonly teamId: string;
+	readonly sessionId: string;
+}
+export const activeTeamSessionAtom = atom<ActiveTeamSessionContext | null>(null);
+
+/**
  * 当前会话的 cwd（本地绝对路径或 `ssh://<hostId>/<path>`）。
  * 单独派生一个 atom：消费方只关心目录变化，订阅整个 activeSession 会让流式期间
  * 每条消息都触发一次重渲。
@@ -396,6 +408,13 @@ export const pendingMcpElicitationsAtom = atom<Record<string, DesktopMcpElicitat
 export const promptSuggestionsAtom = atom<Record<string, string[]>>({});
 
 /**
+ * 输入框里那条预测（第一条）已被放弃的会话：记下当时那组预测的数组引用。
+ * 用户打字、按 Esc 或按 Tab 填入后，这一组的第一条不再出现在输入框里；
+ * 新一轮预测会换一个新数组，自然重新显示，不需要另外清理。
+ */
+export const promptSuggestionDismissedAtom = atom<Record<string, readonly string[]>>({});
+
+/**
  * 输入预测「生成中」状态，按会话 runtimeId 索引。生成调用在飞时为 true，
  * 用于在该会话末条 assistant 消息的操作栏右侧显示「Open Forge 正在预测…」闪光提示。
  */
@@ -475,6 +494,10 @@ export const actionButtonHandlersAtom = atom<Map<string, () => void>>(new Map())
 
 /** Options for {@link openSessionFnRef} / useSessionManager.openSession. */
 export interface OpenSessionOptions {
+	/** 新建会话输入草稿归属的分键（含空间前缀）；缺省回退到 newSessionInputDraftKey(cwd)。 */
+	newSessionDraftKey?: string;
+	/** 新建会话归属的目标空间；仅当目标 cwd 是默认会话 cwd 时由调用方传入。 */
+	newConversationSpace?: string;
 	/**
 	 * When false, create/subscribe the session and set it active, but stay on the
 	 * current route (e.g. Settings AI assist fly-to-sidebar). Default true.
@@ -503,6 +526,11 @@ export interface OpenSessionOptions {
 	 * 打开既有会话不必传，主进程从会话目录旁挂的绑定记录读回。
 	 */
 	agentProfileId?: string;
+	/**
+	 * 新建会话时绑定的无主控团队委任身份（REQ-0034）：主进程解析成员集与委派指引，
+	 * 会话保持默认驾驶。与 agentProfileId 互斥。
+	 */
+	delegationTeamId?: string;
 	/** Known JSONL size; used to offer tail-only history recovery for large sessions. */
 	fileSizeBytes?: number;
 	/** Skip prompting when the caller already chose a history load mode. */

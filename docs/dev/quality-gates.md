@@ -1,3 +1,4 @@
+<!-- Modified by The Open Forge contributors. -->
 # 质量门禁（Quality Gates）
 
 本仓库**没有**照搬 OpenClaw 的 oxlint/pnpm/巨型 CI 矩阵。在现有 **Bun + Turborepo + Biome + tsgo + Vitest + husky** 之上，补了分层门禁、按包/按变更测试与轻量架构守卫；Desktop `verify:ui` 是用户明确要求时才运行的按需验收工具，不属于默认门禁。
@@ -53,6 +54,8 @@ scripts/quality/
                                Coding Agent 当前架构依赖与公开面
   run-vitest.mjs               用 Node 启动 Vitest（Windows 上禁止 Bun 拉起 worker）
   check-vitest-runner.mjs      package.json 测试脚本必须走 run-vitest.mjs
+  check-test-hygiene.mjs       禁止快照/.only/空用例体/未豁免 skip（ALLOWED_SKIPS 带 reviewBy 到期复查）
+  check-test-assertion-depth.mjs toHaveBeenCalled* 只许降不许升，基线在 baselines/test-assertion-baseline.json
   check-turbo-config.mjs       Turbo 输入、环境、入口与 Remote Cache 安全合同
   check-source-path-maps.mjs   根 tsconfig path map 必须显式覆盖 workspace 包的 types 子路径导出
   check-task-worktrees.mjs     Task ↔ Worktree 结构与活动并行范围合同
@@ -82,7 +85,7 @@ knip.config.ts                 Knip（可选）
 | `check:lint` / `check:lint:fix` | 对显式源码根执行 Biome 只读检查 / 写回，避免扫描无关目录 |
 | `check:types` | 并行执行根 `tsgo`、CLI 显式 `tsgo`、通过当前 Bun（`bun x tsc`）执行带持久增量缓存的 desktop `tsc`、docs check 与 Expo Mobile `tsc` |
 | `check:types:build-surfaces` | 使用 CLI build config 验证上游 workspace `dist/*.d.ts` 的真实消费面；要求先生成当前声明 |
-| `check:guards` | 并行执行私钥、冲突标记、包边界、Task/Project 索引与并行范围合同、当前版本 Release Notes 存在性等全量守卫 |
+| `check:guards` | 并行执行私钥、冲突标记、包边界、测试卫生与断言深度、Task/Project 索引与并行范围合同、当前版本 Release Notes 存在性等全量守卫 |
 | `check:staged` | 仅 staged Biome |
 | `check:precommit` | husky 使用的快路径 |
 | `check:quick` | 变更文件 Biome + 全量 guards；Biome 配置变化时自动回退全量 Biome |
@@ -187,6 +190,8 @@ Greenfield/Legacy 名称墓碑、固定文件数量、行数阈值及实施日�
 该守卫校验 Task frontmatter 的结构矛盾，并对生命周期内的 parallel Worktree Task 检查 `write_paths` / `exclusive_paths` 的未登记重叠；重叠关系必须写入至少一端的 `conflicts_with`，以便协调者安排独立 Worktree 实施与串行集成。活动 serial / coordination-only Task 不得声明独立 Worktree。该检查只读项目文件，不检查某台机器上的 Worktree 是否存在或干净；真实 Git 状态由 `bun run worktree:check` / `doctor` 检查。
 
 `check-project-indexes.mjs` 将计划索引和 Task 当前焦点表的状态与对应 frontmatter 对照；README 是导航副本，frontmatter 是状态事实源。`check-guards` 还运行 `bun run scripts/release/release-notes.mjs --check`，保证当前 Desktop manifest 版本对应的 Release Notes 文件存在；发布工作流会再次执行同一校验。
+
+`release-notes-format.mjs` 是 `--check` 调用的内容层校验：允许小节（新增/改进/修复/其他）之外的 `##`、小节外 `- ` 条目、占位记号和空小节判负；超长、内部引用、工程黑话只打 `[release-notes]` warning 不判负，存量说明清理后再评估收紧。
 
 ## Workspace 构建编排（Turborepo）
 

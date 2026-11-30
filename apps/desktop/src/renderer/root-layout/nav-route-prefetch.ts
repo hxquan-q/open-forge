@@ -1,9 +1,14 @@
+// Modified by The Open Forge contributors.
+
+import { ALLSTAR_DEV_NAV_KEY } from "@domains/project/components/sidebar/sidebar-nav-layout";
 import type { SidebarNavItem } from "@vetta-org/theme-sdk/sidebar";
 import {
 	loadAbilitiesPage,
 	loadAgentCenterPage,
+	loadAllstarDevHomePage,
 	loadAutomationPage,
 	loadBatchTasksPage,
+	loadComputerUsePage,
 	loadKnowledgeBasePage,
 	loadNewSessionPage,
 	loadPluginWorkspaceViewRoute,
@@ -14,10 +19,14 @@ import {
 type PageLoader = () => Promise<unknown>;
 
 export function navItemPageLoader(item: SidebarNavItem): PageLoader | null {
+	// 「Allstar自主开发」版块入口落到版块首页（/allstar）。
+	if (item.key === ALLSTAR_DEV_NAV_KEY) return loadAllstarDevHomePage;
 	if (item.type === "new-session") return loadNewSessionPage;
 	if (item.workspaceView) return loadPluginWorkspaceViewRoute;
 	if (item.settingsTab) return loadSettingsPage;
 	switch (item.path) {
+		case "/computer-use":
+			return loadComputerUsePage;
 		case "/abilities":
 		case "/skills":
 		case "/plugins":

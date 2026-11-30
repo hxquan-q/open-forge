@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 /**
  * Surfaces that offer the “Let Open Forge configure for you” entry.
  * Includes settings tabs and main feature pages (knowledge base, batch tasks, automation).
@@ -12,7 +13,6 @@ export type SettingsAiAssistTabId =
 	| "im"
 	| "webhook"
 	| "appearance"
-	| "pet"
 	| "environment"
 	| "shortcuts"
 	| "agent";
@@ -130,18 +130,6 @@ const CATALOG = [
 		],
 	},
 	{
-		tabId: "pet",
-		contextLabelKey: "aiAssist.context.pet",
-		defaultIntentKey: "aiAssist.defaultIntent.pet",
-		placeholderKey: "aiAssist.placeholder.pet",
-		exampleKeys: [
-			WHAT_CAN_YOU_CONFIGURE,
-			"aiAssist.examples.pet.show",
-			"aiAssist.examples.pet.size",
-			"aiAssist.examples.pet.bubble",
-		],
-	},
-	{
 		tabId: "environment",
 		contextLabelKey: "aiAssist.context.environment",
 		defaultIntentKey: "aiAssist.defaultIntent.environment",
@@ -158,12 +146,7 @@ const CATALOG = [
 		contextLabelKey: "aiAssist.context.shortcuts",
 		defaultIntentKey: "aiAssist.defaultIntent.shortcuts",
 		placeholderKey: "aiAssist.placeholder.shortcuts",
-		exampleKeys: [
-			WHAT_CAN_YOU_CONFIGURE,
-			"aiAssist.examples.shortcuts.list",
-			"aiAssist.examples.shortcuts.quickpanel",
-			"aiAssist.examples.shortcuts.reset",
-		],
+		exampleKeys: [WHAT_CAN_YOU_CONFIGURE, "aiAssist.examples.shortcuts.list", "aiAssist.examples.shortcuts.reset"],
 	},
 	{
 		tabId: "agent",

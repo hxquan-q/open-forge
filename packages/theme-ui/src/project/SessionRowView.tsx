@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { cn } from "@vetta-org/ui";
 import { memo, type JSX } from "react";
 import { SessionStatusIcon } from "../sidebar/SessionStatusIcon";
@@ -25,6 +26,11 @@ export interface SessionRowViewProps {
 	forked?: boolean;
 	/** Accessible name for the hover "more" trigger. */
 	moreLabel?: string;
+	/**
+	 * 数据文件已缺失的会话行（不可用状态）：内容整体降不透明度呈现。
+	 * 只描述状态，不改变交互——打开守卫与菜单裁剪由宿主决定。
+	 */
+	dimmed?: boolean;
 	onOpenContextMenu: (event: React.MouseEvent) => void;
 	onRename: (name: string) => void;
 	onRenameDone: () => void;
@@ -33,6 +39,11 @@ export interface SessionRowViewProps {
 	renaming: boolean;
 	running: boolean;
 	scheduled: boolean;
+	/** 自动化会话组组头：本组运行次数。存在时整行点击即展开/收起，不提供更多菜单。 */
+	groupCount?: number;
+	groupExpanded?: boolean;
+	/** 会话组展开后的组员行，缩进一级。 */
+	nested?: boolean;
 }
 
 /**
@@ -48,6 +59,7 @@ export const SessionRowView = memo(function SessionRowView({
 	titleExtra,
 	forked,
 	moreLabel,
+	dimmed = false,
 	onOpenContextMenu,
 	onRename,
 	onRenameDone,
@@ -56,6 +68,9 @@ export const SessionRowView = memo(function SessionRowView({
 	renaming,
 	running,
 	scheduled,
+	groupCount,
+	groupExpanded,
+	nested = false,
 }: SessionRowViewProps): JSX.Element {
 	const title = renaming ? undefined : titleExtra ? `${label}\n${titleExtra}` : label;
 	return (
@@ -63,15 +78,18 @@ export const SessionRowView = memo(function SessionRowView({
 			<button
 				type="button"
 				data-session-active={active ? "true" : undefined}
+				aria-expanded={groupCount !== undefined ? groupExpanded === true : undefined}
 				data-session-path={sessionPath || undefined}
+				data-session-dimmed={dimmed ? "true" : undefined}
 				onClick={(event) => {
 					if (renaming) return;
 					prepareSidebarSelection(event.currentTarget);
 					onSelect();
 				}}
-				onContextMenu={onOpenContextMenu}
+				onContextMenu={groupCount !== undefined ? (event) => event.preventDefault() : onOpenContextMenu}
 				className={cn(
-					"relative flex w-full items-center gap-2 rounded-lg py-[6px] pr-2.5 pl-[30px] text-left",
+					"relative flex w-full items-center gap-2 rounded-lg py-[6px] pr-2.5 text-left",
+					nested ? "pl-[46px]" : "pl-[30px]",
 					active ? "bg-accent text-foreground" : "hover:bg-accent/50",
 				)}
 				style={IMMEDIATE_SESSION_SELECTION_STYLE}
@@ -89,6 +107,7 @@ export const SessionRowView = memo(function SessionRowView({
 						className={cn(
 							"flex min-w-0 flex-1 items-center gap-2",
 							SESSION_ROW_CONTENT_FADE_CLASS,
+							dimmed && "opacity-60",
 						)}
 					>
 						{pinned ? (
@@ -127,10 +146,22 @@ export const SessionRowView = memo(function SessionRowView({
 						{trailingAvatarUrls && trailingAvatarUrls.length > 0 ? (
 							<AvatarStackView avatarUrls={trailingAvatarUrls} />
 						) : null}
+						{groupCount !== undefined ? (
+							<>
+								<span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/60">{groupCount}</span>
+								<span
+									aria-hidden="true"
+									className={cn(
+										"icon-[mdi--chevron-right] h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform",
+										groupExpanded && "rotate-90",
+									)}
+								/>
+							</>
+						) : null}
 					</div>
 				)}
 			</button>
-			{renaming ? null : (
+			{renaming || groupCount !== undefined ? null : (
 				<SessionRowMoreButton
 					className="rounded-r-lg"
 					label={moreLabel}

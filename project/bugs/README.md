@@ -16,6 +16,46 @@
 
 | ID | 标题 | 状态 | 优先级 | 关联计划 |
 |---|---|---|---|---|
+| `BUG-0210` | Windows affected tests 被统一 45 分钟 job timeout 误杀，完整桌面影响面无法完成 | verifying | P1 | — |
+| `BUG-0209` | 会话历史回填测试依赖脆弱的微任务与计时器顺序，CI 高负载下偶发读不到 canonical 用户消息 | verifying | P2 | — |
+| `BUG-0205` | McpAppSurface 沙盒 ready 测试存在 effect 挂载竞态，Linux CI 偶发断言 postMessage 未调用 | verifying | P2 | — |
+| `BUG-0203` | 本地观测 trace append 热路径每条重复扫描与排序 | verifying | P2 | — |
+| `BUG-0201` | Bash 终端卡片后台任务与执行状态硬编码中文 | verifying | P2 | — |
+| `BUG-0207` | 命令退出 flush 宽限期在高负载 CI 下过短，仍可能丢输出 | verifying | P1 | — |
+| `BUG-0206` | macOS CI 远程命令测试受默认 5 秒超时误伤 | verifying | P2 | — |
+| `BUG-0204` | Linux CI 命令工具退出瞬间输出丢失：`exit` 后仅等单 event-loop turn，stdio 数据未消费即 settle | verifying | P1 | — |
+| `BUG-0202` | macOS 上 installed-package-root 用例因 /var 符号链接误红 | verifying | P3 | — |
+| `BUG-0198` | 失败的定时任务仍记成成功、列表与历史误显绿色：执行器只看 `agent_end` 生命周期，忽略 runtime `error(turnId)`；上游 c83d5c220 等价行为缺失 | fixing | P2 | PLAN-0032 |
+| `BUG-0196` | 版块「从版块移除」成功后卡片不消失（会话池仍聚合建卡），再点即静默 `Project not found`；菜单未按 `registered` 收口、移除非幂等 | in_progress | P2 | REQ-0030 |
+| `BUG-0195` | 团队会话协调文件缺失后重命名必失败并抛 `No RuntimeHost session backend owns`：列表不校验文件、重命名无降级（删除已有）；文件消失成因待调查 | in_progress | P1 | REQ-0030 |
+| `BUG-0194` | 版块会话行尾「···」点了直接打开会话而非展开菜单（占位图标冒泡到整行打开回调）；已抽 `AllstarSessionRow` 接三项菜单，待实机走查 | verifying | P2 | REQ-0030 |
+| `BUG-0193` | Allstar 版块首页只占内容区约一半宽度、右侧大片空白（页面根缺 `w-full`，宽度被页头文案 max-content 锁死）；已补宽度声明，待实机走查 | verifying | P2 | REQ-0030 |
+| `BUG-0192` | code 会话热追踪跟随 AI 工作区文件时右栏预览报「无法读取此文件」；会话解析注册工作区授权根，红 2→绿 23/23，待实机验收 | verifying | P1 | REQ-0031 |
+| `BUG-0191` | 普通会话删除失败无反馈且标记/导航先于删除结果；TASK-0489 已实施修复（编排收口、清理移后、完成时判定），红 12→绿 27/27 + check 全绿，待独立复查与实机验收 | fixing | P1 | — |
+| `BUG-0190` | read/write拒绝返回结构化policy_denied；红4→绿75/75，独立审查无阻断，完整门禁既有阻断，候选待验 | verifying | P1 | — |
+| `BUG-0189` | Provider逐事件abort/timer配对释放，红35≠1→绿83/83、独立审查无阻断；完整门禁既有阻断，候选待验 | verifying | P1 | — |
+| `BUG-0186` | 电脑操作回执/观察缺少前台窗口与 IME 状态；已补只读反馈，先红后绿、原生 31/31，待用户黑盒复验 | verifying | P1 | PLAN-0031 |
+| `BUG-0185` | 电脑操作一次动作失败即 paused 死锁、AI 无法 observe 自恢复；失败不再暂停会话，红 3→绿，computer-use 47/47，待实机复验 | verifying | P1 | PLAN-0031 |
+| `BUG-0184` | 电脑操作观察截图与动作输入画面不一致；已改为观察时捕获排除 Vetta（旧系统回退截图隐藏），红 5→绿，computer-use 44/44，待实机复验 | verifying | P1 | PLAN-0031 |
+| `BUG-0183` | 开发态电脑操作后端资源路径错误；已改为 cwd 定位、打包路径不变，回归 2/2 + 相关测试 31/31，待 dev 实机复验 | verifying | P1 | PLAN-0031 |
+| `BUG-0182` | 已有会话增量模式漏收及旧列表回填回滚；两轮红3→绿9/9，相关流程27/27 | verifying | P2 | PLAN-0027 |
+| `BUG-0181` | runtime-node 远端 POSIX 路径测试使用 Windows-safe TEMP 夹具；3 个 Windows `/tmp` 失败修复，7/7 | verifying | P2 | — |
+| `BUG-0180` | plugin-vite React sharing 测试误选 Federation bootstrap chunk；已修选择器，plugin-vite 46/46 | verifying | P2 | — |
+| `BUG-0179` | Windows TEMP 8.3 短路径使 Agent Git 根校验误拒绝真实仓库；已修，默认 TEMP Git/integration 28/28 | verifying | P2 | — |
+| `BUG-0178` | 新文件面板挂载时回放同 cwd 的旧 AI 编辑目标；已修，红 1→绿，direct 7/7 + related 118/118 | verifying | P2 | PLAN-0028 |
+| `BUG-0177` | Team 首发失败后自动重发风暴；已修（失败不重武装），红 1427→1 次，团队 42/42 | verifying | P1 | PLAN-0028 |
+| `BUG-0176` | Team 会话工作区校验不含开发册项目；已修（名单合并开发册），HEAD 实证红→绿 | verifying | P1 | PLAN-0028 |
+| `BUG-0174` | 交互式新建会话缺档位回传，热追踪门控误拦（终端空白）；已修透传，红 1→绿，待实机 | verifying | P1 | PLAN-0028 |
+| `BUG-0175` | 首条消息后右栏宽度被文件页签卸载清理回拉到默认；已修语义拆分，红 1→绿 2/2，待实机 | verifying | P1 | PLAN-0028 |
+| `BUG-0173` | 文件面板消费其他项目遗留的编辑目标；已修（目标携带来源 cwd 过滤），红 2→绿 23/23 | verifying | P2 | PLAN-0028 |
+| `BUG-0172` | 新建 code 会话不恢复四页签默认与固定顺序；已修（初始化清偏好），红 2→绿 9/9 | verifying | P2 | PLAN-0028 |
+| `BUG-0171` | 新建 code 会话布局初始化身份与次数错误；已修（意图驱动），红 7→绿+相邻 39/39，待实机走查 | verifying | P1 | PLAN-0028 |
+| `BUG-0170` | 切走会话后 shell 命令永久显示「执行中」；已修（end 结算提升闸门前），红 1→绿 13/13+40/40 | verifying | P2 | PLAN-0028 |
+| `BUG-0169` | coding 会话即时增量行短暂落入普通侧栏；已修（档位端到端透传），红 3→绿 17+12 | verifying | P2 | PLAN-0028 |
+| `BUG-0168` | 同一 AI 文件再次编辑不跟回内嵌预览；已修双条件去重，红 1→绿 8/8 | verifying | P2 | PLAN-0028 |
+| `BUG-0167` | 只登记在开发册的项目历史补拉与新建候选未闭环；已改为册为事实源，红 3→绿，待实机走查 | verifying | P1 | PLAN-0028 |
+| `BUG-0166` | 终端输出摘要 2048 字符截断不约束保留内存（SlicedString 钉母串，探针 48MiB/4.91MiB）；已修复，探针 0.01/0.22 MiB | verifying | P2 | PLAN-0028 |
+| `BUG-0165` | Git 页签分支名解析两处稳定错误（跟踪串整段当分支名、detached 短 SHA 兜底不可达）；已修复，红 3→绿 5/5，待批次收尾验证 | verifying | P2 | PLAN-0028 |
 | `BUG-0162` | 后台终态合并刷新与新会话即时刷新叠成两次列表请求 | verifying | P1 | TASK-0419 |
 | `BUG-0161` | 控制器测试超时后异步进程仍运行且提前删除夹具 | verifying | P1 | TASK-0416 |
 | `BUG-0160` | Git 对象头有损解码接受损坏协议字节 | verifying | P2 | TASK-0415 |
@@ -36,7 +76,7 @@
 | `BUG-0149` | 自动捕获与混合检索未进入生产装配 | fixed | P1 | REQ-0027 |
 | `BUG-0150` | 恒真隔离断言与评测非目标命中计分 | fixed | P1 | REQ-0027 |
 | `BUG-0144` | 内置浏览器在侧边栏与页签切换后错位、溢出，开发态重复加载变慢 | verifying | P1 | — |
-| `BUG-0137` | 安装版Windows沙箱二进制缺失或定位失败 | blocked | P1 | PLAN-0020 |
+| `BUG-0137` | 安装版Windows沙箱二进制缺失或定位失败 | verifying | P1 | PLAN-0020 |
 | `BUG-0138` | 启动绘制超时被记录为内容已可见 | verifying | P1 | PLAN-0020 |
 | `BUG-0139` | 插件HostedRoute能力在模块重载后未注册 | verifying | P2 | PLAN-0020 |
 | `BUG-0140` | Desktop测试日志写入默认用户数据目录 | verifying | P2 | PLAN-0020 |
@@ -67,7 +107,7 @@
 | `BUG-0114` | 删除 runtime 未加载的 team 会话：SESSION_NOT_FOUND 抛穿 + 渲染端无 catch 成 unhandled rejection | verifying | P2 | — |
 | `BUG-0113` | 文档站搜索索引因跨语言 URL 重复而返回 500 | verifying | P2 | PLAN-0003 |
 | `BUG-0112` | 本地生产探针以回环 IP 绑定时产生 307 自重定向 | done | P3 | PLAN-0003 |
-| `BUG-0111` | Desktop 可执行文件兜底发现路径仍指向旧品牌安装位置，命中不了真实安装 | investigating | P2 | — |
+| `BUG-0111` | Desktop 可执行文件兜底路径已对齐 OpenForge 安装合同，待打包实机验收 | verifying | P2 | — |
 | `BUG-0110` | 上下文压缩提交与事件追加并发共享 `state.version`，压缩持久化间歇性版本冲突失败 | verifying | P2 | — |
 | `BUG-0109` | 续跑条「继续」把持久会话路径当 runtime session id 传给宿主，必然 `SESSION_NOT_FOUND` | verifying | P1 | — |
 | `BUG-0108` | 删除团队会话失败：通知日志写入与成员 runtime 释放失败双双掀翻删除 | verifying | P1 | — |
@@ -88,14 +128,14 @@
 | `BUG-0090` | Windows Inno 打包版通用 updater 检查确定性失败：`app-update.yml` 缺失与 feed 404 | verifying | P2 | — |
 | `BUG-0089` | Windows 打包版每次启动安装 CLI shim 因目标文件被占用报 `EPERM: copyfile` | verifying | P2 | — |
 | `BUG-0088` | allstar-coding ac-fence 审计日志缺 `fs.write` 权限声明，fence-log 追加必被拒 | verifying | P2 | — |
-| `BUG-0087` | Team 会话 coordination 文档不可读时 delete-session 同样失败，僵尸会话无法清理 | verifying | P1 | — |
+| `BUG-0087` | Team 历史删除与缺定义后的管理入口已修，含真实存储/租约/并发回归；用户黑盒未遇问题，11-18 随 TASK-0226 收口；完整门禁既有阻断非本路径、未集成 | done | P1 | — |
 | `BUG-0086` | 内置浏览器指针穿透调用落在 `WebContents` 上，`setIgnoreMouseEvents` 每次必抛 TypeError | verifying | P1 | — |
 | `BUG-0085` | provider 连接被切断后回合长时间不进终态：停滞重试级联把 30 分钟预算烧在死连接上 | verifying | P1 | — |
 | `BUG-0084` | team 会话引用文件后输入框反复重建内容：中文输入法组字被打断、光标闪烁无法输入 | verifying | P1 | — |
 | `BUG-0083` | React DEV 告警「flushSync was called from inside a lifecycle method」在 render 日志里成批落盘 | verifying | P3 | — |
 | `BUG-0082` | ac-fence 黑盒 shell 白名单可被复合命令绕过、读域前缀可被 .. 穿越 | verifying | P1 | — |
-| `BUG-0081` | 脚本面板 7 个 i18n key 缺条，界面显示原始 key 与 `{{count}}` | investigating | P3 | PLAN-0014 |
-| `BUG-0080` | 提示音开关可用但 Agent 终结事件从不响铃 | investigating | P2 | PLAN-0014 |
+| `BUG-0081` | Scripts 面板补齐 7 个中英文 locale key 并修正 summary 插值；locale 合同红 2→绿、17/17 | verifying | P3 | PLAN-0014 |
+| `BUG-0080` | 提示音开关可用但 Agent 终结事件从不响铃；渲染层接线已补，待实机播放验收 | verifying | P2 | PLAN-0014 |
 | `BUG-0079` | 终端能力被误判为缺失 | verifying | P1 | — |
 | `BUG-0078` | browser_tab 拒绝回传 snapshot 打印的 elementRef 编码串 | verifying | P1 | PLAN-0006 |
 | `BUG-0077` | git preset 的 noGit 回归缺少 @testing-library/react 依赖声明 | done | P2 | — |
@@ -146,7 +186,7 @@
 | `BUG-0019` | Browser 面板 allowpopups 属性产生 React 警告 | done | P3 | — |
 | `BUG-0020` | 同一会话中的 Canvas 操作连续被通道占用错误拒绝 | done | P2 | — |
 | `BUG-0021` | 用户消息可能在 Assistant 回复之后显示 | done | P1 | — |
-| `BUG-0022` | Desktop 当前环境无法启用沙盒执行模式 | investigating | P1 | `PLAN-0001` |
+| `BUG-0022` | Desktop 当前环境无法启用沙盒执行模式 | verifying | P1 | `PLAN-0001` |
 | `BUG-0023` | Windows 自带 bsdtar 不认识 `--force-local`，托管运行时安装失败 | done | P1 | — |
 | `BUG-0024` | Renderer 引入 coding-agent Node 入口导致空白页与 renderer 构建失败 | done | P0 | `PLAN-0012` |
 | `BUG-0025` | 二进制读提示点名当前会话不存在的技能，把模型引向死路 | done | P1 | `PLAN-0010` |
@@ -168,3 +208,4 @@
 | `BUG-0041` | 路由切换时 xterm dispose 竞态崩溃，整页落到错误边界 | verifying | P2 | — |
 | `BUG-0043` | 「通用数据库」连接器首启被 30s 握手超时杀掉，npx 缓存损坏后秒失败且无 stderr 详情 | done | P1 | — |
 | `BUG-0044` | 已装 MCP 连接器工具被会话静态 tools 白名单挡掉，模型永远看不到 | done | P1 | — |
+| `BUG-0199` | DetailDrawer 测试手写 ui 全量 mock 过期，收集期整份零用例失败 | done | P2 | — |

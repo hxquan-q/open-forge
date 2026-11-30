@@ -32,12 +32,14 @@ export type SidebarLabelKey =
 	| "sidebar.nav.skills"
 	| "sidebar.nav.agents"
 	| "sidebar.nav.weknora"
+	| "sidebar.nav.computerUse"
 	| "sidebar.nav.scenes"
 	| "sidebar.nav.plugins"
 	| "sidebar.nav.modelSettings"
 	| "sidebar.nav.agentSettings"
 	| "sidebar.nav.appearance"
 	| "sidebar.nav.extensions"
+	| "sidebar.nav.allstarDev"
 	| "sidebar.nav.more";
 
 export interface SidebarProps {
@@ -98,7 +100,8 @@ export interface SidebarNavItem {
 		| "/scenes"
 		| "/plugins"
 		| "/agents"
-		| "/weknora";
+		| "/weknora"
+		| "/computer-use";
 	/** 直达设置页某个 tab（`/settings/$tab`）；与 `path` 互斥。 */
 	readonly settingsTab?: string;
 	readonly title?: string;
@@ -157,7 +160,7 @@ export interface SidebarModel {
 	readonly navIndicatorBounds: NavIndicatorBounds | null;
 	/** 置顶区导航项（含锁定的「新会话」，不含「更多」收纳项）。 */
 	readonly navItems: readonly SidebarNavItem[];
-	/** 置顶区是否还有空位（含「新会话」计数，上限 5）。 */
+	/** 置顶区是否还有空位（含「新会话」计数，上限由宿主布局定义）。 */
 	readonly canPinMore: boolean;
 	readonly setMoreButtonRef: RefCallback<HTMLButtonElement>;
 	/**

@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { useProjectActions } from "@domains/project/hooks/useProjects";
 import { useWorkspaceMode } from "@domains/workspace-mode";
 import { i18n } from "@shared/i18n";
@@ -28,6 +29,7 @@ import {
 	sessionExecutionModeAtom,
 	switchSessionInputDraftScope,
 } from "@shared/store/atoms";
+import { selectedSpaceAtom } from "@shared/store/spaces";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import type { NewSessionHeroIdentity } from "@vetta-org/theme-ui";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -36,6 +38,7 @@ import { useTranslation } from "react-i18next";
 import type { TeamChatActions, TeamChatViewModel } from "../../connectors/team/teamChatModel";
 import { useSkillList } from "../../hooks/useSkillList";
 import type { SendInteractionContext } from "../input-bar/types";
+import { useAgentTeamDirectoryDocument } from "./agent-team-directory";
 import { PANEL_SHIFT_MIN_ITEMS } from "./constants";
 import { prepareProjectCwd } from "./project-selector/prepare-project-cwd";
 import type { ProjectOption, ProjectSelection } from "./project-selector/project-selection";
@@ -55,6 +58,7 @@ import { useNewSessionSend } from "./useNewSessionSend";
 import { useNewSessionTargetIdentity } from "./useNewSessionTargetIdentity";
 import { useNewSessionTeamDraft } from "./useNewSessionTeamDraft";
 import { useShortViewport } from "./useShortViewport";
+import { isWorkerTeam } from "./worker-target";
 
 interface NewSessionPageModel {
 	/** 右侧活动面板是否展开（与会话页、项目详情页共用同一状态）。 */
@@ -106,6 +110,8 @@ export function useNewSessionPageModel(): NewSessionPageModel {
 	const navigate = useNavigate();
 	const defaultConversationCwd = useAtomValue(defaultConversationCwdAtom);
 	const decodedCwd = search.cwd ? decodeURIComponent(search.cwd) : defaultConversationCwd;
+	const spaceId = useAtomValue(selectedSpaceAtom);
+	const draftKey = newSessionInputDraftKey(decodedCwd, spaceId);
 	const initialTargetKey = search.target ? parseNewSessionTarget(search.target) : null;
 	const [targetKey, setTargetKey] = useState<NewSessionTargetKey | null>(
 		initialTargetKey === "conversation" ? null : initialTargetKey,
@@ -113,8 +119,13 @@ export function useNewSessionPageModel(): NewSessionPageModel {
 	useEffect(() => {
 		setTargetKey(initialTargetKey === "conversation" ? null : initialTargetKey);
 	}, [initialTargetKey]);
-	// 单个智能体走的是普通会话链路，只在创建时多带一个身份；只有团队才需要 Team 编排。
-	const selectedTeamKey = isTeamTarget(targetKey) ? targetKey : null;
+	// 单个智能体（含 worker 型）走的是普通会话链路，只在创建时多带一个身份；
+	// 有主控的团队才需要 Team 编排。无主控团队（队长带生命周期标记）也走普通会话：
+	// 默认会话保持驾驶、成员按域委派（REQ-0034「选人格→选机组」）。
+	const agentTeamDocument = useAgentTeamDirectoryDocument();
+	const selectedTeamId = parseTeamTargetKey(targetKey);
+	const selectedWorkerTeamId = isWorkerTeam(agentTeamDocument, selectedTeamId) ? selectedTeamId : null;
+	const selectedTeamKey = isTeamTarget(targetKey) && !selectedWorkerTeamId ? targetKey : null;
 	const selectedAgentProfileId = parseAgentTargetKey(targetKey);
 	// 项目选择器只覆盖页面本地上下文，不切路由：草稿按 `new:${routeCwd}` 隔离，
 	// 换项目若走路由就会把用户已经打好的正文换走。
@@ -186,11 +197,15 @@ export function useNewSessionPageModel(): NewSessionPageModel {
 
 	const newSessionSend = useNewSessionSend({
 		cwd: contextCwd,
+		defaultConversationCwd,
+		spaceId,
+		draftKey,
 		executionMode,
 		prepareCwd,
 		openSession,
 		sendMessage,
 		...(selectedAgentProfileId ? { agentProfileId: selectedAgentProfileId } : {}),
+		...(selectedWorkerTeamId ? { delegationTeamId: selectedWorkerTeamId } : {}),
 	});
 	const teamDraft = useNewSessionTeamDraft({
 		targetKey: selectedTeamKey,
@@ -216,8 +231,11 @@ export function useNewSessionPageModel(): NewSessionPageModel {
 				// 差别仅在于 useNewSessionSend 是否带上 agentProfileId。
 				agentDispatch: newSessionSend.send,
 				agentKey: selectedAgentProfileId ? targetKey : null,
+				// 无主控团队同样走普通会话 dispatch（带上 delegationTeamId）。
+				workerTeamDispatch: newSessionSend.send,
+				workerTeamKey: selectedWorkerTeamId ? targetKey : null,
 			}),
-		[newSessionSend.send, selectedAgentProfileId, selectedTeamKey, targetKey, teamDraft.send],
+		[newSessionSend.send, selectedAgentProfileId, selectedTeamKey, selectedWorkerTeamId, targetKey, teamDraft.send],
 	);
 	const handleSelectTarget = useCallback(
 		(next: NewSessionTargetKey | null) => {
@@ -248,7 +266,7 @@ export function useNewSessionPageModel(): NewSessionPageModel {
 	useEffect(() => {
 		// 会话对象只是发送路由，不改变当前新会话的草稿身份。这样切换普通
 		// 对话、单 Agent 与 Team 时，用户正在编辑的正文和附件保持可见。
-		switchSessionInputDraftScope(newSessionInputDraftKey(decodedCwd));
+		switchSessionInputDraftScope(draftKey);
 		// 旧 attachedImages 链路兜底清空（正文 token 已由草稿文本恢复）。
 		setAttachedImages([]);
 		// 释放一次性的插件 prompt attachment，避免带进新会话。
@@ -272,7 +290,7 @@ export function useNewSessionPageModel(): NewSessionPageModel {
 		// 用户主动进入新会话页后，不应在后续刷新/回到根路由时恢复旧会话。
 		setLastActiveSession(null);
 	}, [
-		decodedCwd,
+		draftKey,
 		targetKey,
 		setAttachedImages,
 		setPromptAttachment,

@@ -33,6 +33,11 @@ export interface DefaultChatViewProps {
 	 * coding（默认）保持现有 ActivityPanel。Team 等自定义 activity 的宿主不传此值。
 	 */
 	readonly workspaceMode?: WorkspaceMode;
+	/**
+	 * 会话级热追踪许可（TASK-0483）：普通会话宿主传 `activeSessionHotTrackingAtom` 的值。
+	 * 默认 true——团队宿主（天生 coding 档、不经会话开关）与未接线的宿主维持既有行为。
+	 */
+	readonly hotTracking?: boolean;
 }
 
 function sameIds(left: readonly string[], right: readonly string[]): boolean {
@@ -55,12 +60,16 @@ function sameActivity(
 		sameOptionalIds(left.enabledBuiltinTabs, right.enabledBuiltinTabs);
 }
 
+/** 演示定稿：code 会话的活动面板内置页签白名单（文件 / Git / 终端 / 浏览器），插件页签不参与。 */
+const CODING_ACTIVITY_BUILTIN_TABS = ["file", "git", "terminal", "browser"] as const;
+
 const ActivityColumn = memo(
 	function ActivityColumn({
 		workspace,
 		activity,
 		workspaceMode,
-	}: Pick<DefaultChatViewProps, "workspace" | "activity" | "workspaceMode">) {
+		hotTracking = true,
+	}: Pick<DefaultChatViewProps, "workspace" | "activity" | "workspaceMode" | "hotTracking">) {
 		const rightPanel = useWorkspaceRightPanel({
 			mode: workspaceMode,
 			runtimeIds: workspace.runtimeIds,
@@ -74,15 +83,22 @@ const ActivityColumn = memo(
 			);
 		}
 		if (rightPanel === "none") return null;
+		const coding = workspaceMode === "coding";
 		return activity ? (
 			<ActivityPanel
 				workspace={workspace}
-				enablePluginTabs={activity.enablePluginTabs}
-				enabledBuiltinTabs={activity.enabledBuiltinTabs}
+				enablePluginTabs={coding ? false : activity.enablePluginTabs}
+				enabledBuiltinTabs={coding ? CODING_ACTIVITY_BUILTIN_TABS : activity.enabledBuiltinTabs}
 				pluginScenario={activity.pluginScenario}
+				hotTracking={coding && hotTracking}
 			/>
 		) : (
-			<CurrentScenarioActivityPanel workspace={workspace} />
+			<CurrentScenarioActivityPanel
+				workspace={workspace}
+				enablePluginTabs={coding ? false : undefined}
+				enabledBuiltinTabs={coding ? CODING_ACTIVITY_BUILTIN_TABS : undefined}
+				hotTracking={coding && hotTracking}
+			/>
 		);
 	},
 	(previous, next) =>
@@ -90,7 +106,8 @@ const ActivityColumn = memo(
 		previous.workspace.cwd === next.workspace.cwd &&
 		sameIds(previous.workspace.runtimeIds, next.workspace.runtimeIds) &&
 		sameActivity(previous.activity, next.activity) &&
-		previous.workspaceMode === next.workspaceMode,
+		previous.workspaceMode === next.workspaceMode &&
+		previous.hotTracking === next.hotTracking,
 );
 
 export function DefaultChatView({
@@ -102,6 +119,7 @@ export function DefaultChatView({
 	exportState,
 	activity,
 	workspaceMode,
+	hotTracking,
 }: DefaultChatViewProps): JSX.Element {
 	return (
 		<PerfSendProfiler id="ChatView(total)">
@@ -129,7 +147,12 @@ export function DefaultChatView({
 					 * 「其余重渲」之间可归因，否则两者挤在 ChatView(total) 里分不开。
 					 */}
 					<PerfSendProfiler id="ChatView:rightColumn">
-						<ActivityColumn workspace={workspace} activity={activity} workspaceMode={workspaceMode} />
+						<ActivityColumn
+							workspace={workspace}
+							activity={activity}
+							workspaceMode={workspaceMode}
+							hotTracking={hotTracking}
+						/>
 					</PerfSendProfiler>
 				</div>
 			</div>

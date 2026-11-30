@@ -6,7 +6,7 @@ import { SendButton } from "../SendButton";
 import type { ReactNode } from "react";
 import { ActiveActionCapsules, type ActiveActionCapsule } from "./ActiveActionCapsules";
 import { InputBarToolbarButton } from "./InputBarToolbarButton";
-import type { SpeechInputModel } from "./types";
+import type { InputBarHotTrackingModel, SpeechInputModel } from "./types";
 import type { ContextRingModel } from "../../hooks/useContextRingModel";
 import type { ExecutionModeSelectorViewProps } from "../execution-mode-selector/types";
 import type { ModelSelectorScope } from "../../hooks/useModelSelectorModel";
@@ -88,6 +88,21 @@ export function InputBarExecutionModeAction({ visible, model }: { readonly visib
 		<div className={visible ? "min-w-0 shrink" : "hidden"}>
 			<ExecutionModeSelector model={model} />
 		</div>
+	);
+}
+
+export function InputBarHotTrackingAction({ model, visible }: { readonly model: InputBarHotTrackingModel; readonly visible: boolean }): JSX.Element {
+	return (
+		<span className={visible ? "flex shrink-0" : "hidden"}>
+			<InputBarToolbarButton
+				icon="icon-[solar--eye-linear]"
+				title={model.title}
+				aria-label={model.label}
+				aria-pressed={model.active}
+				active={model.active}
+				onClick={model.onToggle}
+			/>
+		</span>
 	);
 }
 
@@ -177,7 +192,9 @@ export function InputBarSendAction({
 			<span className="icon-[solar--add-square-linear] h-[18px] w-[18px]" />
 		</button>
 	) : (
-		<div className="shrink-0">
+		// flex 外壳：SendButton 根节点是 inline-flex，放在块级 div 里会落进行盒，
+		// 基线下方的留白把这一格撑高几像素，切到 32px 的队列按钮时整个输入框跟着变矮。
+		<div className="flex shrink-0">
 			<SendButton
 				canSend={canSend}
 				isStreaming={isStreaming}

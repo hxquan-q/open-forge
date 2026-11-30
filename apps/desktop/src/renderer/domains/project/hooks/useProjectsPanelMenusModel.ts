@@ -1,6 +1,7 @@
 // Modified by The Open Forge contributors.
 import type { SessionContextMenuSession } from "@shared/store/atoms";
 import {
+	automationSessionLinksAtom,
 	confirmDialogAtom,
 	conversationFilterSource,
 	projectContextMenuAtom,
@@ -19,6 +20,7 @@ export function useProjectsPanelMenusModel(model: ProjectsPanelModel) {
 	const [projectMenu, setProjectMenu] = useAtom(projectContextMenuAtom);
 	const runningSessionPaths = useAtomValue(runningSessionPathsAtom);
 	const setConfirm = useSetAtom(confirmDialogAtom);
+	const automationLinks = useAtomValue(automationSessionLinksAtom);
 	const { t } = useTranslation("project");
 
 	const clearConversationDisabled =
@@ -44,15 +46,21 @@ export function useProjectsPanelMenusModel(model: ProjectsPanelModel) {
 			deleteSession: (session: SessionContextMenuSession) => {
 				setContextMenu(null);
 				const name = isAgentTeamSession(session) ? session.sessionTitle : sessionDisplayLabel(session);
+				// 删掉「同一个会话」自动化绑定的会话会让该自动化暂停，删之前说清楚。
+				const boundAutomation = automationLinks.get(session.path);
+				const message = t("sidebar.dialogs.deleteSessionMessage", { name });
 				setConfirm({
 					title: t("sidebar.dialogs.deleteSessionTitle"),
-					message: t("sidebar.dialogs.deleteSessionMessage", { name }),
+					message:
+						boundAutomation?.mode === "same-session"
+							? `${message}\n\n${t("sidebar.dialogs.deleteBoundSessionHint", { task: boundAutomation.taskName })}`
+							: message,
 					confirmLabel: t("sidebar.dialogs.deleteConfirm"),
 					variant: "danger",
 					onConfirm: () => {
-						// 会话没了，它留下的标注与归档标记就是孤儿；与置顶的清理时机保持一致。
-						void window.vetta.conversationTags.forgetConversations([session.path]);
-						void window.vetta.archivedSessions.forget([session.path]);
+						// 删除编排（失败反馈、成功后清理标注/归档、导航时机）全部收口在
+						// panel model（BUG-0191）；菜单层只负责确认与调用，不在结果未知时
+						// 提前清标记——主删除失败时标记必须原样保留。
 						model.actions.deleteSession(session);
 					},
 				});

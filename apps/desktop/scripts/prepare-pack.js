@@ -26,6 +26,7 @@ import {
 } from "./windows-sandbox-artifacts.mjs";
 import { prepareSpeechModels, SPEECH_MODEL_RESOURCE_ROOT } from "./fetch-speech-models.mjs";
 import { MCP_SERVERS_VENDOR_ROOT, prepareMcpServers } from "./fetch-mcp-servers.mjs";
+import { prepareComputerUse, verifyComputerUseBundle } from "./prepare-computer-use.mjs";
 import { prepareVendorRuntimes } from "./fetch-vendor-runtimes.mjs";
 import {
 	resolveSpeechInputBuildConfig,
@@ -105,7 +106,9 @@ if (buildVersionOverride && buildVersionOverride !== packageVersion) {
 	console.warn(`[prepare-pack] QA build version override: ${packageVersion} -> ${appVersion}`);
 }
 const releaseInfo =
-	appVersion === packageVersion ? resolveReleaseInfo(join(projectRoot, "CHANGELOG.md"), appVersion) : undefined;
+	appVersion === packageVersion
+		? resolveReleaseInfo(join(projectRoot, "..", "..", ".github", "release-notes", `v${appVersion}.md`), appVersion)
+		: undefined;
 
 function resolveCliAppCompileTargets() {
 	const rawTargets = process.env.VETTA_CLI_TARGET_PLATFORMS ?? process.env.VETTA_VENDOR_PLATFORM;
@@ -758,6 +761,15 @@ async function stageVendorRuntimes() {
 
 await stageVendorRuntimes();
 
+if (resolvePlatformFamilies().has("win32")) {
+	const computerUse = await prepareComputerUse({ platformTag: "win32-x64" });
+	if (!computerUse) throw new Error("Computer-use backend is required for Windows packages");
+	await verifyComputerUseBundle(computerUse);
+	cpSync(computerUse, join(buildStageDir, "computer-use"), { recursive: true });
+	await verifyComputerUseBundle(join(buildStageDir, "computer-use"));
+}
+
+
 // =============================================================================
 // 内置 MCP servers（extraResources）
 // =============================================================================
@@ -800,6 +812,7 @@ stageSystemSkills(join(buildStageDir, "system-skills"), "prepare-pack");
 
 function resolveExtraResources() {
 	const extraResources = [
+		...(resolvePlatformFamilies().has("win32") ? [{ from: "computer-use", to: "computer-use", filter: ["**/*"] }] : []),
 		{
 			from: "im-gateway",
 			to: "im-gateway",

@@ -6,7 +6,9 @@ import { RootLayout } from "./App";
 import {
 	loadAbilitiesPage,
 	loadAgentCenterPage,
+	loadAllstarDevHomePage,
 	loadAutomationPage,
+	loadComputerUsePage,
 	loadBatchTasksPage,
 	loadKnowledgeBasePage,
 	loadNewSessionPage,
@@ -28,6 +30,8 @@ const SessionViewerPage = lazy(async () => ({
 	default: (await import("./domains/conversation/components/SessionViewerPage")).SessionViewerPage,
 }));
 const AutomationPage = lazy(loadAutomationPage);
+const AllstarDevHomePage = lazy(loadAllstarDevHomePage);
+const ComputerUsePage = lazy(loadComputerUsePage);
 const BatchTasksPage = lazy(loadBatchTasksPage);
 const AbilitiesPage = lazy(loadAbilitiesPage);
 const AgentCenterPage = lazy(loadAgentCenterPage);
@@ -71,6 +75,17 @@ const automationRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/automation",
 	component: AutomationPage,
+	pendingComponent: NoPendingComponent,
+});
+
+/**
+ * 「Allstar 自主开发」版块首页（ADR-0151）：内容区整页 + 全局侧栏保留（同 /automation
+ * 先例）。版块态下普通侧栏不变，coding 项目与会话的导航由本版块承载。
+ */
+const allstarDevRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/allstar",
+	component: AllstarDevHomePage,
 	pendingComponent: NoPendingComponent,
 });
 
@@ -216,6 +231,13 @@ const weknoraRoute = createRoute({
 	pendingComponent: NoPendingComponent,
 });
 
+const computerUseRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/computer-use",
+	component: ComputerUsePage,
+	pendingComponent: NoPendingComponent,
+});
+
 const memoryRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/memory",
@@ -293,6 +315,7 @@ const pluginWorkspaceViewRoute = createRoute({
 const routeTree = rootRoute.addChildren([
 	indexRoute,
 	automationRoute,
+	allstarDevRoute,
 	batchTasksRoute,
 	agentCenterRoute,
 	teamListRedirectRoute,
@@ -304,6 +327,7 @@ const routeTree = rootRoute.addChildren([
 	knowledgeRoute,
 	knowledgeListRoute,
 	weknoraRoute,
+	computerUseRoute,
 	memoryRoute,
 	abilitiesRoute,
 	abilityDetailRedirectRoute,

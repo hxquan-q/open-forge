@@ -1,68 +1,39 @@
+// Modified by The Open Forge contributors.
+import { HOST_PROTOCOL_ERROR_CODES, HostProtocolError } from "@vetta/host-protocol/client";
+import type { SessionEvent } from "@vetta/runtime-core";
 import type { IpcRenderer } from "electron";
 import { decodeSessionEvent } from "../../shared/session-event-codec.js";
+import {
+	decodeSessionGlobalEvent,
+	type RunningChangedEvent,
+	type SessionGlobalEvent,
+	type SessionsChangedEvent,
+} from "../../shared/session-global-event-codec.js";
 import type { DesktopApi } from "../api.js";
 import type { DesktopSessionApi } from "../api-types/session.js";
-import { onIpcEvent, subscribeById } from "./helper.js";
+import { createDesktopHostClient, type DesktopHostClient } from "../host-transport.js";
+import { MAX_CONSECUTIVE_DECODE_FAILURES, onIpcEvent, subscribeById } from "./helper.js";
 import { subscribeSessionSearch } from "./session-search.js";
 
 const CHANNELS = {
 	CREATE: "vetta:session:create",
-	LIST_PROJECTS: "vetta:session:list-projects",
-	LIST_SESSIONS: "vetta:session:list-sessions",
-	SESSIONS_CHANGED: "vetta:session:sessions-changed",
 	PROMPT: "vetta:session:prompt",
-	CONTINUE: "vetta:session:continue",
-	RETRY: "vetta:session:retry",
-	ABORT: "vetta:session:abort",
-	INTERRUPT_DRAFT: "vetta:session:interrupt-draft",
 	INTERRUPT_HEALTH: "vetta:session:interrupt-health",
 	INTERRUPTED_STARTUP: "vetta:session:interrupted-startup",
-	QUEUE_STATE: "vetta:session:queue-state",
-	QUEUE_CONTEXT_COMPACTION: "vetta:session:queue-context-compaction",
-	QUEUE_REMOVE: "vetta:session:queue-remove",
-	QUEUE_REORDER: "vetta:session:queue-reorder",
-	QUEUE_SEND_NOW: "vetta:session:queue-send-now",
-	QUEUE_RESUME: "vetta:session:queue-resume",
-	QUEUE_CLEAR: "vetta:session:queue-clear",
-	CLEAR_TODOS: "vetta:session:clear-todos",
-	SUBSCRIBE: "vetta:session:subscribe",
-	UNSUBSCRIBE: "vetta:session:unsubscribe",
-	UPDATE_SETTINGS: "vetta:session:update-settings",
-	SET_EXECUTION_MODE: "vetta:session:set-execution-mode",
-	SET_GLOBAL_EXECUTION_MODE: "vetta:session:set-global-execution-mode",
-	SET_GLOBAL_AGENT_MODE: "vetta:session:set-global-agent-mode",
 	AGENT_MODE_CHANGED: "vetta:session:agent-mode-changed",
 	GET_STATE: "vetta:session:get-state",
 	GET_MESSAGES: "vetta:session:get-messages",
 	GET_FULL_HISTORY: "vetta:session:get-full-history",
-	NAVIGATE_FOR_EDIT: "vetta:session:navigate-for-edit",
-	SWITCH_BRANCH: "vetta:session:switch-branch",
-	DELETE_MESSAGE: "vetta:session:delete-message",
-	REPLACE_LAST_USER_MESSAGE: "vetta:session:replace-last-user-message",
-	FORK_SESSION: "vetta:session:fork-session",
 	QUESTION_REQUEST: "vetta:session:question-request",
-	QUESTION_LIST_PENDING: "vetta:session:question-list-pending",
 	QUESTION_RESOLVED: "vetta:session:question-resolved",
-	QUESTION_RESPONSE: "vetta:session:question-response",
-	PLAN_MODE_GET_STATE: "vetta:session:plan-mode-get-state",
-	PLAN_MODE_SET_PERMISSION_MODE: "vetta:session:plan-mode-set-permission-mode",
-	GOAL_GET_STATE: "vetta:session:goal-get-state",
-	GOAL_START: "vetta:session:goal-start",
-	GOAL_PAUSE: "vetta:session:goal-pause",
-	GOAL_RESUME: "vetta:session:goal-resume",
-	GOAL_CLEAR: "vetta:session:goal-clear",
+	PENDING_QUESTION_CHANGED: "vetta:session:pending-question-changed",
+	PENDING_QUESTION_LIST: "vetta:session:pending-question-list",
 	PLAN_REVIEW_REQUEST: "vetta:session:plan-review-request",
-	PLAN_REVIEW_LIST_PENDING: "vetta:session:plan-review-list-pending",
 	PLAN_REVIEW_RESOLVED: "vetta:session:plan-review-resolved",
-	PLAN_REVIEW_RESPONSE: "vetta:session:plan-review-response",
 	MCP_ELICITATION_REQUEST: "vetta:session:mcp-elicitation-request",
-	MCP_ELICITATION_LIST_PENDING: "vetta:session:mcp-elicitation-list-pending",
 	MCP_ELICITATION_RESOLVED: "vetta:session:mcp-elicitation-resolved",
 	MCP_ELICITATION_RESPONSE: "vetta:session:mcp-elicitation-response",
 	MCP_TASKS_CHANGED: "vetta:session:mcp-tasks-changed",
-	MCP_TASKS_LIST: "vetta:session:mcp-tasks-list",
-	MCP_TASKS_CANCEL: "vetta:session:mcp-tasks-cancel",
-	MCP_TASKS_CLEAR_FINISHED: "vetta:session:mcp-tasks-clear-finished",
 	MCP_APP_SURFACE_GET: "vetta:session:mcp-app-surface-get",
 	MCP_APP_CALL_TOOL: "vetta:session:mcp-app-call-tool",
 	MCP_APP_READ_RESOURCE: "vetta:session:mcp-app-read-resource",
@@ -72,25 +43,7 @@ const CHANNELS = {
 	SANDBOX_GRANTS_LIST: "vetta:session:sandbox-grants-list",
 	SANDBOX_GRANTS_REVOKE: "vetta:session:sandbox-grants-revoke",
 	SANDBOX_GRANTS_REVOKE_ALL: "vetta:session:sandbox-grants-revoke-all",
-	BACKGROUND_TASKS_CLEAR_FINISHED: "vetta:session:background-tasks-clear-finished",
-	BACKGROUND_TASKS_KILL: "vetta:session:background-tasks-kill",
-	SUBAGENT_INTERRUPT: "vetta:session:subagent-interrupt",
-	SET_GLOBAL_THINKING: "vetta:session:set-global-thinking-level",
-	GET_GLOBAL_THINKING: "vetta:session:get-global-thinking-level",
-	GET_PERSONAS: "vetta:session:get-personas",
-	GET_AGENT_MODES: "vetta:session:get-agent-modes",
-	GET_PERSONALIZATION: "vetta:session:get-personalization",
-	SET_PERSONALIZATION: "vetta:session:set-personalization",
-	DELETE: "vetta:session:delete",
-	DELETE_ALL_FOR_CWD: "vetta:session:delete-all-for-cwd",
-	RENAME: "vetta:session:rename",
-	AUTO_TITLE: "vetta:session:auto-title",
-	NEXT_PROMPT_SUGGESTIONS: "vetta:session:next-prompt-suggestions",
 	DISPOSE: "vetta:session:dispose",
-	EVENT: "vetta:session:event",
-	LIST_RUNNING: "vetta:session:list-running",
-	LIST_RUNNING_CWDS: "vetta:session:list-running-cwds",
-	RUNNING_CHANGED: "vetta:session:running-changed",
 	CLEAR_DEFAULT_CONVERSATION: "vetta:session:clear-default-conversation",
 	CLEAR_DEFAULT_ARTIFACTS: "vetta:session:clear-default-artifacts",
 	VIEWER_OPEN: "vetta:session:viewer-open",
@@ -99,64 +52,218 @@ const CHANNELS = {
 	VIEWER_EVENT: "vetta:session:viewer-event",
 } as const;
 
+/**
+ * 会话事件订阅（TASK-0477）：走 Host `session.subscribe`，事件帧经 MessagePort 推送；
+ * 旧 IPC 三通道已删除，端口未就绪或注册前断开时显式失败，由调用方降级提示。
+ * 端口回放先于响应帧到达，由 portHostEvents 的有界缓冲在注册时按序补发；解码容错与旧通道一致。
+ */
+async function subscribeSessionEvents(
+	host: DesktopHostClient,
+	sessionId: string,
+	handler: (event: SessionEvent) => void,
+): Promise<() => void> {
+	if (!(await host.whenPortReady())) {
+		throw new HostProtocolError(
+			HOST_PROTOCOL_ERROR_CODES.CAPABILITY_UNAVAILABLE,
+			"session.subscribe 需要 Host MessagePort，端口未建立或已关闭",
+		);
+	}
+
+	const { subscriptionId } = await host.call("session.subscribe", { sessionId });
+
+	let consecutiveDecodeFailures = 0;
+	const deliver = (payload: unknown): void => {
+		let event: SessionEvent;
+		try {
+			event = decodeSessionEvent(payload);
+		} catch (error) {
+			consecutiveDecodeFailures += 1;
+			const stopTolerating = consecutiveDecodeFailures >= MAX_CONSECUTIVE_DECODE_FAILURES;
+			console.error(
+				stopTolerating
+					? `[host] session.subscribe 连续 ${consecutiveDecodeFailures} 条载荷无法解码，视为协议不匹配`
+					: "[host] 丢弃一条无法解码的 session.subscribe 载荷",
+				error,
+			);
+			if (stopTolerating) throw error;
+			return;
+		}
+		consecutiveDecodeFailures = 0;
+		handler(event);
+	};
+
+	const removeHandler = host.onHostEvent(subscriptionId, deliver);
+	if (!removeHandler) {
+		// 响应返回前端口已断开：Host 端订阅已随连接清理，此处显式失败避免静默丢事件。
+		throw new HostProtocolError(
+			HOST_PROTOCOL_ERROR_CODES.HOST_UNAVAILABLE,
+			"Host 端口在事件处理器注册前关闭，session.subscribe 订阅已失效",
+		);
+	}
+
+	let removed = false;
+	return () => {
+		if (removed) return;
+		removed = true;
+		removeHandler();
+		void host.call("session.unsubscribe", { subscriptionId }).catch(() => {
+			// 端口已关闭时 Host 端订阅已随连接清理，无订阅可摘，取消失败不上抛。
+		});
+	};
+}
+
+/**
+ * 进程级会话推送订阅（TASK-0479）：sessions-changed 与 running-changed 共用一条
+ * `session.subscribeGlobal` 连接级订阅，首个监听者触发建立；窗口生命周期内不主动退订，
+ * 避免订阅重建期间丢事件。payload 以 `kind` 分流到各监听集合，解码容错与旧通道一致。
+ * 建立失败只记录一次并复位，后续监听注册可重试；端口关闭后重试必然失败，属于预期降级。
+ */
+function createSessionGlobalSubscription(
+	host: DesktopHostClient,
+): Pick<DesktopSessionApi, "onSessionsChanged" | "onRunningChanged"> {
+	const sessionsChangedHandlers = new Set<(event: SessionsChangedEvent) => void>();
+	const runningChangedHandlers = new Set<(event: RunningChangedEvent) => void>();
+	// 两类事件共用一条端口事件流，解码失败按整体连续计数，协议异常时统一停止容忍。
+	let consecutiveDecodeFailures = 0;
+	let started = false;
+	let starting = false;
+
+	const deliver = (payload: unknown): void => {
+		let event: SessionGlobalEvent;
+		try {
+			event = decodeSessionGlobalEvent(payload);
+		} catch (error) {
+			consecutiveDecodeFailures += 1;
+			const stopTolerating = consecutiveDecodeFailures >= MAX_CONSECUTIVE_DECODE_FAILURES;
+			console.error(
+				stopTolerating
+					? `[host] session.subscribeGlobal 连续 ${consecutiveDecodeFailures} 条载荷无法解码，视为协议不匹配`
+					: "[host] 丢弃一条无法解码的 session.subscribeGlobal 载荷",
+				error,
+			);
+			if (stopTolerating) throw error;
+			return;
+		}
+		consecutiveDecodeFailures = 0;
+		if (event.kind === "sessions-changed") {
+			for (const handler of sessionsChangedHandlers) handler(event.event);
+		} else {
+			for (const handler of runningChangedHandlers) handler(event.event);
+		}
+	};
+
+	const ensureStarted = (): void => {
+		if (started || starting) return;
+		starting = true;
+		void (async () => {
+			try {
+				if (!(await host.whenPortReady())) {
+					throw new HostProtocolError(
+						HOST_PROTOCOL_ERROR_CODES.CAPABILITY_UNAVAILABLE,
+						"session.subscribeGlobal 需要 Host MessagePort，端口未建立或已关闭",
+					);
+				}
+				const { subscriptionId } = await host.call("session.subscribeGlobal", {});
+				if (!host.onHostEvent(subscriptionId, deliver)) {
+					throw new HostProtocolError(
+						HOST_PROTOCOL_ERROR_CODES.HOST_UNAVAILABLE,
+						"Host 端口在事件处理器注册前关闭，session.subscribeGlobal 订阅已失效",
+					);
+				}
+				started = true;
+			} catch (error) {
+				console.error("[host] session.subscribeGlobal 订阅建立失败，后续监听注册时重试", error);
+			} finally {
+				starting = false;
+			}
+		})();
+	};
+
+	const subscribe = <T>(handlers: Set<(event: T) => void>, handler: (event: T) => void): (() => void) => {
+		handlers.add(handler);
+		ensureStarted();
+		return () => {
+			handlers.delete(handler);
+		};
+	};
+
+	return {
+		onSessionsChanged: (handler) => subscribe(sessionsChangedHandlers, handler),
+		onRunningChanged: (handler) => subscribe(runningChangedHandlers, handler),
+	};
+}
+
 export function createSessionApi(ipc: IpcRenderer): Pick<DesktopApi, "session"> {
+	const host = createDesktopHostClient(ipc);
+	const globalEvents = createSessionGlobalSubscription(host);
 	return {
 		session: {
 			create: (config, kind, traceContext) => ipc.invoke(CHANNELS.CREATE, config, kind, traceContext),
-			listProjects: () => ipc.invoke(CHANNELS.LIST_PROJECTS),
-			listSessions: (cwd) => ipc.invoke(CHANNELS.LIST_SESSIONS, cwd),
+			listProjects: () => host.call("session.listProjects", {}),
+			listSessions: (cwd) => host.call("session.listSessions", { cwd }),
 			searchSessions: (request, onEvent) => subscribeSessionSearch(ipc, request, onEvent),
-			onSessionsChanged: (handler) => onIpcEvent(ipc, CHANNELS.SESSIONS_CHANGED, handler),
+			onSessionsChanged: (handler) => globalEvents.onSessionsChanged(handler),
 			prompt: (sessionId, request, traceContext) => ipc.invoke(CHANNELS.PROMPT, sessionId, request, traceContext),
-			continue: (sessionId) => ipc.invoke(CHANNELS.CONTINUE, sessionId),
-			retry: (sessionId) => ipc.invoke(CHANNELS.RETRY, sessionId),
-			abort: (sessionId) => ipc.invoke(CHANNELS.ABORT, sessionId),
-			setInterruptDraftNonEmpty: (sessionId, nonEmpty) => ipc.invoke(CHANNELS.INTERRUPT_DRAFT, sessionId, nonEmpty),
+			continue: async (sessionId) => {
+				await host.call("session.continue", { sessionId });
+			},
+			retry: async (sessionId) => {
+				await host.call("session.retry", { sessionId });
+			},
+			abort: async (sessionId) => {
+				await host.call("session.abort", { sessionId });
+			},
+			setInterruptDraftNonEmpty: async (sessionId, nonEmpty) => {
+				await host.call("session.setInterruptDraftNonEmpty", { sessionId, nonEmpty });
+			},
 			onInterruptHealth: (handler) => onIpcEvent(ipc, CHANNELS.INTERRUPT_HEALTH, handler),
 			onInterruptedStartup: (handler) => onIpcEvent(ipc, CHANNELS.INTERRUPTED_STARTUP, handler),
-			getQueueState: (sessionId) => ipc.invoke(CHANNELS.QUEUE_STATE, sessionId),
-			queueContextCompaction: (sessionId) => ipc.invoke(CHANNELS.QUEUE_CONTEXT_COMPACTION, sessionId),
-			removeQueuedMessage: (sessionId, itemId) => ipc.invoke(CHANNELS.QUEUE_REMOVE, sessionId, itemId),
-			reorderQueuedMessages: (sessionId, itemIds) => ipc.invoke(CHANNELS.QUEUE_REORDER, sessionId, itemIds),
-			sendQueuedMessageNow: (sessionId, itemId) => ipc.invoke(CHANNELS.QUEUE_SEND_NOW, sessionId, itemId),
-			resumeQueue: (sessionId) => ipc.invoke(CHANNELS.QUEUE_RESUME, sessionId),
-			clearQueue: (sessionId) => ipc.invoke(CHANNELS.QUEUE_CLEAR, sessionId),
-			clearTodos: (sessionId) => ipc.invoke(CHANNELS.CLEAR_TODOS, sessionId),
-			subscribe: (sessionId, handler) =>
-				subscribeById(
-					ipc,
-					CHANNELS.SUBSCRIBE,
-					CHANNELS.EVENT,
-					CHANNELS.UNSUBSCRIBE,
-					handler,
-					[sessionId],
-					decodeSessionEvent,
-				),
+			getQueueState: (sessionId) => host.call("session.getQueueState", { sessionId }),
+			queueContextCompaction: (sessionId) => host.call("session.queueContextCompaction", { sessionId }),
+			removeQueuedMessage: (sessionId, itemId) => host.call("session.removeQueuedMessage", { sessionId, itemId }),
+			reorderQueuedMessages: async (sessionId, itemIds) => {
+				await host.call("session.reorderQueuedMessages", { sessionId, itemIds });
+			},
+			sendQueuedMessageNow: (sessionId, itemId) => host.call("session.sendQueuedMessageNow", { sessionId, itemId }),
+			resumeQueue: async (sessionId) => {
+				await host.call("session.resumeQueue", { sessionId });
+			},
+			clearQueue: async (sessionId) => {
+				await host.call("session.clearQueue", { sessionId });
+			},
+			clearTodos: (sessionId) => host.call("session.clearTodos", { sessionId }),
+			subscribe: (sessionId, handler) => subscribeSessionEvents(host, sessionId, handler),
 			onQuestionRequest: (handler) => onIpcEvent(ipc, CHANNELS.QUESTION_REQUEST, handler),
-			listPendingQuestions: () => ipc.invoke(CHANNELS.QUESTION_LIST_PENDING),
+			listPendingQuestions: () => host.call("session.listPendingQuestions", {}),
 			onQuestionResolved: (handler) => onIpcEvent(ipc, CHANNELS.QUESTION_RESOLVED, handler),
-			respondToQuestion: (requestId, result) => ipc.invoke(CHANNELS.QUESTION_RESPONSE, requestId, result),
-			getPlanModeState: (sessionId) => ipc.invoke(CHANNELS.PLAN_MODE_GET_STATE, sessionId),
+			respondToQuestion: async (requestId, result) => {
+				await host.call("session.respondToQuestion", { requestId, result });
+			},
+			onPendingQuestionChanged: (handler) => onIpcEvent(ipc, CHANNELS.PENDING_QUESTION_CHANGED, handler),
+			listPendingQuestionPaths: () => ipc.invoke(CHANNELS.PENDING_QUESTION_LIST),
+			getPlanModeState: (sessionId) => host.call("session.getPlanModeState", { sessionId }),
 			setPermissionMode: (sessionId, permissionMode) =>
-				ipc.invoke(CHANNELS.PLAN_MODE_SET_PERMISSION_MODE, sessionId, permissionMode),
-			getGoalState: (sessionId) => ipc.invoke(CHANNELS.GOAL_GET_STATE, sessionId),
-			startGoal: (sessionId, objective) => ipc.invoke(CHANNELS.GOAL_START, sessionId, objective),
-			pauseGoal: (sessionId, goalId) => ipc.invoke(CHANNELS.GOAL_PAUSE, sessionId, goalId),
-			resumeGoal: (sessionId, goalId) => ipc.invoke(CHANNELS.GOAL_RESUME, sessionId, goalId),
-			clearGoal: (sessionId, goalId) => ipc.invoke(CHANNELS.GOAL_CLEAR, sessionId, goalId),
+				host.call("session.setPlanModePermissionMode", { sessionId, permissionMode }),
+			getGoalState: (sessionId) => host.call("session.getGoalState", { sessionId }),
+			startGoal: (sessionId, objective) => host.call("session.startGoal", { sessionId, objective }),
+			pauseGoal: (sessionId, goalId) => host.call("session.pauseGoal", { sessionId, goalId }),
+			resumeGoal: (sessionId, goalId) => host.call("session.resumeGoal", { sessionId, goalId }),
+			clearGoal: (sessionId, goalId) => host.call("session.clearGoal", { sessionId, goalId }),
 			onPlanReviewRequest: (handler) => onIpcEvent(ipc, CHANNELS.PLAN_REVIEW_REQUEST, handler),
-			listPendingPlanReviews: () => ipc.invoke(CHANNELS.PLAN_REVIEW_LIST_PENDING),
+			listPendingPlanReviews: () => host.call("session.listPendingPlanReviews", {}),
 			onPlanReviewResolved: (handler) => onIpcEvent(ipc, CHANNELS.PLAN_REVIEW_RESOLVED, handler),
-			respondToPlanReview: (requestId, result) => ipc.invoke(CHANNELS.PLAN_REVIEW_RESPONSE, requestId, result),
+			respondToPlanReview: async (requestId, result) => {
+				await host.call("session.respondToPlanReview", { requestId, result });
+			},
 			onMcpElicitationRequest: (handler) => onIpcEvent(ipc, CHANNELS.MCP_ELICITATION_REQUEST, handler),
-			listPendingMcpElicitations: () => ipc.invoke(CHANNELS.MCP_ELICITATION_LIST_PENDING),
+			listPendingMcpElicitations: () => host.call("session.mcpElicitationListPending", {}),
 			onMcpElicitationResolved: (handler) => onIpcEvent(ipc, CHANNELS.MCP_ELICITATION_RESOLVED, handler),
 			respondToMcpElicitation: (requestId, result) =>
 				ipc.invoke(CHANNELS.MCP_ELICITATION_RESPONSE, requestId, result),
 			onMcpTasksChanged: (handler) => onIpcEvent(ipc, CHANNELS.MCP_TASKS_CHANGED, handler),
-			listMcpTasks: (sessionId) => ipc.invoke(CHANNELS.MCP_TASKS_LIST, sessionId),
-			cancelMcpTask: (id) => ipc.invoke(CHANNELS.MCP_TASKS_CANCEL, id),
-			clearFinishedMcpTasks: (sessionId) => ipc.invoke(CHANNELS.MCP_TASKS_CLEAR_FINISHED, sessionId),
+			listMcpTasks: (sessionId) => host.call("session.mcpTasksList", sessionId ? { sessionId } : {}),
+			cancelMcpTask: (id) => host.call("session.mcpTasksCancel", { id }),
+			clearFinishedMcpTasks: (sessionId) => host.call("session.mcpTasksClearFinished", { sessionId }),
 			getMcpAppSurface: (id) => ipc.invoke(CHANNELS.MCP_APP_SURFACE_GET, id),
 			callMcpAppTool: (request) => ipc.invoke(CHANNELS.MCP_APP_CALL_TOOL, request),
 			readMcpAppResource: (request) => ipc.invoke(CHANNELS.MCP_APP_READ_RESOURCE, request),
@@ -167,45 +274,60 @@ export function createSessionApi(ipc: IpcRenderer): Pick<DesktopApi, "session"> 
 			listSandboxGrants: (sessionId) => ipc.invoke(CHANNELS.SANDBOX_GRANTS_LIST, sessionId),
 			revokeSandboxGrant: (sessionId, grantId) => ipc.invoke(CHANNELS.SANDBOX_GRANTS_REVOKE, sessionId, grantId),
 			revokeAllSandboxGrants: (sessionId) => ipc.invoke(CHANNELS.SANDBOX_GRANTS_REVOKE_ALL, sessionId),
-			clearFinishedBackgroundTasks: (sessionId) => ipc.invoke(CHANNELS.BACKGROUND_TASKS_CLEAR_FINISHED, sessionId),
-			killBackgroundTask: (sessionId, taskId) => ipc.invoke(CHANNELS.BACKGROUND_TASKS_KILL, sessionId, taskId),
-			interruptSubagent: (sessionId, target) => ipc.invoke(CHANNELS.SUBAGENT_INTERRUPT, sessionId, target),
-			getSessionPath: (sessionId) => ipc.invoke("vetta:session:get-session-path", sessionId),
-			updateSettings: (sessionId, partialSettings) =>
-				ipc.invoke(CHANNELS.UPDATE_SETTINGS, sessionId, partialSettings),
-			setExecutionMode: (sessionId, mode) => ipc.invoke(CHANNELS.SET_EXECUTION_MODE, sessionId, mode),
-			setGlobalExecutionMode: (mode) => ipc.invoke(CHANNELS.SET_GLOBAL_EXECUTION_MODE, mode),
-			setGlobalAgentMode: (mode) => ipc.invoke(CHANNELS.SET_GLOBAL_AGENT_MODE, mode),
+			clearFinishedBackgroundTasks: (sessionId) => host.call("session.clearFinishedBackgroundTasks", { sessionId }),
+			killBackgroundTask: (sessionId, taskId) => host.call("session.killBackgroundTask", { sessionId, taskId }),
+			interruptSubagent: (sessionId, target) => host.call("session.interruptSubagent", { sessionId, target }),
+			getSessionPath: async (sessionId) => (await host.call("session.getSessionPath", { sessionId })) ?? undefined,
+			updateSettings: async (sessionId, partialSettings) => {
+				await host.call("session.updateSettings", { sessionId, patch: partialSettings });
+			},
+			setExecutionMode: async (sessionId, mode) => {
+				await host.call("session.setExecutionMode", { sessionId, mode });
+			},
+			setGlobalExecutionMode: async (mode) => {
+				await host.call("session.setGlobalExecutionMode", { mode });
+			},
+			setGlobalAgentMode: async (mode) => {
+				await host.call("session.setGlobalAgentMode", { mode });
+			},
 			onAgentModeChanged: (handler) => onIpcEvent(ipc, CHANNELS.AGENT_MODE_CHANGED, handler),
-			setGlobalThinkingLevel: (level) => ipc.invoke(CHANNELS.SET_GLOBAL_THINKING, level),
-			getGlobalThinkingLevel: () => ipc.invoke(CHANNELS.GET_GLOBAL_THINKING),
-			getPersonas: () => ipc.invoke(CHANNELS.GET_PERSONAS),
-			getAgentModes: () => ipc.invoke(CHANNELS.GET_AGENT_MODES),
-			getPersonalization: () => ipc.invoke(CHANNELS.GET_PERSONALIZATION),
-			setPersonalization: (input) => ipc.invoke(CHANNELS.SET_PERSONALIZATION, input),
+			setGlobalThinkingLevel: async (level) => {
+				await host.call("session.setGlobalThinkingLevel", { level });
+			},
+			getGlobalThinkingLevel: () => host.call("session.getThinkingLevel", {}),
+			getPersonas: () => host.call("session.getPersonas", {}),
+			getAgentModes: () => host.call("session.getAgentModes", {}),
+			getPersonalization: () => host.call("session.getPersonalization", {}),
+			setPersonalization: async (input) => {
+				await host.call("session.setPersonalization", input);
+			},
 			getState: (sessionId) => ipc.invoke(CHANNELS.GET_STATE, sessionId),
 			getMessages: (sessionId) => ipc.invoke(CHANNELS.GET_MESSAGES, sessionId),
 			getFullHistory: ((sessionId: string, options?: unknown) =>
 				options === undefined
 					? ipc.invoke(CHANNELS.GET_FULL_HISTORY, sessionId)
 					: ipc.invoke(CHANNELS.GET_FULL_HISTORY, sessionId, options)) as DesktopSessionApi["getFullHistory"],
-			navigateForEdit: (sessionId, entryId) => ipc.invoke(CHANNELS.NAVIGATE_FOR_EDIT, sessionId, entryId),
-			switchBranch: (sessionId, entryId) => ipc.invoke(CHANNELS.SWITCH_BRANCH, sessionId, entryId),
-			deleteMessage: (sessionId, entryId) => ipc.invoke(CHANNELS.DELETE_MESSAGE, sessionId, entryId),
+			navigateForEdit: (sessionId, entryId) => host.call("session.navigateForEdit", { sessionId, entryId }),
+			switchBranch: (sessionId, entryId) => host.call("session.switchBranch", { sessionId, entryId }),
+			deleteMessage: (sessionId, entryId) => host.call("session.deleteMessage", { sessionId, entryId }),
 			replaceLastUserMessage: (sessionId, entryId) =>
-				ipc.invoke(CHANNELS.REPLACE_LAST_USER_MESSAGE, sessionId, entryId),
-			forkSession: (sessionId, entryId) => ipc.invoke(CHANNELS.FORK_SESSION, sessionId, entryId),
-			delete: (sessionPath) => ipc.invoke(CHANNELS.DELETE, sessionPath),
-			deleteAllForCwd: (cwd) => ipc.invoke(CHANNELS.DELETE_ALL_FOR_CWD, cwd),
-			rename: (sessionPath, name) => ipc.invoke(CHANNELS.RENAME, sessionPath, name),
+				host.call("session.replaceLastUserMessage", { sessionId, entryId }),
+			forkSession: (sessionId, entryId) => host.call("session.forkSession", { sessionId, entryId }),
+			delete: async (sessionPath) => {
+				await host.call("session.delete", { sessionPath });
+			},
+			deleteAllForCwd: (cwd) => host.call("session.deleteAllForCwd", { cwd }),
+			rename: async (sessionPath, name) => {
+				await host.call("session.rename", { sessionPath, name });
+			},
 			autoTitle: (sessionId, userText, assistantText) =>
-				ipc.invoke(CHANNELS.AUTO_TITLE, sessionId, userText, assistantText),
+				host.call("session.autoTitle", { sessionId, userText, assistantText }),
 			nextPromptSuggestions: (sessionId, conversation) =>
-				ipc.invoke(CHANNELS.NEXT_PROMPT_SUGGESTIONS, sessionId, conversation),
+				host.call("session.nextPromptSuggestions", { sessionId, conversation }),
 			dispose: (sessionId) => ipc.invoke(CHANNELS.DISPOSE, sessionId),
-			listRunning: () => ipc.invoke(CHANNELS.LIST_RUNNING),
-			listRunningCwds: () => ipc.invoke(CHANNELS.LIST_RUNNING_CWDS),
-			onRunningChanged: (handler) => onIpcEvent(ipc, CHANNELS.RUNNING_CHANGED, handler),
+			listRunning: () => host.call("session.listRunning", {}),
+			listRunningCwds: () => host.call("session.listRunningCwds", {}),
+			onRunningChanged: (handler) => globalEvents.onRunningChanged(handler),
 			clearDefaultConversation: (scope) => ipc.invoke(CHANNELS.CLEAR_DEFAULT_CONVERSATION, scope),
 			clearDefaultArtifacts: (scope) => ipc.invoke(CHANNELS.CLEAR_DEFAULT_ARTIFACTS, scope),
 			openViewer: ((path: string, options?: unknown) =>

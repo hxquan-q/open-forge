@@ -4,14 +4,11 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { resolveDesktopBrandName } from "@/shared/desktop-brand";
 import { applyInitialTheme, applyStoredTheme, MODE_STORAGE_KEY, THEME_STORAGE_KEY } from "../shared/theme/apply";
-import { initializeRendererErrorMonitoring } from "../telemetry/error-monitoring";
 import "../styles.css";
 import { i18n, initOnboardingI18n } from "./i18n";
 import { OnboardingApp } from "./OnboardingApp";
 
-initializeRendererErrorMonitoring("onboarding");
-
-// 挂载前同步注入主题变量与 i18n，避免冷启动闪烁（对齐 quickpanel/entry.tsx）。
+// 挂载前同步注入主题变量与 i18n，避免冷启动闪烁。
 applyInitialTheme();
 initOnboardingI18n();
 // 引导窗标题随品牌口径（onboarding.html 静态标题只覆盖默认口径）。

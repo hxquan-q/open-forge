@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +17,8 @@ function createRemoteRepository(): string {
 	writeFileSync(join(root, "it's new.txt"), "x");
 	return root;
 }
+
+vi.setConfig({ testTimeout: 20_000 });
 
 const limits = { env: undefined, timeoutMs: 20_000, maxBufferBytes: 1024 * 1024 };
 

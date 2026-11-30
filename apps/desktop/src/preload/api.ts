@@ -1,5 +1,6 @@
 // Modified by The Open Forge contributors.
 
+import type { ComputerUseApi } from "../shared/computer-use.js";
 import type { DesktopMarkdownApi } from "../shared/markdown-ipc.js";
 import type { MessageAnnotationsApi } from "../shared/message-annotations.js";
 import type { DesktopAbilitiesApi } from "./api-types/abilities.js";
@@ -20,6 +21,7 @@ import type { DesktopDebugApi } from "./api-types/debug.js";
 import type { DesktopDiagnosticsApi } from "./api-types/diagnostics.js";
 import type { DesktopDialogApi } from "./api-types/dialog.js";
 import type { DesktopDownloadsApi } from "./api-types/downloads.js";
+import type { DesktopGitApi } from "./api-types/git.js";
 import type { DesktopI18nApi } from "./api-types/i18n.js";
 import type { DesktopImApi } from "./api-types/im.js";
 import type { DesktopKnowledgeApi } from "./api-types/knowledge.js";
@@ -28,10 +30,8 @@ import type { DesktopMediaApi } from "./api-types/media.js";
 import type { DesktopMemoryControlApi } from "./api-types/memory.js";
 import type { DesktopModelsApi } from "./api-types/models.js";
 import type { DesktopNotificationApi } from "./api-types/notification.js";
-import type { DesktopPetApi } from "./api-types/pet.js";
 import type { DesktopPluginsApi } from "./api-types/plugins.js";
 import type { DesktopProjectApi } from "./api-types/project.js";
-import type { DesktopQuickPanelApi } from "./api-types/quick-panel.js";
 import type { RemotePairingApi } from "./api-types/remote-pairing.js";
 import type { DesktopReviewChangesApi } from "./api-types/review-changes.js";
 import type { DesktopRuntimeConfigurationApi } from "./api-types/runtime-configuration.js";
@@ -52,7 +52,6 @@ import type {
 	DesktopWindowApi,
 } from "./api-types/system.js";
 import type { DesktopTaskApi } from "./api-types/task.js";
-import type { DesktopTelemetryApi } from "./api-types/telemetry.js";
 import type { DesktopTerminalApi } from "./api-types/terminal.js";
 import type { DesktopThemeApi } from "./api-types/theme.js";
 import type { DesktopThemesApi } from "./api-types/themes.js";
@@ -81,10 +80,8 @@ export type * from "./api-types/mcp.js";
 export type * from "./api-types/media.js";
 export type * from "./api-types/models.js";
 export type * from "./api-types/notification.js";
-export type * from "./api-types/pet.js";
 export type * from "./api-types/plugins.js";
 export type * from "./api-types/project.js";
-export type * from "./api-types/quick-panel.js";
 export type * from "./api-types/review-changes.js";
 export type * from "./api-types/runtime-configuration.js";
 export type * from "./api-types/scheduler.js";
@@ -95,7 +92,6 @@ export type * from "./api-types/speech-input.js";
 export type * from "./api-types/ssh.js";
 export type * from "./api-types/system.js";
 export type * from "./api-types/task.js";
-export type * from "./api-types/telemetry.js";
 export type * from "./api-types/terminal.js";
 export type * from "./api-types/theme.js";
 export type * from "./api-types/themes.js";
@@ -109,9 +105,11 @@ export interface DesktopHostAccessApi {
 }
 
 export interface DesktopApi {
+	computerUse: ComputerUseApi;
 	markdown: DesktopMarkdownApi;
 	messageAnnotations: MessageAnnotationsApi;
 	hostAccess: DesktopHostAccessApi;
+	git: DesktopGitApi;
 	abilities: DesktopAbilitiesApi;
 	agentTeams: DesktopAgentTeamsApi;
 	actionApproval: DesktopActionApprovalApi;
@@ -123,7 +121,6 @@ export interface DesktopApi {
 	dialog: DesktopDialogApi;
 	theme: DesktopThemeApi;
 	themes: DesktopThemesApi;
-	telemetry: DesktopTelemetryApi;
 	i18n: DesktopI18nApi;
 	fs: DesktopFsApi;
 	skills: DesktopSkillsApi;
@@ -159,13 +156,11 @@ export interface DesktopApi {
 	permissions: DesktopPermissionsApi;
 	notification: DesktopNotificationApi;
 	plugins: DesktopPluginsApi;
-	pet: DesktopPetApi;
 	conversationTags: DesktopConversationTagsApi;
 	memoryControl: DesktopMemoryControlApi;
 	archivedSessions: DesktopArchivedSessionsApi;
 	reviewChanges: DesktopReviewChangesApi;
 	task: DesktopTaskApi;
-	quickPanel: DesktopQuickPanelApi;
 	runtimeConfiguration: DesktopRuntimeConfigurationApi;
 	appshot: DesktopAppshotApi;
 }

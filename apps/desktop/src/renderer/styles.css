@@ -72,8 +72,10 @@
 	--context-segment-4: oklch(0.72 0.12 95);
 	--context-segment-5: oklch(0.72 0.12 25);
 
-	--font-sans: -apple-system, "SF Pro Text", "SF Pro Display", "Helvetica Neue",
-		sans-serif;
+	/* Windows 上前面的 macOS 字体都不存在：不显式写 Segoe UI / 微软雅黑 UI 的话会退回通用 sans-serif，
+	   Electron 没有中文版 Chrome 的地区默认字体，中英文可能落到发虚的字体上。 */
+	--font-sans: -apple-system, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Segoe UI",
+		"Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
 	--font-serif: Georgia, serif;
 	--font-mono: "SF Mono", "Fira Code", monospace;
 	--radius: 0.5rem;
@@ -518,6 +520,17 @@ textarea:disabled,
 	border-radius: 0;
 	border-width: 0;
 	border-right-width: 1px;
+}
+
+/* Windows 上玻璃按钮组按扁平画：窗口 chrome 由 DWM 平涂，没有 macOS 那层透明与阴影做过渡，
+   深色下的内高光、投影和背景模糊会显得突兀。按钮组组件本身不判断平台，这是应用层的取舍。 */
+:root[data-platform="windows"] [data-slot="button-group"][data-variant="glass"] {
+	backdrop-filter: none;
+}
+
+/* 阴影只在深色下清：浅色玻璃本来就不加阴影，调用方自带的阴影（如启动器的浮动按钮组）要留着。 */
+:root[data-platform="windows"][data-mode="dark"] [data-slot="button-group"][data-variant="glass"] {
+	box-shadow: none;
 }
 
 /* 顶栏内容与 macOS 红绿灯对齐。h-11 自身居中：悬浮时顶栏占 8~52、中线 30 偏下；

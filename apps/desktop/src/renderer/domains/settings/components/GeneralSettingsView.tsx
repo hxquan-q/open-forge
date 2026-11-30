@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { useUpdateCheckerModel } from "@shared/hooks/useUpdateCheckerModel";
 import { UpdateCheckerAction, UpdateCheckerDetail } from "@vetta-org/theme-ui/overlays";
 import { GeneralSettingsView as ThemeGeneralSettingsView } from "@vetta-org/theme-ui/settings";
@@ -78,8 +79,7 @@ export function GeneralSettingsView({ model }: GeneralSettingsViewProps): JSX.El
 			}}
 			debugMode={model.debugMode}
 			onDebugChange={model.actions.toggleDebug}
-			exportingDiagnostics={model.exportingDiagnostics}
-			onExportDiagnostics={() => void model.actions.exportDiagnostics()}
+			onExportDiagnostics={model.actions.exportDiagnostics}
 			onStartAppGuide={model.actions.startAppGuide}
 			networkSection={
 				<div className="flex flex-col gap-4">

@@ -8,6 +8,7 @@
 			"skills": "Skills & Connectors",
 			"agents": "Agents",
 			"weknora": "Customer Service",
+			"computerUse": "Computer Use",
 			"scenes": "Scenes",
 			"plugins": "Plugins",
 			"modelSettings": "Model Settings",
@@ -15,6 +16,7 @@
 			"appearance": "Appearance",
 			"extensions": "More options",
 			"more": "More",
+			"allstarDev": "Allstar Dev",
 			"betaBadge": "BETA",
 			"pin": "Pin",
 			"unpin": "Unpin",
@@ -54,7 +56,8 @@
 		},
 		"session": {
 			"forkedTooltip": "Forked from another session",
-			"untitledTeam": "New team conversation"
+			"untitledTeam": "New team conversation",
+			"renameFailed": "Couldn't rename the session. Please try again later."
 		},
 		"dialogs": {
 			"deleteSessionTitle": "Delete session",
@@ -72,7 +75,9 @@
 			"clearClawTitle": "Clear Claw records",
 			"clearClawMessage": "This will delete {{count}} Claw record(s) while keeping artifacts. This cannot be undone.",
 			"clearConfirm": "Clear",
-			"deleteSessionFailedToast": "Failed to delete the session. Please try again later."
+			"deleteSessionFailedToast": "Failed to delete the session. Please try again later.",
+			"deleteSessionPartialCleanupToast": "The session was deleted, but some related information could not be cleaned up.",
+			"deleteBoundSessionHint": "The automation \"{{task}}\" runs in this session. Deleting it pauses that automation until you pick another session."
 		},
 		"time": {
 			"justNow": "now",
@@ -125,7 +130,8 @@
 			"new": "New tag…",
 			"manage": "Manage tags…"
 		},
-		"exportMigration": "Export Project Migration Package…"
+		"exportMigration": "Export Project Migration Package…",
+		"createAutomation": "Create automation from this session"
 	},
 	"projectExport": {
 		"passphrasePrompt": "Set a passphrase for the archive (optional; includes every session in this project)",
@@ -338,5 +344,168 @@
 		"reportFiles": "Project files",
 		"reportFilesValue": "written {{written}}, skipped {{skipped}}, overwritten {{overwritten}}",
 		"reportFailed": "These files could not be restored:"
+	},
+	"allstarDev": {
+		"home": {
+			"title": "Allstar Dev",
+			"intro": "Your autonomous development workspace: enter dev projects and coding sessions from here.",
+			"loading": "Loading…",
+			"projects": {
+				"title": "Dev projects",
+				"count": "{{count}} projects",
+				"newSession": "New dev session",
+				"more": "All {{count}}",
+				"openProject": "Open project",
+				"projectActions": "Project actions",
+				"sessionCount": "{{count}} sessions",
+				"revealInFolder": "Reveal in folder",
+				"removeFromBoard": "Remove from board",
+				"cardNewSession": "New session"
+			},
+			"sessions": {
+				"actions": "Session actions",
+				"reveal": "Open session data folder",
+				"renameFailed": "Couldn't rename the session. Please try again later.",
+				"renameFailedDataMissing": "This session's data file is missing, so it can't be renamed. The only option left is to delete it."
+			},
+			"empty": {
+				"title": "No dev sessions yet",
+				"hint": "Use \"Open project\" to register a directory as a dev project, then start a dev session from here",
+				"cardHint": "No dev sessions yet — start one with \"New session\" below"
+			}
+		},
+		"sessionsDialog": {
+			"description": "All dev sessions of this project",
+			"searchPlaceholder": "Search sessions",
+			"noResults": "No matching sessions",
+			"close": "Close"
+		},
+		"projectConfig": {
+			"configure": "Project config",
+			"title": "Project configuration",
+			"description": "Save project notes for you and coding sessions to revisit. These notes are informational; they do not execute commands or connect to services.",
+			"contentLabel": "Configuration notes",
+			"template": "# Project configuration\n\n## Git\n\n## Test environment\n\n## Test server\n\n## Database\n\n## Other\n",
+			"privacyWarning": "This file is stored in the project and can be read by its coding sessions. Do not include passwords, tokens, private keys, or other secrets.",
+			"loading": "Reading project configuration…",
+			"loadFailed": "Could not read the project configuration. Check the project folder or remote host connection and try again.",
+			"save": "Save configuration",
+			"saving": "Saving…",
+			"saved": "Saved",
+			"saveFailed": "Could not save the configuration. Check project folder permissions and try again.",
+			"cancel": "Cancel"
+		}
+	},
+	"spaces": {
+		"main": "Main workspace",
+		"more": "More workspaces",
+		"move": "Move to workspace",
+		"settings": "Settings",
+		"settingsTitle": "Workspaces",
+		"spaceSettings": "Workspace settings",
+		"new": "New workspace",
+		"edit": "Edit",
+		"name": "Workspace name",
+		"icon": "Workspace icon",
+		"editorDescription": "Choose a name and icon for this workspace.",
+		"cancel": "Cancel",
+		"save": "Save",
+		"icons": {
+			"folder": "Folder",
+			"code": "Code",
+			"star": "Star",
+			"book": "Book",
+			"rocket": "Rocket",
+			"case": "Briefcase",
+			"cup": "Coffee",
+			"gamepad": "Games",
+			"music": "Music",
+			"pen": "Writing",
+			"palette": "Design",
+			"camera": "Photos",
+			"video": "Video",
+			"globe": "Web",
+			"idea": "Ideas",
+			"heart": "Favorites",
+			"cart": "Shopping",
+			"chart": "Analytics",
+			"growth": "Growth",
+			"notebook": "Notes",
+			"document": "Documents",
+			"layers": "Layers",
+			"chip": "Hardware",
+			"planet": "Exploration",
+			"cloud": "Cloud",
+			"bolt": "Fast work",
+			"leaf": "Personal",
+			"shop": "Store",
+			"gallery": "Gallery",
+			"bookmark": "Bookmark",
+			"clipboard": "Clipboard",
+			"checklist": "Checklist",
+			"target": "Target",
+			"medal": "Medal",
+			"testTube": "Test tube",
+			"server": "Server",
+			"moon": "Moon",
+			"sun": "Sun",
+			"confetti": "Confetti",
+			"key": "Key",
+			"lock": "Lock",
+			"mapPin": "Map pin",
+			"routing": "Routing",
+			"shield": "Shield",
+			"chat": "Chat",
+			"wallet": "Wallet",
+			"basketball": "Basketball",
+			"football": "Football",
+			"buildings": "Buildings",
+			"bed": "Bed",
+			"paw": "Paw",
+			"snowflake": "Snowflake",
+			"crown": "Crown",
+			"atom": "Atom",
+			"user": "User",
+			"team": "Team",
+			"compass": "Compass",
+			"flag": "Flag",
+			"telescope": "Telescope",
+			"satellite": "Satellite"
+		},
+		"spaceEdit": "Edit {{name}}",
+		"spaceRemove": "Remove {{name}}",
+		"remove": "Remove workspace",
+		"removeWithProjects": "Remove workspace and projects",
+		"removeTitle": "Remove {{name}}?",
+		"removeDescription": "Removing only the workspace moves its projects and conversations back to the main workspace.",
+		"removalImpact": "Removes {{projects}} projects from Vetta and deletes {{sessions}} standalone conversations and their working directories. Project files and project conversations are kept. {{archived}} archived projects move to the main workspace.",
+		"confirmName": "Type {{name}} to confirm",
+		"running": "Stop these conversations or wait for them to finish before removing the workspace.",
+		"error": "Could not complete the operation. You can try again.",
+		"intro": {
+			"subtitle": "Workspaces group your sidebar. Keep projects and sessions apart by what you're working on — the sidebar shows only the current workspace, so other work stays out of the way.",
+			"title": "How it works",
+			"listTitle": "Your workspaces",
+			"group": {
+				"title": "Group by what you're working on",
+				"description": "Right-click a project or session and choose Move to workspace. Anything unassigned stays in the main workspace."
+			},
+			"switch": {
+				"title": "Switch from the bottom of the sidebar",
+				"description": "Click a workspace icon at the bottom of the sidebar, or press Control + a number key to jump straight to it."
+			},
+			"resume": {
+				"title": "Pick up where you left off",
+				"description": "Each workspace remembers the project or session you last opened and takes you back to it."
+			},
+			"safe": {
+				"title": "Grouping only, files stay put",
+				"description": "Creating workspaces and moving items between them only changes grouping. Project files stay where they are, and search still finds everything."
+			}
+		},
+		"activity": {
+			"running": "{{count}} running",
+			"waiting": "{{count}} waiting for you"
+		}
 	}
 }

@@ -353,3 +353,16 @@ test("对照旧判定：目录非空即视为「有沙盒」，新清单校验�
 		fixture.cleanup();
 	}
 });
+
+test("仓库清单钉住当前受控 release 的来源提交与三个制品摘要", () => {
+	const manifest = JSON.parse(readFileSync(join(import.meta.dirname, "../../../packages/runtime-core/sandbox/windows/sandbox-artifacts.json"), "utf8"));
+	assert.equal(manifest.sourceCommit, "0110b9f41e1c841210dc7019e6da4050f029436c");
+	assert.deepEqual(
+		manifest.binaries,
+		[
+			{ name: "codex-windows-sandbox-host.exe", sha256: "2731afc579d16979c27b426c5dc6f10515a73b5b22fca73689192dede618bae7" },
+			{ name: "codex-windows-sandbox-setup.exe", sha256: "71454e70eb0e52f65f36a9f728b3c7ee8472721b5ffd00ebb8b0f4fcfa153449" },
+			{ name: "codex-command-runner.exe", sha256: "c2ea514e5630c4ef1f1611342942ea9073c3b971125e1ff3014c1411d3cbbb66" },
+		],
+	);
+});

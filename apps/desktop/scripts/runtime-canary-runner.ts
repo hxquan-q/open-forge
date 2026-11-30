@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -615,7 +616,7 @@ async function evaluateRenderer<T>(cdpPort: number, expression: string, schema: 
 function isMainRendererUrl(url: string): boolean {
 	return (
 		url.startsWith("http://") &&
-		!["/pet.html", "/quickpanel.html", "/onboarding.html"].some((entry) => url.includes(entry))
+		!url.includes("/onboarding.html")
 	);
 }
 

@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { SessionInfo } from "@shared/store/atoms";
 import type { DesktopTeamSidebarConversation } from "../../../../shared/sidebar-conversation";
 
@@ -14,6 +15,8 @@ export type SidebarConversationInfo =
 			readonly teamSessionId: string;
 			readonly memberAvatarUrls: readonly string[];
 			readonly sessionTitle: string;
+			/** 协调会话数据文件已丢失（BUG-0195）：置灰、菜单只留删除；缺省视为可用。 */
+			readonly dataFileMissing?: boolean;
 	  };
 
 export type SidebarConversationPlacement =
@@ -42,8 +45,11 @@ export function projectSidebarConversations(
 	const projectedTeams = teamSessions.filter((session) => samePlacement(session.placement, placement));
 	const teamPaths = new Set(projectedTeams.map((session) => normalizedPath(session.coordinationSessionPath)));
 	return [
+		// ADR-0151 决策 5：普通侧栏只显 work 会话——coding 会话（含其置顶）的导航由
+		// 「Allstar自主开发」版块内容区承载；这是列表视图规则，不是权限边界。团队会话的
+		// 可见性走 0406 的团队档位归属，不在本过滤内。
 		...ordinarySessions
-			.filter((session) => !teamPaths.has(normalizedPath(session.path)))
+			.filter((session) => session.agentMode !== "coding" && !teamPaths.has(normalizedPath(session.path)))
 			.map((session): SidebarConversationInfo => ({ ...session, kind: "conversation" })),
 		...projectedTeams.map(
 			(session): SidebarConversationInfo => ({
@@ -57,6 +63,7 @@ export function projectSidebarConversations(
 				teamSessionId: session.teamSessionId,
 				memberAvatarUrls: session.memberAvatarUrls,
 				sessionTitle: session.sessionTitle,
+				...(session.dataFileMissing ? { dataFileMissing: true } : {}),
 			}),
 		),
 	].sort((left, right) => right.modifiedAt - left.modifiedAt);
@@ -83,7 +90,8 @@ export function sidebarConversationIdentity(
 		label: session.sessionTitle || labels.untitledTeamLabel,
 		iconClassName: "icon-[solar--users-group-rounded-linear]",
 		trailingAvatarUrls: session.memberAvatarUrls,
-		mutable: true,
+		// 数据文件缺失的团队会话不可行内重命名（BUG-0195）：改名必败，只有删除是出口。
+		mutable: !session.dataFileMissing,
 	};
 }
 

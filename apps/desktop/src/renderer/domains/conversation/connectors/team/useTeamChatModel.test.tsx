@@ -1,3 +1,4 @@
+// Copyright The Open Forge contributors.
 // @vitest-environment jsdom
 
 import {
@@ -206,7 +207,8 @@ describe("useTeamChatModel streaming flow", () => {
 		await waitFor(() => expect(result.current.model.pendingLabel).toBe("chat.waitingModel"));
 
 		act(() => streamListener?.(streamEvent(1, "partial", requestId)));
-		expect(result.current.model.pendingLabel).toBeUndefined();
+		// Token deltas reach React on the next stream flush.
+		await waitFor(() => expect(result.current.model.pendingLabel).toBeUndefined());
 
 		await act(async () => {
 			resolveSend?.(baseSnapshot);
@@ -306,6 +308,30 @@ describe("useTeamChatModel streaming flow", () => {
 		expect(result.current.model.sessions).toContainEqual({ id: baseSession.id, label: "Review deployment plan" });
 	});
 
+	it("publishes a burst of token deltas to React once per stream flush", async () => {
+		const feedSnapshots = new Set<unknown>();
+		const { result } = renderHook(() => {
+			const value = useTeamChatModel(team.id);
+			feedSnapshots.add(value.model.feedItems);
+			return value;
+		});
+		await waitFor(() => expect(result.current.model.status).toBe("ready"));
+		await waitFor(() => expect(streamListener).toBeTypeOf("function"));
+		const before = feedSnapshots.size;
+
+		// Separate acts, as separate IPC messages are; React would batch one act on its own.
+		for (let sequence = 1; sequence <= 30; sequence++) {
+			act(() => streamListener?.(streamEvent(sequence, "x")));
+		}
+		await waitFor(() =>
+			expect(result.current.model.feedItems).toEqual([
+				expect.objectContaining({ blocks: [expect.objectContaining({ text: "x".repeat(30) })] }),
+			]),
+		);
+		// The first delta publishes at once and the rest of the burst in one trailing flush.
+		expect(feedSnapshots.size - before).toBeLessThanOrEqual(2);
+	});
+
 	it("shows ordered partial text and keeps the persisted final result after the stream closes", async () => {
 		const { result } = renderHook(() => useTeamChatModel(team.id));
 		await waitFor(() => expect(result.current.model.status).toBe("ready"));
@@ -317,14 +343,16 @@ describe("useTeamChatModel streaming flow", () => {
 		});
 
 		expect(result.current.model.status).toBe("streaming");
+		await waitFor(() =>
+			expect(result.current.model.feedItems).toEqual([
+				expect.objectContaining({
+					kind: "agent",
+					phase: "streaming",
+					blocks: [expect.objectContaining({ type: "text", text: "partial answer" })],
+				}),
+			]),
+		);
 		expect(result.current.model.members.find((member) => member.id === leader.id)?.status).toBe("working");
-		expect(result.current.model.feedItems).toEqual([
-			expect.objectContaining({
-				kind: "agent",
-				phase: "streaming",
-				blocks: [expect.objectContaining({ type: "text", text: "partial answer" })],
-			}),
-		]);
 
 		const finalSession: TeamSessionDocument = {
 			...baseSession,
@@ -594,7 +622,9 @@ describe("useTeamChatModel streaming flow", () => {
 		expect(result.current.model.members.find((member) => member.id === leader.id)?.status).toBe("error");
 
 		act(() => streamListener?.(streamEvent(3, "retry")));
-		expect(result.current.model.members.find((member) => member.id === leader.id)?.status).toBe("working");
+		await waitFor(() =>
+			expect(result.current.model.members.find((member) => member.id === leader.id)?.status).toBe("working"),
+		);
 	});
 
 	it("keeps attachment tokens and structured request data in sync", async () => {
@@ -898,6 +928,76 @@ describe("useTeamChatModel streaming flow", () => {
 			document,
 		});
 		expect(takeTeamSessionHandoff(baseSession.id)).toBeUndefined();
+	});
+
+	it("创建失败时 handoff 不重新武装：只尝试一次，草稿恢复交还用户（BUG-0164）", async () => {
+		vi.mocked(waitForCommittedPaint).mockResolvedValue("painted");
+		vi.mocked(createReservedTeamChatSession).mockRejectedValue(
+			new Error("Selected Team workspace project is unavailable"),
+		);
+		stageTeamSessionHandoff({
+			sessionId: baseSession.id,
+			requestId: "handoff-fail",
+			text: "开始任务",
+			memberMentions: [],
+			attachments: [{ kind: "file", path: "C:/workspace/brief.md" }],
+			timestamp: 10,
+			executionMode: "sandbox",
+		});
+
+		const { result } = renderHook(() => useTeamChatModel(team.id, baseSession.id), {
+			wrapper: ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>,
+		});
+
+		await waitFor(() => expect(createReservedTeamChatSession).toHaveBeenCalledTimes(1));
+
+		// 观察窗口：失败后的草稿/附件回填会重建 send 与 handoff effect——旧实现在此
+		// 窗口内创建尝试数持续增长（release 重武装 → 无限重发风暴）。
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 150));
+		});
+		expect(createReservedTeamChatSession).toHaveBeenCalledTimes(1);
+		expect(window.vetta.agentTeams.sendMessage).not.toHaveBeenCalled();
+		expect(result.current.model.draft).toBe("开始任务");
+	});
+
+	it("allows a user-initiated retry after a failed handoff using the edited draft and file reference", async () => {
+		vi.mocked(waitForCommittedPaint).mockResolvedValue("painted");
+		vi.mocked(createReservedTeamChatSession)
+			.mockRejectedValueOnce(new Error("temporary workspace failure"))
+			.mockResolvedValueOnce({ document, snapshot: baseSnapshot, sessions: [] });
+		stageTeamSessionHandoff({
+			sessionId: baseSession.id,
+			requestId: "handoff-manual-retry",
+			text: "开始任务 @C:/workspace/brief.md",
+			memberMentions: [],
+			attachments: [{ kind: "file", path: "C:/workspace/brief.md" }],
+			timestamp: 10,
+			executionMode: "sandbox",
+		});
+
+		const { result } = renderHook(() => useTeamChatModel(team.id, baseSession.id), {
+			wrapper: ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>,
+		});
+
+		await waitFor(() => expect(createReservedTeamChatSession).toHaveBeenCalledTimes(1));
+		await waitFor(() => expect(result.current.model.status).toBe("error"));
+		expect(result.current.model.canSend).toBe(true);
+
+		act(() => result.current.actions.setDraft("修正任务 @C:/workspace/brief.md"));
+		await waitFor(() => expect(result.current.model.canSend).toBe(true));
+		await act(async () => result.current.actions.send());
+
+		expect(createReservedTeamChatSession).toHaveBeenCalledTimes(2);
+		await waitFor(() => expect(window.vetta.agentTeams.sendMessage).toHaveBeenCalledTimes(1));
+		expect(window.vetta.agentTeams.sendMessage).toHaveBeenCalledWith(
+			baseSession.id,
+			expect.objectContaining({
+				text: "修正任务 @C:/workspace/brief.md",
+				attachments: [{ kind: "file", path: "C:/workspace/brief.md" }],
+			}),
+		);
+		expect(peekTeamSessionHandoff(baseSession.id)).toBeUndefined();
 	});
 
 	it("persists the new-session composer model instead of the global default so delegated tasks inherit it", async () => {
@@ -1389,13 +1489,48 @@ describe("useTeamChatModel streaming flow", () => {
 
 		act(() => streamListener?.(streamEvent(1, "second answer")));
 		await waitFor(() => expect(result.current.model.status).toBe("streaming"));
-		expect(
-			result.current.model.feedItems.some((item) => item.kind === "agent" && item.phase === "streaming"),
-		).toBe(true);
+		await waitFor(() =>
+			expect(
+				result.current.model.feedItems.some((item) => item.kind === "agent" && item.phase === "streaming"),
+			).toBe(true),
+		);
 		resolveRetry?.(baseSnapshot);
 		await act(async () => {
 			await retry;
 		});
+	});
+
+	it("keeps the switched model when a late update still carries the previous session settings", async () => {
+		vi.mocked(loadTeamChatSession).mockResolvedValueOnce({
+			document,
+			snapshot: { ...baseSnapshot, session: { ...baseSession, revision: 2, modelSettings: { modelKey: "agy/opus" } } },
+			sessions: [],
+		});
+		vi.mocked(window.vetta.agentTeams.updateModelSettings).mockImplementationOnce(async (_id, settings) => ({
+			...baseSnapshot,
+			session: { ...baseSession, revision: 3, modelSettings: settings },
+		}));
+		const { result } = renderHook(() => useTeamChatModel(team.id, baseSession.id));
+		await waitFor(() => expect(result.current.model.modelKey).toBe("agy/opus"));
+		await waitFor(() => expect(streamListener).toBeTypeOf("function"));
+
+		// The quota-hit model is replaced while a turn is still settling.
+		await act(async () => result.current.actions.selectModel("openai/gpt-5"));
+		expect(result.current.model.modelKey).toBe("openai/gpt-5");
+		// That turn then reports progress with the session document it started from.
+		act(() =>
+			streamListener?.({
+				type: "session-updated",
+				teamSessionId: baseSession.id,
+				snapshot: {
+					...baseSnapshot,
+					session: { ...baseSession, revision: 2, modelSettings: { modelKey: "agy/opus" } },
+					conversationRevision: 4,
+				},
+			}),
+		);
+		// The composer's model is the one the next send carries.
+		expect(result.current.model.modelKey).toBe("openai/gpt-5");
 	});
 
 	it("does not drop a streamed reply when the snapshot carrying it is rejected as stale", async () => {

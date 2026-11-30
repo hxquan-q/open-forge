@@ -1,17 +1,26 @@
+// Modified by The Open Forge contributors.
 import type {
 	DesktopTeamSessionSnapshot,
 	DesktopTeamSessionStreamEvent,
 } from "@preload/api-types/team-conversation-display";
 import { resolveConversationAgentText } from "@shared/conversation";
-import type { TeamDefinition, TeamSessionDocument } from "@vetta/agent-team";
+import {
+	AGENT_TEAM_SCHEMA_VERSION,
+	type AgentProfile,
+	type AgentTeamDocument,
+	type TeamDefinition,
+	type TeamSessionDocument,
+} from "@vetta/agent-team";
 import { createAssistantMessage } from "@vetta/ai";
 import { describe, expect, it } from "vitest";
 import {
+	adoptTeamSessionSnapshot,
 	computeTeamTimelineBase,
 	placeTeamErrorInTimeline,
 	projectTeamConversationTimeline,
 	reduceTeamStreamState,
 	resolveTeamMembers,
+	reuseUnchangedTimelineItems,
 	stripAttachmentContext,
 	type TeamMemberViewModel,
 	updateScopedTeamDraft,
@@ -174,6 +183,72 @@ describe("resolveTeamMembers", () => {
 		const [resolved] = resolveTeamMembers(undefined, team, [], {}, (_profileId, fallbackHandle) => fallbackHandle);
 
 		expect(resolved?.avatar).toMatch(/agent-team-avatars\/[a-z]+\.webp$/u);
+	});
+
+	it("carries a profile mode to the explicit @ candidate", () => {
+		const profile: AgentProfile = {
+			id: "coding-agent",
+			revision: 1,
+			name: "Builder",
+			description: "",
+			mentionHandle: "builder",
+			blueprintId: "builder",
+			abilities: { selectionMode: "all", skills: [], mcpServers: [], plugins: [] },
+			scope: { kind: "library" },
+			mode: "coding",
+			createdAt: 1,
+			updatedAt: 1,
+		};
+		const document: AgentTeamDocument = {
+			schemaVersion: AGENT_TEAM_SCHEMA_VERSION,
+			revision: 1,
+			agents: [profile],
+			teams: [],
+		};
+		const codingTeam: TeamDefinition = {
+			...team,
+			members: [
+				{ id: "builder-member", handle: "builder", binding: { kind: "reference", agentProfileId: profile.id } },
+			],
+		};
+		const [resolved] = resolveTeamMembers(
+			document,
+			codingTeam,
+			[],
+			{},
+			(_profileId, fallbackHandle) => fallbackHandle,
+		);
+
+		expect(resolved?.workspaceMode).toBe("coding");
+	});
+});
+
+describe("adoptTeamSessionSnapshot", () => {
+	const current = snapshot({
+		session: { ...session, revision: 3, modelSettings: { modelKey: "openai/gpt-5" } },
+		conversationRevision: 2,
+	});
+
+	it("takes newer conversation entries without moving the session document back", () => {
+		const incoming = snapshot({
+			session: { ...session, revision: 2, modelSettings: { modelKey: "agy/opus" } },
+			conversationRevision: 4,
+		});
+
+		expect(adoptTeamSessionSnapshot(current, incoming)).toEqual({ ...incoming, session: current.session });
+	});
+
+	it("rejects a snapshot that trails on both revisions", () => {
+		const incoming = snapshot({ session: { ...session, revision: 2 }, conversationRevision: 1 });
+
+		expect(adoptTeamSessionSnapshot(current, incoming)).toBeUndefined();
+	});
+
+	it("adopts a newer session document as a whole", () => {
+		const incoming = snapshot({ session: { ...session, revision: 4 }, conversationRevision: 1 });
+
+		expect(adoptTeamSessionSnapshot(current, incoming)).toBe(incoming);
+		expect(adoptTeamSessionSnapshot(undefined, incoming)).toBe(incoming);
 	});
 });
 
@@ -2011,5 +2086,53 @@ describe("team timeline persisted base", () => {
 		expect(streamingItems).not.toEqual(completedItems); // 流差异必须呈现
 		expect(streamingItems.find((item) => item.id === "live-turn")).toBeDefined();
 		expect(completedItems.find((item) => item.id === "live-turn")).toBeDefined();
+	});
+});
+
+describe("team timeline identity while streaming", () => {
+	const labels = { delegation: (from: string, to: string) => `${from} -> ${to}`, unknownMember: "Unknown" };
+	const persisted = snapshot({
+		messages: [
+			userMessage("prompt-1", "request-1", "First", 1),
+			agentMessage("result-1", "request-1", "leader", "First answer", 2),
+		],
+	});
+
+	it("keeps persisted rows as the same objects while a new reply streams", () => {
+		const project = (streams: Parameters<typeof projectTeamConversationTimeline>[0]["streams"]) =>
+			projectTeamConversationTimeline({
+				snapshot: persisted,
+				pending: undefined,
+				streams,
+				members: [member],
+				labels,
+			});
+		const first = reduceTeamStreamState({}, streamEvent("live", 1, "Sec", "leader", "request-2"));
+		const second = reduceTeamStreamState(first, streamEvent("live", 2, "ond", "leader", "request-2"));
+
+		const before = project(first);
+		const after = reuseUnchangedTimelineItems(before, project(second));
+
+		expect(after).not.toBe(before);
+		const persistedIds = new Set(["prompt-1", "result-1"]);
+		const persistedRows = after.filter((entry) => persistedIds.has(entry.id));
+		expect(persistedRows).toHaveLength(2);
+		for (const item of persistedRows) {
+			expect(item).toBe(before.find((entry) => entry.id === item.id));
+		}
+		const live = after.find((item) => item.kind === "agent" && item.phase === "streaming");
+		expect(live).not.toBe(before.find((item) => item.id === live?.id));
+	});
+
+	it("returns the previous array when nothing changed", () => {
+		const items = projectTeamConversationTimeline({
+			snapshot: persisted,
+			pending: undefined,
+			streams: {},
+			members: [member],
+			labels,
+		});
+		const again = items.map((item) => ({ ...item }));
+		expect(reuseUnchangedTimelineItems(items, again)).toBe(items);
 	});
 });

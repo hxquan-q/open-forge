@@ -1,4 +1,8 @@
-import type { DesktopTeamSessionSnapshot } from "@preload/api-types/team-conversation-display";
+// Modified by The Open Forge contributors.
+import type {
+	DesktopTeamSessionSnapshot,
+	DesktopTeamSessionStreamEvent,
+} from "@preload/api-types/team-conversation-display";
 import { useAgentAvatarResolver } from "@shared/agent-teams/agent-avatar";
 import { useLocalizedAgentTeamDocument } from "@shared/agent-teams/agent-team-localization";
 import { agentDisplayName, teamDisplayName } from "@shared/agent-teams/agent-team-presentation";
@@ -17,12 +21,23 @@ import {
 } from "@shared/lib/input-tokens";
 import { persistBase64Images } from "@shared/lib/persist-input-images";
 import { pathBasename } from "@shared/lib/utils";
-import { reasoningByModelAtom, selectedModelAtom } from "@shared/store/atoms";
+import {
+	aiEditTargetAtom,
+	aiEditTargetFromToolCall,
+	aiTerminalCommandFromToolCall,
+	aiTerminalOutputFromResult,
+	aiTerminalTeamKey,
+	type ChatConversationItem,
+	markAiTerminalEntryDone,
+	pushAiTerminalEntry,
+	reasoningByModelAtom,
+	selectedModelAtom,
+} from "@shared/store/atoms";
 import { createActivityWorkspace } from "@shared/workspace/activity-workspace";
 import type { AgentTeamDocument, TeamSessionListItem } from "@vetta/agent-team";
 import type { PromptAttachmentRef, SessionExecutionMode } from "@vetta/runtime-core";
 import type { ConversationScenario } from "@vetta-org/plugin-sdk";
-import { useAtomValue } from "jotai";
+import { getDefaultStore, useAtomValue } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useTranslation } from "react-i18next";
 import { resolveSessionContextComposition } from "../../services/context-composition-cache";
@@ -38,17 +53,18 @@ import {
 	claimTeamSessionHandoff,
 	clearTeamSessionHandoff,
 	peekTeamSessionHandoff,
-	releaseTeamSessionHandoff,
 	type TeamSessionHandoff,
 	type TeamSessionSendHandoff,
 } from "./team-session-handoff";
 import { projectMemberUsage, projectTeamSessionProgress, type TeamMemberUsage } from "./team-session-progress";
 import {
+	adoptTeamSessionSnapshot,
 	computeTeamTimelineBase,
 	placeTeamErrorInTimeline,
 	projectTeamConversationTimeline,
 	reduceTeamStreamState,
 	resolveTeamMembers,
+	reuseUnchangedTimelineItems,
 	type TeamAttachmentViewModel,
 	type TeamChatActions,
 	type TeamChatStatus,
@@ -101,10 +117,13 @@ export function useTeamChatModel(
 	const [status, setStatus] = useState<TeamChatStatus>("loading");
 	const [, startTeamTransition] = useTransition();
 	const [error, setError] = useState<TeamDisplayError>();
+	const [failedHandoffSessionId, setFailedHandoffSessionId] = useState<string | null>(null);
 	const [contextUsages, setContextUsages] = useState<
 		Readonly<Record<string, NonNullable<TeamChatViewModel["contextUsage"]>>>
 	>({});
 	const [compactingByRuntime, setCompactingByRuntime] = useState<Readonly<Record<string, boolean>>>({});
+	const tRef = useRef(t);
+	tRef.current = t;
 	const sessionRef = useRef(session);
 	sessionRef.current = session;
 	const snapshotRef = useRef(snapshot);
@@ -120,6 +139,9 @@ export function useTeamChatModel(
 	const streamsRef = useRef<TeamStreamState>({});
 	pendingRef.current = pending;
 	const routeHandoff = preferredSessionId ? peekTeamSessionHandoff(preferredSessionId) : undefined;
+	const handoffFailed = Boolean(preferredSessionId && failedHandoffSessionId === preferredSessionId);
+	const handoffFailedRef = useRef(handoffFailed);
+	handoffFailedRef.current = handoffFailed;
 	// 发往会话创建的是原始文档；本地化后的只用于渲染。
 	const handoffDocument = routeHandoff?.document ?? document;
 	const displayDocument = useLocalizedAgentTeamDocument(handoffDocument);
@@ -320,6 +342,8 @@ export function useTeamChatModel(
 					modelKey,
 					...(reasoning ? { reasoning } : {}),
 				});
+				// Stream events judge staleness against the ref; it must see the switch before the next render.
+				snapshotRef.current = next;
 				setSnapshot(next);
 			} catch (cause) {
 				setError({ message: errorMessage(cause) });
@@ -346,12 +370,65 @@ export function useTeamChatModel(
 		if (!session?.id) return;
 		let mounted = true;
 		let unsubscribe: (() => void) | undefined;
+		// Token deltas are applied to the ref at once but published to React at most once per
+		// TEAM_STREAM_FLUSH_MS, like the single-agent chat. The first delta after a quiet period
+		// publishes immediately so a reply starts without delay; every other event publishes now.
+		let streamsFlushTimer: number | undefined;
+		let lastStreamsFlushAt = Number.NEGATIVE_INFINITY;
+		const flushStreams = (): void => {
+			if (streamsFlushTimer !== undefined) {
+				window.clearTimeout(streamsFlushTimer);
+				streamsFlushTimer = undefined;
+			}
+			lastStreamsFlushAt = performance.now();
+			setStreams(streamsRef.current);
+		};
+		const throttleStreamsFlush = (): void => {
+			if (streamsFlushTimer !== undefined) return;
+			const wait = lastStreamsFlushAt + TEAM_STREAM_FLUSH_MS - performance.now();
+			if (wait <= 0) flushStreams();
+			else streamsFlushTimer = window.setTimeout(flushStreams, wait);
+		};
 		const subscription = window.vetta.agentTeams.subscribe(session.id, (event) => {
 			const eventSessionId =
 				event.type === "session-snapshot" || event.type === "session-updated"
 					? event.teamSessionId
 					: event.conversationId;
+			// 团队终端条目的 end 结算先于挂载/会话闸门（BUG-0157）：键自带会话前缀、
+			// 惰性提取，不写聊天状态——卸载或切走后旧成员命令仍要落定，不永久挂
+			// 「执行中」。result 提前取局部：闭包内不保留联合窄化。
+			if (event.type === "desktop.team-tool-execution" && event.event.type === "end") {
+				const endResult = event.event.result;
+				markAiTerminalEntryDone(
+					getDefaultStore(),
+					aiTerminalTeamKey(event.conversationId, event.event.toolCallId),
+					() => aiTerminalOutputFromResult(endResult),
+				);
+			}
 			if (!mounted || eventSessionId !== session.id) return;
+			// 演示定稿：成员的写类工具一发起就更新全局「AI 正在编辑的文件」，文件页签
+			// 热跟随（与普通会话的 useSessionEventController 同一 atom，跨宿主形态生效）。
+			if (event.type === "desktop.team-tool-execution" && event.event.type === "start") {
+				const editTarget = aiEditTargetFromToolCall(
+					event.event.toolName,
+					event.event.args,
+					sessionRef.current?.cwd ?? null,
+					Date.now(),
+				);
+				if (editTarget) getDefaultStore().set(aiEditTargetAtom, editTarget);
+				// 演示定稿：shell 命令投屏（与普通会话同一 feed；key 加会话前缀防跨会话撞键）。
+				const terminalCommand = aiTerminalCommandFromToolCall(event.event.toolName, event.event.args);
+				if (terminalCommand) {
+					pushAiTerminalEntry(getDefaultStore(), {
+						command: terminalCommand,
+						key: aiTerminalTeamKey(event.conversationId, event.event.toolCallId),
+						running: true,
+						at: Date.now(),
+						cwd: sessionRef.current?.cwd ?? null,
+					});
+				}
+			}
+			// 终端条目的 end 结算已提升到闸门之前（见订阅回调顶部），此处只承载聊天态。
 			// session-updated 用快照的 messages 把已落盘的 turn 从流里裁掉。这个裁剪
 			// 必须和快照的采纳同进同退：快照因版本过旧被拒时若照裁不误，这条回复就从
 			// 流和快照两边同时消失（页面重进才恢复）。
@@ -360,18 +437,15 @@ export function useTeamChatModel(
 			let staleUpdatePrune = false;
 			if (event.type === "session-snapshot" || event.type === "session-updated") {
 				const current = snapshotRef.current;
-				const titleChanged = event.snapshot.session.title !== current?.session.title;
-				const stale =
-					!!current &&
-					event.snapshot.session.revision <= current.session.revision &&
-					event.snapshot.conversationRevision < current.conversationRevision;
-				staleUpdatePrune = stale && event.type === "session-updated";
+				const adopted = adoptTeamSessionSnapshot(current, event.snapshot);
+				staleUpdatePrune = !adopted && event.type === "session-updated";
 				setContextUsages((cur) => ({ ...cur, ...readSnapshotContextUsages(event.snapshot) }));
-				if (!stale) {
-					snapshotRef.current = event.snapshot;
-					setSnapshot(event.snapshot);
+				if (adopted) {
+					const titleChanged = adopted.session.title !== current?.session.title;
+					snapshotRef.current = adopted;
+					setSnapshot(adopted);
 					if (titleChanged) {
-						setSessions((current) => withTeamChatSnapshot(current, event.snapshot));
+						setSessions((current) => withTeamChatSnapshot(current, adopted));
 						notifyTeamSessionsChanged(teamId);
 					}
 				}
@@ -409,7 +483,11 @@ export function useTeamChatModel(
 			}
 			const nextStreams = staleUpdatePrune ? streamsRef.current : reduceTeamStreamState(streamsRef.current, event);
 			streamsRef.current = nextStreams;
-			setStreams(nextStreams);
+			if (isTeamStreamDelta(event)) {
+				throttleStreamsFlush();
+			} else {
+				flushStreams();
+			}
 			const hasRunningTurn = Object.values(nextStreams).some((turn) => turn.message.phase === "streaming");
 			if (
 				event.type === "conversation.agent-message-event" ||
@@ -423,7 +501,11 @@ export function useTeamChatModel(
 				setStatus(pendingRef.current ? "sending" : "ready");
 			} else if (event.type === "conversation.agent-message-discard") {
 				if (event.reason === "failed") {
-					setError({ message: event.error ?? t("chat.failed"), turnId: event.turnId, authorId: event.author.id });
+					setError({
+						message: event.error ?? tRef.current("chat.failed"),
+						turnId: event.turnId,
+						authorId: event.author.id,
+					});
 					setStatus("error");
 				} else if (event.reason === "aborted") {
 					setStatus("ready");
@@ -444,9 +526,12 @@ export function useTeamChatModel(
 			});
 		return () => {
 			mounted = false;
+			if (streamsFlushTimer !== undefined) window.clearTimeout(streamsFlushTimer);
 			unsubscribe?.();
 		};
-	}, [session?.id, t, teamId]);
+		// t 走 ref：订阅存续期内不能因无关重渲染重建——cleanup 会连根拔掉待发的
+		// 节流计时器，已收进 streamsRef 的 delta 将永远不再发布。
+	}, [session?.id, teamId]);
 
 	const setExecutionMode = useCallback(
 		async (mode: SessionExecutionMode) => {
@@ -520,8 +605,11 @@ export function useTeamChatModel(
 		],
 	);
 	const stagedPending = useMemo(
-		() => (routeHandoff ? pendingRequestFromHandoff(routeHandoff, team?.leaderMemberId ?? "leader") : undefined),
-		[routeHandoff, team?.leaderMemberId],
+		() =>
+			routeHandoff && !handoffFailed
+				? pendingRequestFromHandoff(routeHandoff, team?.leaderMemberId ?? "leader")
+				: undefined,
+		[handoffFailed, routeHandoff, team?.leaderMemberId],
 	);
 	const visiblePending = pending ?? stagedPending;
 	const fallbackPendingTargetId = session?.leaderMemberId ?? visiblePending?.leaderMemberId ?? team?.leaderMemberId;
@@ -546,8 +634,12 @@ export function useTeamChatModel(
 	// 持久侧投影基座只依赖 snapshot 与成员视图：流式 delta 期间 streams 变化不再
 	// 触发 O(会话规模) 的持久项视图模型重建（coordination 投影/成员会话投影/排序）。
 	const timelineBase = useMemo(() => computeTeamTimelineBase(snapshot, memberViewId), [snapshot, memberViewId]);
-	const feedItems = useMemo(
-		() =>
+	// 行级 memo 与高度缓存依赖对象身份：流式帧之间未变的行沿用上一份投影的对象，
+	// 全部未变时数组本身也是同一份，整段 feed 跳过重渲染。
+	const previousFeedItemsRef = useRef<ChatConversationItem[]>([]);
+	const feedItems = useMemo(() => {
+		const next = reuseUnchangedTimelineItems(
+			previousFeedItemsRef.current,
 			placeTeamErrorInTimeline(
 				projectTeamConversationTimeline({
 					snapshot,
@@ -564,19 +656,21 @@ export function useTeamChatModel(
 				error,
 				session?.leaderMemberId ?? team?.leaderMemberId ?? "leader",
 			),
-		[
-			error,
-			memberViewId,
-			members,
-			session?.leaderMemberId,
-			snapshot,
-			streams,
-			t,
-			team?.leaderMemberId,
-			timelineBase,
-			visiblePending,
-		],
-	);
+		);
+		previousFeedItemsRef.current = next;
+		return next;
+	}, [
+		error,
+		memberViewId,
+		members,
+		session?.leaderMemberId,
+		snapshot,
+		streams,
+		t,
+		team?.leaderMemberId,
+		timelineBase,
+		visiblePending,
+	]);
 
 	// 阶段条只出现在团队全景：成员视图本身就是明细，且条内点成员会再次进入成员视图。
 	const leaderMemberId = session?.leaderMemberId ?? team?.leaderMemberId;
@@ -669,9 +763,16 @@ export function useTeamChatModel(
 		) => {
 			const handoff = typeof handoffOrBehavior === "string" ? undefined : handoffOrBehavior;
 			const streamingBehavior = typeof handoffOrBehavior === "string" ? handoffOrBehavior : explicitBehavior;
+			const retryHandoff =
+				!handoff && !session && handoffFailedRef.current && preferredSessionId
+					? peekTeamSessionHandoff(preferredSessionId)
+					: undefined;
 			const activeHandoff =
-				handoff ?? (!session && preferredSessionId ? claimTeamSessionHandoff(preferredSessionId) : undefined);
-			const draftText = (activeHandoff?.text ?? draft).trim();
+				handoff ??
+				retryHandoff ??
+				(!session && preferredSessionId ? claimTeamSessionHandoff(preferredSessionId) : undefined);
+			const manualHandoffRetry = retryHandoff !== undefined;
+			const draftText = (manualHandoffRetry ? draft : (activeHandoff?.text ?? draft)).trim();
 			const attempt = {
 				teamId,
 				teamSessionId: session?.id,
@@ -697,21 +798,25 @@ export function useTeamChatModel(
 				return;
 			}
 			const text = draftText;
-			const requestId = activeHandoff?.requestId ?? crypto.randomUUID();
-			const sentAttachments = activeHandoff
-				? activeHandoff.attachments.map((attachment) => ({
-						path: attachment.path,
-						name: pathBasename(attachment.path),
-						kind: attachment.kind === "image" ? ("image" as const) : ("file" as const),
-					}))
-				: attachments;
+			const requestId = manualHandoffRetry ? crypto.randomUUID() : (activeHandoff?.requestId ?? crypto.randomUUID());
+			const sentAttachments = manualHandoffRetry
+				? attachments
+				: activeHandoff
+					? activeHandoff.attachments.map((attachment) => ({
+							path: attachment.path,
+							name: pathBasename(attachment.path),
+							kind: attachment.kind === "image" ? ("image" as const) : ("file" as const),
+						}))
+					: attachments;
 			const sentMemberMentions = projectMemberMentionsToTrimmedText(
-				activeHandoff?.text ?? draft,
+				manualHandoffRetry ? draft : (activeHandoff?.text ?? draft),
 				text,
-				activeHandoff?.memberMentions ?? memberMentions,
+				manualHandoffRetry ? memberMentions : (activeHandoff?.memberMentions ?? memberMentions),
 			);
 			const targetMemberIds = [...new Set(sentMemberMentions.map((mention) => mention.participantId))];
-			const promptAttachments = activeHandoff?.attachments ?? attachments.map(toPromptAttachment);
+			const promptAttachments = manualHandoffRetry
+				? attachments.map(toPromptAttachment)
+				: (activeHandoff?.attachments ?? attachments.map(toPromptAttachment));
 			const requestModelKey = activeHandoff?.modelKey ?? effectiveModelKey;
 			const requestReasoning = activeHandoff?.reasoning ?? effectiveReasoning;
 			const nextPending = {
@@ -722,11 +827,12 @@ export function useTeamChatModel(
 				targetMemberIds,
 				memberMentions: sentMemberMentions,
 				leaderMemberId: session?.leaderMemberId ?? team?.leaderMemberId ?? "leader",
-				timestamp: activeHandoff?.timestamp ?? Date.now(),
+				timestamp: manualHandoffRetry ? Date.now() : (activeHandoff?.timestamp ?? Date.now()),
 			};
 			pendingRef.current = nextPending;
 			inFlightRequestIds.current.add(requestId);
 			setPending(nextPending);
+			if (manualHandoffRetry) setFailedHandoffSessionId(null);
 			setStatus("sending");
 			setError(undefined);
 			setFailedMemberIds(new Set());
@@ -759,9 +865,11 @@ export function useTeamChatModel(
 				reasoning: requestReasoning,
 			});
 			let activeSessionId = session?.id;
+			let loaded: Awaited<ReturnType<typeof createReservedTeamChatSession>> | undefined;
+			let handoffSessionCreated = false;
 			try {
 				if (activeHandoff) await waitForCommittedPaint();
-				let loaded = session
+				loaded = session
 					? undefined
 					: activeHandoff
 						? await createReservedTeamChatSession({
@@ -772,6 +880,7 @@ export function useTeamChatModel(
 								...(activeHandoff.workspace ? { workspace: activeHandoff.workspace } : {}),
 							})
 						: await (sessionCreationRef.current ?? createTeamChatSession(teamId, document, sessions));
+				handoffSessionCreated = Boolean(activeHandoff && loaded);
 				// 新会话页的模型选择只随 handoff 传过来，不写全局偏好。必须在快照提交前把它
 				// 落进会话：否则“未配置会话取全局默认”的兜底会写入可能已失效的全局模型，而
 				// 委派任务不带 modelKey、只认 session.modelSettings。
@@ -809,13 +918,7 @@ export function useTeamChatModel(
 					...(requestReasoning ? { reasoning: requestReasoning } : {}),
 					...(streamingBehavior ? { streamingBehavior } : {}),
 				});
-				setSnapshot((current) =>
-					!current ||
-					next.session.revision > current.session.revision ||
-					next.conversationRevision >= current.conversationRevision
-						? next
-						: current,
-				);
+				setSnapshot((current) => adoptTeamSessionSnapshot(current, next) ?? current);
 				setSessions((current) => withTeamChatSnapshot(current, next));
 				setContextUsages((current) => ({ ...current, ...readSnapshotContextUsages(next) }));
 				setError(undefined);
@@ -837,7 +940,22 @@ export function useTeamChatModel(
 					});
 				}
 			} catch (cause) {
-				if (activeHandoff && !activeSessionId) releaseTeamSessionHandoff(activeHandoff.sessionId);
+				// 创建失败的 handoff 保持已领取，不 release 重武装：release 会让下面的
+				// 失败回填（草稿/附件/提及）重建 send → handoff effect 立即重领重发，
+				// 确定性失败时形成无限重试风暴（BUG-0164：实测 150ms 内重试上千次）。
+				// 草稿已回填输入框，由用户修正后手动重发。
+				if (activeHandoff && !handoffSessionCreated) {
+					setFailedHandoffSessionId(activeHandoff.sessionId);
+				} else if (activeHandoff && loaded && !session && peekTeamSessionHandoff(activeHandoff.sessionId)) {
+					loadedSessionRef.current = { teamId, sessionId: loaded.snapshot.session.id };
+					if (loaded.document) setDocument(loaded.document);
+					snapshotRef.current = loaded.snapshot;
+					setSnapshot(loaded.snapshot);
+					setContextUsages(readSnapshotContextUsages(loaded.snapshot));
+					setSessions(loaded.sessions);
+					notifyTeamSessionsChanged(teamId);
+					clearTeamSessionHandoff(activeHandoff.sessionId);
+				}
 				console.error("[agent-team] send-message IPC failed", {
 					teamId,
 					teamSessionId: activeSessionId,
@@ -1001,7 +1119,7 @@ export function useTeamChatModel(
 		() => ({
 			feedKey,
 			title: team ? teamDisplayName(team, t) : t("teams.title"),
-			status: routeHandoff && !session ? "sending" : status,
+			status: routeHandoff && !session && visiblePending ? "sending" : status,
 			draft,
 			draftMemberMentions: memberMentions,
 			history,
@@ -1175,4 +1293,15 @@ function resolveTeamContextUsage(
 		? resolveSessionContextComposition(runtime.sessionPath, usage.composition)
 		: usage.composition;
 	return composition && !usage.composition ? { ...usage, composition } : usage;
+}
+
+const TEAM_STREAM_FLUSH_MS = 100;
+
+function isTeamStreamDelta(event: DesktopTeamSessionStreamEvent): boolean {
+	return (
+		event.type === "conversation.agent-message-event" &&
+		(event.event.type === "text_delta" ||
+			event.event.type === "thinking_delta" ||
+			event.event.type === "toolcall_delta")
+	);
 }

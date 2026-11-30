@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type {
 	DesktopMcpElicitationRequest,
 	DesktopMcpTask,
@@ -9,14 +10,22 @@ import type { CodingAgentPlanReviewRequest } from "@vetta/coding-agent/function-
 import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BROWSER_ELEMENT_PICKER_TOGGLE_EVENT } from "@/shared/browser-tab-ipc";
-import { FILE_EDITOR_SAVE_EVENT } from "@/shared/shortcuts";
+import { FILE_EDITOR_SAVE_EVENT, SPACE_SHORTCUT_ACTIONS } from "@/shared/shortcuts";
 import { loadNewSessionPage } from "../domains/conversation/components/loadNewSessionPage";
 import { useAppInit } from "../domains/conversation/hooks/useAppInit";
 import { useSessionManager } from "../domains/conversation/hooks/useSessionManager";
+import { useDesktopNotificationSound } from "../domains/message/hooks/useDesktopNotificationSound";
 import { useNotificationInit } from "../domains/message/hooks/useNotificationInit";
 import { useProjectActions } from "../domains/project/hooks/useProjects";
+import {
+	decodeRouteValue,
+	rememberSpaceLocation,
+	useSpaceNavigation,
+} from "../domains/project/hooks/useSpaceNavigation";
+import { useAttentionSessionsSync } from "../shared/hooks/useAttentionSessionsSync";
 import { useModelCatalogSync } from "../shared/hooks/useModelCatalogSync";
 import { useNarrowScreen } from "../shared/hooks/useNarrowScreen";
+import { usePendingInteractionsSync } from "../shared/hooks/usePendingInteractionsSync";
 import { useRunningSessionsSync } from "../shared/hooks/useRunningSessionsSync";
 import { useGlobalShortcuts } from "../shared/hooks/useShortcuts";
 import { useUpdaterInit } from "../shared/hooks/useUpdaterInit";
@@ -24,6 +33,7 @@ import { i18n } from "../shared/i18n";
 import {
 	activeSessionAtom,
 	appshotAttachmentAtom,
+	automationSessionLinksAtom,
 	commandMenuOpenAtom,
 	defaultConversationCwdAtom,
 	fileEditorHasUnsavedChangesAtom,
@@ -38,14 +48,17 @@ import {
 	pendingSessionOpenAtom,
 	projectsAtom,
 	sandboxPermissionDrawerAtom,
-	scheduledSessionPathsAtom,
 	sidebarCollapsedAtom,
 	sidebarWidthAtom,
 } from "../shared/store/atoms";
+import { recordRecentSessionVisitAtom } from "../shared/store/recent-sessions-atoms";
+import { MAIN_SPACE, spacesAtom } from "../shared/store/spaces";
 import { showToast } from "../shared/store/toast-atoms";
 import { shouldShowChatRoutePending } from "./chat-route-pending";
 import { syncPendingInteractions } from "./pending-interaction-sync";
 import type { RootLayoutModel } from "./types";
+import { useActiveTeamSessionContext } from "./useActiveTeamSessionContext";
+import { useCodingSessionLayout } from "./useCodingSessionLayout";
 import { useLastSessionRestore } from "./useLastSessionRestore";
 
 export function useRootLayoutModel(): RootLayoutModel {
@@ -103,17 +116,41 @@ export function useRootLayoutModel(): RootLayoutModel {
 	// 云会话生命周期已上移到 App 根部的 <CloudAuthBoot />（lite 构建不挂载）
 	useAppInit();
 	useNotificationInit();
+	useDesktopNotificationSound();
 	useUpdaterInit();
+	// 演示定稿：code 模式会话自动收左栏、开右栏；切回普通会话展开左栏（档位边沿生效）。
+	useCodingSessionLayout();
+	// 团队会话语境跟踪（BUG-0187）：computer-use 授权页据此把授权主体解析到团队会话。
+	useActiveTeamSessionContext();
 	// 模型目录保鲜：focus / 切回可见时按 TTL 重拉，服务端增删模型无需重启应用。
 	useModelCatalogSync();
 	// 全局 running-sessions 订阅必须挂在始终挂载的 App 上：它是 streaming 状态真值
 	// 来源之一，挂在会被卸载的 Sidebar 上会在卸载期间丢 RUNNING_CHANGED 事件。
 	useRunningSessionsSync();
+	const recordRecentSessionVisit = useSetAtom(recordRecentSessionVisitAtom);
+	// 「需要回来看的会话」与 Dock 角标共用一份主进程真值；与待处理列表一样必须
+	// 挂在常驻根组件上，窗口重载期间丢的事件靠快照收敛。
+	useAttentionSessionsSync();
+	usePendingInteractionsSync();
 	// 队列的出队/续发已收归主进程 kernel（ADR-0060）：followUp 在 turn 自然停止点
 	// 接力消费，renderer 不再需要全局出队调度器。
 	// 会话打开/发送的唯一挂载点。ChatPage 与新会话页走模块级 ref，避免再挂一份。
-	const { openSession, sendMessage } = useSessionManager();
-	const sessionRestoreState = useLastSessionRestore(currentPath, openSession);
+	const { openSession } = useSessionManager();
+	const sessionRestoreState = useLastSessionRestore(currentPath);
+	const switchSpace = useSpaceNavigation();
+	const activePath = activeSession?.sessionPath;
+	const activeCwd = activeSession?.cwd;
+	// 记住每个空间最后停留的位置：切走再切回时回到原会话/项目页。
+	// 团队会话归属 Allstar 版块，不参与空间位置记忆（ADR-0156）。
+	useEffect(() => {
+		if (!defaultConversationCwd) return;
+		const store = getDefaultStore();
+		if (currentPath === "/" && activePath && activeCwd) {
+			rememberSpaceLocation(store, { kind: "conversation", path: activePath, cwd: activeCwd });
+		} else if (currentPath.startsWith("/project/")) {
+			rememberSpaceLocation(store, { kind: "project", cwd: decodeRouteValue(currentPath.slice(9)) });
+		}
+	}, [activeCwd, activePath, currentPath, defaultConversationCwd]);
 
 	useEffect(() => {
 		if (!hasUnsavedFileChanges) return;
@@ -163,10 +200,12 @@ export function useRootLayoutModel(): RootLayoutModel {
 
 	// 上报「聊天页当前所在 session」给主进程：仅在聊天路由 "/" 且有 activeSession
 	// 时报其 sessionPath，否则 null。主进程据此 + 窗口聚焦态做系统通知抑制判定。
+	// 同一时机记一次「最近打开」：命令面板据此把打开过的会话排在前面。
 	useEffect(() => {
 		const sessionPath = currentPath === "/" ? activeSession?.sessionPath || null : null;
 		void window.vetta.notification.setForegroundSession(sessionPath);
-	}, [currentPath, activeSession]);
+		if (sessionPath) recordRecentSessionVisit(sessionPath);
+	}, [currentPath, activeSession, recordRecentSessionVisit]);
 
 	// 点击系统通知 → 主进程已前台化窗口，这里把对应 session 打开并路由到聊天页。
 	useEffect(() => {
@@ -176,23 +215,6 @@ export function useRootLayoutModel(): RootLayoutModel {
 			}
 		});
 	}, [openSession]);
-
-	// 快捷面板回车 → 主进程已据 postSendBehavior 处理窗口聚焦，这里在默认「对话」目录下
-	// 新建会话并直接发送 prompt（复用通知路由同款 openSession + sendMessage）。
-	useEffect(() => {
-		return window.vetta.quickPanel.onRunPrompt(({ text }) => {
-			const cwd = defaultConversationCwd;
-			if (!cwd || !text.trim()) return;
-			void (async () => {
-				try {
-					await openSession(cwd);
-					await sendMessage(text);
-				} catch (error) {
-					console.warn("[RootLayout] quick panel run prompt failed", error);
-				}
-			})();
-		});
-	}, [openSession, sendMessage, defaultConversationCwd]);
 
 	useEffect(() => {
 		const store = getDefaultStore();
@@ -394,26 +416,42 @@ export function useRootLayoutModel(): RootLayoutModel {
 	// 调度任务（自动化）"立即执行"时，session 在 main 进程已经建好，但 JSONL
 	// 要等 assistant 首个回复才落盘。这里订阅 task.started，乐观地把 session
 	// 插入 sidebar，避免必须等 agent 跑完才出现的延迟。
-	const setScheduledSessionPaths = useSetAtom(scheduledSessionPathsAtom);
+	const setAutomationSessionLinks = useSetAtom(automationSessionLinksAtom);
 	useEffect(() => {
-		// 启动时拉取已有定时 session 路径，供侧栏识别并挂图标。
-		void window.vetta.scheduler.getScheduledSessionPaths().then((paths) => {
-			setScheduledSessionPaths(new Set(paths));
-		});
+		// 会话与自动化的归属由主进程按执行记录与任务配置算出；任务或记录变化后整体重拉，
+		// 保证会话组、换绑后的旧会话、被删除的会话都与主进程一致。
+		const refreshLinks = (): void => {
+			void window.vetta.scheduler.getSessionLinks().then((links) => {
+				setAutomationSessionLinks(new Map(links.map((link) => [link.sessionPath, link])));
+			});
+		};
+		refreshLinks();
 		return window.vetta.scheduler.onTaskEvent((event) => {
-			if (event.type !== "task.started") return;
-			if (!event.sessionPath || !event.cwd) return;
-			setScheduledSessionPaths((prev) => new Set(prev).add(event.sessionPath));
-			ensureLocalSession(event.cwd, {
+			if (event.type !== "task.started") {
+				refreshLinks();
+				return;
+			}
+			if (!event.sessionPath || !event.listCwd) return;
+			setAutomationSessionLinks((prev) => {
+				const next = new Map(prev);
+				next.set(event.sessionPath, {
+					sessionPath: event.sessionPath,
+					taskId: event.taskId,
+					taskName: event.taskName,
+					mode: event.mode,
+				});
+				return next;
+			});
+			ensureLocalSession(event.listCwd, {
 				id: event.sessionId,
 				path: event.sessionPath,
-				cwd: event.cwd,
+				cwd: event.listCwd,
 				name: event.sessionName,
 				firstMessage: event.firstMessage,
 				modifiedAt: Date.now(),
 			});
 		});
-	}, [ensureLocalSession, setScheduledSessionPaths]);
+	}, [ensureLocalSession, setAutomationSessionLinks]);
 
 	// ─── Global keyboard shortcuts ───
 	const projectsRef = useRef(projects);
@@ -425,6 +463,13 @@ export function useRootLayoutModel(): RootLayoutModel {
 	useGlobalShortcuts(
 		useCallback(
 			(actionId: string) => {
+				const spaceIndex = SPACE_SHORTCUT_ACTIONS.findIndex(({ id }) => id === actionId);
+				if (spaceIndex >= 0) {
+					const { spaces } = getDefaultStore().get(spacesAtom);
+					const id = spaceIndex === 0 ? MAIN_SPACE : spaces[spaceIndex - 1]?.id;
+					if (id) void switchSpace(id);
+					return;
+				}
 				switch (actionId) {
 					case "new-session": {
 						// 默认走「对话」项目的 NewSession 页面；若主进程尚未返回 cwd，退回第一个项目。
@@ -446,7 +491,7 @@ export function useRootLayoutModel(): RootLayoutModel {
 						break;
 					}
 					case "open-command-menu": {
-						// 面板内自己绑了一条 mod+k 关闭；能走到这里说明面板是关着的。
+						// 面板内自己绑了一条开关键用于关闭；能走到这里说明面板是关着的。
 						setCommandMenuOpen(true);
 						break;
 					}
@@ -460,7 +505,7 @@ export function useRootLayoutModel(): RootLayoutModel {
 					}
 				}
 			},
-			[openProject, navigate, setCommandMenuOpen],
+			[openProject, navigate, setCommandMenuOpen, switchSpace],
 		),
 	);
 

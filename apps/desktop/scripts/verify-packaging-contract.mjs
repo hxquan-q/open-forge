@@ -81,6 +81,28 @@ export function findDesktopPackagingContractViolations(rootDirectory = repoRoot)
 		violations.push("prepare-pack.js does not verify the pinned Windows sandbox artifacts before packaging");
 	}
 
+	const windowsSandboxActionPath = join(rootDirectory, ".github", "actions", "prepare-windows-sandbox", "action.yml");
+	if (!existsSync(windowsSandboxActionPath)) {
+		violations.push("missing pinned Windows sandbox preparation action");
+	} else {
+		const action = readFileSync(windowsSandboxActionPath, "utf8");
+		for (const required of [
+			"SANDBOX_REPOSITORY: openvetta/codex",
+			"SANDBOX_TAG: vetta-sandbox-v1.0.0",
+			"SANDBOX_COMMIT: 0110b9f41e1c841210dc7019e6da4050f029436c",
+			"SANDBOX_ARCHIVE_SHA256: 67eb456349b56ccda979d650b10745d555ff0bd677e999ce1313c4a357328af5",
+			"--capabilities --json",
+		]) {
+			if (!action.includes(required)) violations.push(`Windows sandbox preparation action is missing ${required}`);
+		}
+	}
+	for (const workflowPath of [".github/workflows/desktop-packaged.yml", ".github/workflows/desktop-release.yml"]) {
+		const workflow = readFileSync(join(rootDirectory, ...workflowPath.split("/")), "utf8");
+		if (!workflow.includes("uses: ./.github/actions/prepare-windows-sandbox")) {
+			violations.push(`${workflowPath} does not stage pinned Windows sandbox artifacts`);
+		}
+	}
+
 	if (
 		!preparePack.includes("assertStagedDependencyPlan(") ||
 		!preparePack.includes("findStagedNodeModulesBlacklistHits(")
@@ -92,6 +114,10 @@ export function findDesktopPackagingContractViolations(rootDirectory = repoRoot)
 	}
 	if (!preparePack.includes("stageDesktopLegalResources(") || !preparePack.includes("DESKTOP_LEGAL_RESOURCE")) {
 		violations.push("prepare-pack.js does not stage the required Desktop LICENSE and NOTICE resources");
+	}
+
+	if (!preparePack.includes('from "./prepare-computer-use.mjs"') || !preparePack.includes("verifyComputerUseBundle(")) {
+		violations.push("Windows packaging must verify and stage the bundled computer-use backend");
 	}
 
 	const remoteHost = readFileSync(

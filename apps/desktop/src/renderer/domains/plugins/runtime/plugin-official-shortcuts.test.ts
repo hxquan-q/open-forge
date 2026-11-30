@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createOfficialShortcutsApi } from "./plugin-official-shortcuts.js";
 
@@ -7,23 +8,12 @@ afterEach(() => {
 
 describe("createOfficialShortcutsApi", () => {
 	it("keeps the action catalog local and routes settings through the capability session", async () => {
-		const settings = {
-			bindings: [],
-			quickPanel: { trigger: "none", postSendBehavior: "foreground" },
-		};
+		const settings = { bindings: [] };
 		const shortcuts = {
 			getSettings: vi.fn().mockResolvedValue(settings),
 			setBinding: vi.fn().mockResolvedValue({ bindings: [] }),
 			resetBinding: vi.fn().mockResolvedValue({ bindings: [], shortcut: "mod+n" }),
 			resetAllBindings: vi.fn().mockResolvedValue({ bindings: [] }),
-			setQuickPanelTrigger: vi.fn().mockResolvedValue({
-				trigger: "mod",
-				postSendBehavior: "foreground",
-			}),
-			setQuickPanelPostSendBehavior: vi.fn().mockResolvedValue({
-				trigger: "mod",
-				postSendBehavior: "background",
-			}),
 		};
 		Object.defineProperty(globalThis, "window", {
 			configurable: true,
@@ -33,10 +23,21 @@ describe("createOfficialShortcutsApi", () => {
 		const api = createOfficialShortcutsApi(assertOfficial, "capability-session");
 
 		expect(api.listAvailableActions()).toEqual([
+			{ id: "switch-space-1", defaultShortcut: "ctrl+1" },
+			{ id: "switch-space-2", defaultShortcut: "ctrl+2" },
+			{ id: "switch-space-3", defaultShortcut: "ctrl+3" },
+			{ id: "switch-space-4", defaultShortcut: "ctrl+4" },
+			{ id: "switch-space-5", defaultShortcut: "ctrl+5" },
+			{ id: "switch-space-6", defaultShortcut: "ctrl+6" },
+			{ id: "switch-space-7", defaultShortcut: "ctrl+7" },
+			{ id: "switch-space-8", defaultShortcut: "ctrl+8" },
+			{ id: "switch-space-9", defaultShortcut: "ctrl+9" },
+			{ id: "computer-use-stop", defaultShortcut: "mod+alt+q" },
+			{ id: "computer-use-recall", defaultShortcut: "mod+alt+v" },
 			{ id: "new-session", defaultShortcut: "mod+n" },
 			{ id: "open-project", defaultShortcut: "mod+o" },
 			{ id: "open-settings", defaultShortcut: "mod+," },
-			{ id: "open-command-menu", defaultShortcut: "mod+k" },
+			{ id: "open-command-menu", defaultShortcut: "mod+t" },
 			{ id: "save-file", defaultShortcut: "mod+s" },
 			{ id: "steer-message", defaultShortcut: "mod+enter" },
 			{ id: "toggle-plan-mode", defaultShortcut: "shift+tab" },
@@ -46,21 +47,11 @@ describe("createOfficialShortcutsApi", () => {
 		await expect(api.setBinding("new-session", "mod+shift+n")).resolves.toEqual({ bindings: [] });
 		await expect(api.resetBinding("new-session")).resolves.toEqual({ bindings: [], shortcut: "mod+n" });
 		await expect(api.resetAllBindings()).resolves.toEqual({ bindings: [] });
-		await expect(api.setQuickPanelTrigger("mod")).resolves.toEqual({
-			trigger: "mod",
-			postSendBehavior: "foreground",
-		});
-		await expect(api.setQuickPanelBehavior("background")).resolves.toEqual({
-			trigger: "mod",
-			postSendBehavior: "background",
-		});
 
-		expect(assertOfficial).toHaveBeenCalledTimes(7);
+		expect(assertOfficial).toHaveBeenCalledTimes(5);
 		expect(shortcuts.getSettings).toHaveBeenCalledWith("capability-session");
 		expect(shortcuts.setBinding).toHaveBeenCalledWith("capability-session", "new-session", "mod+shift+n");
 		expect(shortcuts.resetBinding).toHaveBeenCalledWith("capability-session", "new-session");
 		expect(shortcuts.resetAllBindings).toHaveBeenCalledWith("capability-session");
-		expect(shortcuts.setQuickPanelTrigger).toHaveBeenCalledWith("capability-session", "mod");
-		expect(shortcuts.setQuickPanelPostSendBehavior).toHaveBeenCalledWith("capability-session", "background");
 	});
 });

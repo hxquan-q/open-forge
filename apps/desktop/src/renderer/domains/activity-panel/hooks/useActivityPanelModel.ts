@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { withPluginTabVisibility } from "@domains/plugins/runtime/attached-tabs";
 import type { TabBarItem } from "@shared/components/ui/tab-bar";
 import { useNarrowScreen, useWindowWidth } from "@shared/hooks/useNarrowScreen";
@@ -13,6 +14,7 @@ import {
 	activityPanelWidthModeAtom,
 	activityTabOrderAtom,
 	attachedPluginTabsAtom,
+	codingLayoutActiveAtom,
 	type FloatingActivityTabPlacement,
 	hiddenActivityTabsAtom,
 	resolveActivityPanelWidth,
@@ -36,7 +38,6 @@ import { mergeDockedTabOrder } from "../services/floating-activity-tab";
 import { useActivityTabResidency } from "./useActivityTabResidency";
 import { useFloatingActivityTabs } from "./useFloatingActivityTabs";
 
-const NON_HIDEABLE_TABS = new Set<string>(["file", "knowledge-history"]);
 const EMPTY_FLOATING_TABS: readonly FloatingActivityTabPlacement[] = [];
 
 function toTabBarItem(tab: ResolvedActivityTab): TabBarItem<ActivityTabKey> {
@@ -79,6 +80,7 @@ export function useActivityPanelModel({
 	const sidebarWidth = useAtomValue(sidebarWidthAtom);
 	const maxWidth = activityPanelMaxWidth(windowWidth);
 	const [sidebarCollapsed, setSidebarCollapsed] = useAtom(sidebarCollapsedAtom);
+	const codingLayoutActive = useAtomValue(codingLayoutActiveAtom);
 	const widthCollapsedSidebarRef = useRef<boolean | null>(null);
 	const prevSidebarCollapsedRef = useRef(sidebarCollapsed);
 	const liveWidthRef = useRef(width);
@@ -133,11 +135,12 @@ export function useActivityPanelModel({
 		[resolved.availablePlugins],
 	);
 
-	const definitionById = useMemo(() => {
-		const map = new Map<string, ActivityTabDefinition>();
-		for (const def of definitions) map.set(def.id, def);
+	/** 解析后的可移除性（定义声明 ∪ 插件按工作空间声明的 pinned）。 */
+	const removableById = useMemo(() => {
+		const map = new Map<ActivityTabId, boolean>();
+		for (const tab of resolved.candidates) map.set(tab.id, tab.removable);
 		return map;
-	}, [definitions]);
+	}, [resolved.candidates]);
 	const onTabChange = useCallback(
 		(next: ActivityTabKey) => {
 			setTabByProject((previous) => {
@@ -190,10 +193,12 @@ export function useActivityPanelModel({
 			} else if (widthCollapsedSidebarRef.current !== null) {
 				const restore = widthCollapsedSidebarRef.current;
 				widthCollapsedSidebarRef.current = null;
-				setSidebarCollapsed(restore);
+				// 版块态（code 语境）期间不恢复展开：版块态自身要求左栏收起，此处恢复会把
+				// 刚收起的左栏弹开；离开版块态后左栏状态交给用户手动操作。
+				if (!codingLayoutActive) setSidebarCollapsed(restore);
 			}
 		},
-		[isOpen, setSidebarCollapsed, sidebarCollapsed, sidebarWidth, windowWidth],
+		[isOpen, setSidebarCollapsed, sidebarCollapsed, sidebarWidth, windowWidth, codingLayoutActive],
 	);
 	const onResizeStart = useCallback(() => {
 		liveWidthRef.current = width;
@@ -264,9 +269,21 @@ export function useActivityPanelModel({
 		} else if (widthCollapsedSidebarRef.current !== null) {
 			const restore = widthCollapsedSidebarRef.current;
 			widthCollapsedSidebarRef.current = null;
-			setSidebarCollapsed(restore);
+			// 版块态（code 语境）期间不恢复展开：版块态自身要求左栏收起，此处恢复会把
+			// 刚收起的左栏弹开；离开版块态后左栏状态交给用户手动操作。
+			if (!codingLayoutActive) setSidebarCollapsed(restore);
 		}
-	}, [effectiveWidth, windowWidth, sidebarWidth, isOpen, isResizing, sidebarCollapsed, setSidebarCollapsed, setWidth]);
+	}, [
+		effectiveWidth,
+		windowWidth,
+		sidebarWidth,
+		isOpen,
+		isResizing,
+		sidebarCollapsed,
+		setSidebarCollapsed,
+		setWidth,
+		codingLayoutActive,
+	]);
 
 	const activeTab = useMemo<ActivityTabKey>(() => {
 		if (knowledgeHistory && dockedTabItems.some((item) => item.key === "knowledge-history")) {
@@ -356,9 +373,7 @@ export function useActivityPanelModel({
 
 	const onRemoveTab = useCallback(
 		(key: ActivityTabKey) => {
-			if (NON_HIDEABLE_TABS.has(key)) return;
-			const def = definitionById.get(key);
-			if (def && def.removable === false) return;
+			if (removableById.get(key) === false) return;
 			floating.actions.clearFloatingTab(key);
 
 			// 插件 tab：写显式下栏，回到「+」可添加池（不进 hidden 列表）。
@@ -380,7 +395,7 @@ export function useActivityPanelModel({
 		},
 		[
 			workspaceId,
-			definitionById,
+			removableById,
 			attachedPluginTabsMap,
 			setAttachedPluginTabsMap,
 			hiddenTabsMap,

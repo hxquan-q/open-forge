@@ -2,7 +2,6 @@
 import { builtinModules } from "node:module";
 import { resolve } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
-import { createSentryBuildSetup } from "./sentry-vite";
 import { DEVELOPMENT_WORKSPACE_EXTERNAL, resolveMainBundleExternals } from "./scripts/packaged-native-dependencies.mjs";
 import {
 	resolveSpeechInputBuildConfig,
@@ -39,7 +38,6 @@ export default defineConfig(({ mode }) => {
 			? [DEVELOPMENT_WORKSPACE_EXTERNAL]
 			: [];
 	const sourcemapEnabled = (process.env.VETTA_MAIN_SOURCEMAP ?? env.VETTA_MAIN_SOURCEMAP) === "true";
-	const sentry = createSentryBuildSetup(env, "dist/main");
 
 	// 云服务构建期开关：默认关闭（lite）；只有显式 true 才产出完全体。
 	const cloudEnabled = env.VETTA_CLOUD_ENABLED === "true";
@@ -81,7 +79,7 @@ export default defineConfig(({ mode }) => {
 
 	return {
 		define,
-		plugins: [toolkitSourceAlias(), ...sentry.plugins],
+		plugins: [toolkitSourceAlias()],
 		// prod 主进程走 esbuild minify：dist/main 20.12MB → 15.17MB（-24.6%）。默认会改写
 		// 函数/类名，用户日志里的主进程栈只剩行列号；keepNames 保留具名函数后为
 		// 15.90MB（-20.9%，比纯 minify 多 0.74MB），在体积与可诊断性之间取后者。
@@ -105,9 +103,11 @@ export default defineConfig(({ mode }) => {
 				entry: {
 					index: resolve(process.cwd(), "src/main/main.ts"),
 					// uiohook 宿主 worker 线程独立入口：与 index.js 同目录输出，
-					// 运行时由 quickpanel-trigger.ts 按同目录路径拼接后交给 new Worker()。
+					// 运行时由 uiohook-gestures.ts 按同目录路径拼接后交给 new Worker()。
 					"uiohook-worker": resolve(process.cwd(), "src/main/uiohook-worker.ts"),
 					"session-search-worker": resolve(process.cwd(), "src/main/session-search-worker.ts"),
+					// Host 子进程独立入口（TASK-0464）：ipc/host.ts 按同目录路径 fork。
+					"host-process": resolve(process.cwd(), "src/main/host-process.ts"),
 					...(speechInputBuildConfig.enabled
 						? { "speech-input-host": resolve(process.cwd(), "src/main/speech-input-host.ts") }
 						: {}),
@@ -132,7 +132,7 @@ export default defineConfig(({ mode }) => {
 				],
 			},
 			minify: true,
-			sourcemap: sentry.enabled ? "hidden" : sourcemapEnabled,
+			sourcemap: sourcemapEnabled,
 		},
 	};
 });

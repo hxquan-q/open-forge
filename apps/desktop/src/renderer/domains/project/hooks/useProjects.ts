@@ -1,5 +1,6 @@
 // Modified by The Open Forge contributors.
 import {
+	automationSessionLinksAtom,
 	DEFAULT_CONVERSATION_PROJECT_NAME,
 	defaultConversationCwdAtom,
 	defaultImConversationCwdAtom,
@@ -16,6 +17,7 @@ import {
 	sessionLoadingCwdsAtom,
 	sessionsMapAtom,
 } from "@shared/store/atoms";
+import { assignSpace, selectSpace, spaceOf, spacesAtom } from "@shared/store/spaces";
 import { getDefaultStore, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect, useRef } from "react";
 
@@ -39,7 +41,7 @@ let sessionListSubscribed = false;
  * 插件与 Action 走主进程的 ProjectService 改项目，渲染进程这份快照不会自己发现。
  */
 let projectsChangedSubscribed = false;
-const sessionLoadPromises = new Map<string, Promise<void>>();
+const sessionLoads = new Map<string, { promise: Promise<void>; modeUpdates: Map<string, string> }>();
 
 /**
  * `onSessionsChanged` 每轮对话至少触发 2~3 次（turn 开始 / 结束 / auto-title），
@@ -73,7 +75,8 @@ function sessionListsEqual(a: readonly SessionInfo[], b: readonly SessionInfo[])
 			left.firstMessage !== right.firstMessage ||
 			left.modifiedAt !== right.modifiedAt ||
 			left.cwd !== right.cwd ||
-			left.fileSizeBytes !== right.fileSizeBytes
+			left.fileSizeBytes !== right.fileSizeBytes ||
+			left.agentMode !== right.agentMode
 		) {
 			return false;
 		}
@@ -95,15 +98,16 @@ export function useProjectActions() {
 	const setProjectsInitialized = useSetAtom(projectsInitializedAtom);
 	const setSessionsMap = useSetAtom(sessionsMapAtom);
 	const setSessionLoadingCwds = useSetAtom(sessionLoadingCwdsAtom);
-	const setScheduledSessionPaths = useSetAtom(scheduledSessionPathsAtom);
+	const setAutomationSessionLinks = useSetAtom(automationSessionLinksAtom);
 	const setScheduledRecordsVersion = useSetAtom(scheduledRecordsVersionAtom);
 	const setExpandedProjects = useSetAtom(expandedProjectsAtom);
 	const removePinnedSessions = useSetAtom(removePinnedSessionsAtom);
 
 	const loadSessions = useCallback(
 		(cwd: string): Promise<void> => {
-			const activeLoad = sessionLoadPromises.get(cwd);
-			if (activeLoad) return activeLoad;
+			const activeLoad = sessionLoads.get(cwd);
+			if (activeLoad) return activeLoad.promise;
+			const modeUpdates = new Map<string, string>();
 			setSessionLoadingCwds((prev) => new Set(prev).add(cwd));
 			const loadPromise = window.vetta.session
 				.listSessions(cwd)
@@ -123,8 +127,18 @@ export function useProjectActions() {
 							if (!isUsableFirstMessage(s.firstMessage) && isUsableFirstMessage(known.firstMessage)) {
 								next = { ...next, firstMessage: known.firstMessage };
 							}
+							const agentMode = modeUpdates.get(s.path);
+							if (agentMode) {
+								next = { ...next, agentMode, modifiedAt: Math.max(next.modifiedAt, known.modifiedAt) };
+								modeUpdates.delete(s.path);
+							}
 							return next;
 						});
+						// 请求开始后的明确事件比该列表快照新，即使快照尚不含该行也不能撤销事件。
+						for (const path of modeUpdates.keys()) {
+							const known = prevByPath.get(path);
+							if (known) merged.push(known);
+						}
 						// 内容没变就保持原引用：listSessions 被高频触发时结果往往完全一致，
 						// 换引用会白白唤醒所有 useProjects() 消费者（含 RootLayout 整棵树）。
 						if (sessionListsEqual(prev.get(cwd) ?? [], merged)) return prev;
@@ -132,14 +146,14 @@ export function useProjectActions() {
 					}),
 				)
 				.finally(() => {
-					sessionLoadPromises.delete(cwd);
+					sessionLoads.delete(cwd);
 					setSessionLoadingCwds((prev) => {
 						const next = new Set(prev);
 						next.delete(cwd);
 						return next;
 					});
 				});
-			sessionLoadPromises.set(cwd, loadPromise);
+			sessionLoads.set(cwd, { promise: loadPromise, modeUpdates });
 			return loadPromise;
 		},
 		[setSessionLoadingCwds, setSessionsMap],
@@ -165,6 +179,7 @@ export function useProjectActions() {
 			sessionListSubscribed = true;
 			window.vetta.session.onSessionsChanged(({ cwd, sessionPath, session }) => {
 				if (session && isUsableFirstMessage(session.firstMessage)) {
+					if (session.agentMode) sessionLoads.get(cwd)?.modeUpdates.set(sessionPath, session.agentMode);
 					setSessionsMap((prev) => {
 						const sessions = prev.get(cwd) ?? [];
 						const existingIndex = sessions.findIndex((item) => item.path === sessionPath);
@@ -176,6 +191,8 @@ export function useProjectActions() {
 								cwd: session.cwd,
 								firstMessage: session.firstMessage,
 								modifiedAt: session.modifiedAt,
+								// 档位随载荷透传：增量窗口内 coding 行不误入普通侧栏（BUG-0156）。
+								...(session.agentMode ? { agentMode: session.agentMode } : {}),
 							});
 						} else {
 							const existing = nextSessions[existingIndex];
@@ -185,6 +202,7 @@ export function useProjectActions() {
 									? existing.firstMessage
 									: session.firstMessage,
 								modifiedAt: Math.max(existing.modifiedAt, session.modifiedAt),
+								...(session.agentMode ? { agentMode: session.agentMode } : {}),
 							};
 						}
 						return new Map([...prev, [cwd, nextSessions]]);
@@ -263,12 +281,14 @@ export function useProjectActions() {
 	/** Create a new project directory in workspace and register it; returns resolved cwd. */
 	const createProject = useCallback(
 		async (name: string): Promise<string> => {
+			const spaceId = store.get(spacesAtom).selected;
 			const entry = await window.vetta.project.create({ name });
+			store.set(spacesAtom, (state) => assignSpace(state, { kind: "project", key: entry.path }, spaceId));
 			await refreshProjects();
 			setExpandedProjects((prev) => new Set([...prev, entry.path]));
 			return entry.path;
 		},
-		[refreshProjects, setExpandedProjects],
+		[refreshProjects, setExpandedProjects, store],
 	);
 
 	/**
@@ -276,25 +296,41 @@ export function useProjectActions() {
 	 *
 	 * `path` 既可以是本地绝对路径，也可以是远程项目的 `ssh://<hostId>/<路径>`——
 	 * 两者走同一个服务，校验、授权根登记和变更广播才不会有两套行为。
-	 * `name` 是侧栏显示名（远程选择器里用户起的备注），省略时服务用目录名兜底。
+	 * `name` 是侧栏显示名（远程选择器里用户起的备注），省略时服务用目录名兜底；
+	 * `spaceId` 省略时归入当前选中的工作空间。
 	 */
 	const openProjectPath = useCallback(
-		async (path: string, name?: string): Promise<string> => {
-			await window.vetta.project.open({ path, name: name?.trim() || undefined });
+		async (path: string, options?: { name?: string; spaceId?: string }): Promise<string> => {
+			const spaceId = options?.spaceId ?? store.get(spacesAtom).selected;
+			const config = await window.vetta.config.get();
+			const entry = await window.vetta.project.open({ path, name: options?.name?.trim() || undefined });
+			const resolvedPath = entry.path;
+			// 重新打开已经登记过（含已归档）的项目时跳回它既有的归属空间，
+			// 归属不随这次入口改变；只有新登记的项目才吃进当前空间。
+			const existing = [...config.projects, ...config.archivedProjects].some(
+				(project) => project.path === resolvedPath,
+			);
+			const item = { kind: "project", key: resolvedPath } as const;
+			store.set(spacesAtom, (state) =>
+				existing ? selectSpace(state, spaceOf(state, item)) : assignSpace(state, item, spaceId),
+			);
 			await refreshProjects();
-			setExpandedProjects((prev) => new Set([...prev, path]));
-			await loadSessions(path);
-			return path;
+			setExpandedProjects((prev) => new Set([...prev, resolvedPath]));
+			await loadSessions(resolvedPath);
+			return resolvedPath;
 		},
-		[refreshProjects, setExpandedProjects, loadSessions],
+		[refreshProjects, setExpandedProjects, loadSessions, store],
 	);
 
 	/** Open an existing directory and register it */
 	const openProject = useCallback(async () => {
+		// 选目录的对话框会挡一会儿：归属以点击时所在的空间为准，
+		// 期间切走空间不应把新项目吃进另一个空间。
+		const spaceId = store.get(spacesAtom).selected;
 		const cwd = await window.vetta.dialog.selectFolder();
 		if (!cwd) return null;
-		return openProjectPath(cwd);
-	}, [openProjectPath]);
+		return openProjectPath(cwd, { spaceId });
+	}, [openProjectPath, store]);
 
 	const expandProject = useCallback(
 		(cwd: string) => {
@@ -379,6 +415,9 @@ export function useProjectActions() {
 			await window.vetta.session.deleteAllForCwd(cwd);
 			await window.vetta.project.remove(cwd);
 			await window.vetta.fs.delete(cwd);
+			// 硬删除语义（REQ-0031）：项目目录删除完成后一并清理该项目 AI 工作区；
+			// 归档与仅移除登记不走此路径，工作区保留。
+			await window.vetta.project.deleteCodeWorkspace(cwd);
 			await refreshProjects();
 		},
 		[refreshProjects, store],
@@ -387,19 +426,10 @@ export function useProjectActions() {
 	const deleteSession = useCallback(
 		async (_cwd: string, sessionPath: string) => {
 			await window.vetta.session.delete(sessionPath);
+			// 主删除已确认成功：先摘行与清置顶（本地状态变更不会失败），再做
+			// 关联清理。关联清理失败不回滚、不中断摘行，由返回值区分「已删除但
+			// 部分信息未清理」，调用方据此给出与「删除失败」不同的反馈（BUG-0191）。
 			removePinnedSessions([sessionPath]);
-			// 定时任务 session：同步删掉「自动化」里的执行记录，否则历史列表会残留。
-			if (store.get(scheduledSessionPathsAtom).has(sessionPath)) {
-				await window.vetta.scheduler.deleteRecordsBySession(sessionPath);
-				setScheduledSessionPaths((prev) => {
-					if (!prev.has(sessionPath)) return prev;
-					const next = new Set(prev);
-					next.delete(sessionPath);
-					return next;
-				});
-				// 驱动正在展示的执行历史重新拉取。
-				setScheduledRecordsVersion((v) => v + 1);
-			}
 			setSessionsMap((prev) => {
 				// ADR-0007: 「对话」项目下的 session.cwd 是 per-session 子目录，但
 				// sessionsMap 的 key 仍是项目根。这里不再用传入的 cwd 反查，而是
@@ -411,8 +441,29 @@ export function useProjectActions() {
 				}
 				return next;
 			});
+			let cleanupFailed = false;
+			// 定时任务 session：同步删掉「自动化」里的执行记录，否则历史列表会残留。
+			if (store.get(scheduledSessionPathsAtom).has(sessionPath)) {
+				try {
+					await window.vetta.scheduler.deleteRecordsBySession(sessionPath);
+					// 归属链接一并摘除（scheduledSessionPaths 由其派生）：被删会话回到
+					// 普通会话的样子，不再折叠进会话组。
+					setAutomationSessionLinks((prev) => {
+						if (!prev.has(sessionPath)) return prev;
+						const next = new Map(prev);
+						next.delete(sessionPath);
+						return next;
+					});
+					// 驱动正在展示的执行历史重新拉取。
+					setScheduledRecordsVersion((v) => v + 1);
+				} catch (error) {
+					cleanupFailed = true;
+					console.error("[projects] delete session: scheduler records cleanup failed", sessionPath, error);
+				}
+			}
+			return { cleanupFailed };
 		},
-		[removePinnedSessions, setSessionsMap, store, setScheduledSessionPaths, setScheduledRecordsVersion],
+		[removePinnedSessions, setSessionsMap, store, setAutomationSessionLinks, setScheduledRecordsVersion],
 	);
 
 	/**

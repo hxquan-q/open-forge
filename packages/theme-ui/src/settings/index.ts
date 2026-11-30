@@ -108,6 +108,15 @@ export type { ImStatusBadgeStatus, ImStatusBadgeViewProps } from "./ImStatusBadg
 export { ImStatusBadgeView } from "./ImStatusBadgeView";
 export type { JsonConfigInputViewProps } from "./JsonConfigInputView";
 export { JsonConfigInputView } from "./JsonConfigInputView";
+export type {
+	LauncherFeatureView,
+	LauncherPreviewGroupView,
+	LauncherPreviewRowView,
+	LauncherPreviewStatusView,
+	LauncherSettingsViewLabels,
+	LauncherSettingsViewProps,
+} from "./LauncherSettingsView";
+export { LauncherSettingsView } from "./LauncherSettingsView";
 export { McpDefaultIcon } from "./McpDefaultIcon";
 export type { McpJsonEditorViewProps } from "./McpJsonEditorView";
 export { McpJsonEditorView } from "./McpJsonEditorView";
@@ -144,15 +153,6 @@ export type {
 	PermissionsSettingsViewProps,
 } from "./PermissionsSettingsView";
 export { PermissionsSettingsView } from "./PermissionsSettingsView";
-export type { PetBubbleStylePreviewViewProps } from "./PetBubbleStylePreviewView";
-export { PetBubbleStylePreviewView } from "./PetBubbleStylePreviewView";
-export type {
-	PetBubbleStyleOptionView,
-	PetDecorationView,
-	PetSettingsViewLabels,
-	PetSettingsViewProps,
-} from "./PetSettingsView";
-export { PetSettingsView } from "./PetSettingsView";
 export type {
 	PresetProviderModelRowView,
 	PresetProviderModelsListViewLabels,
@@ -183,11 +183,6 @@ export type {
 	QrBindDialogViewProps,
 } from "./QrBindDialogView";
 export { QrBindDialogView } from "./QrBindDialogView";
-export type {
-	QuickPanelOptionView,
-	QuickPanelSettingsSectionViewProps,
-} from "./QuickPanelSettingsSectionView";
-export { QuickPanelSettingsSectionView } from "./QuickPanelSettingsSectionView";
 export type {
 	RemoteMcpSectionViewLabels,
 	RemoteMcpSectionViewModel,
@@ -220,6 +215,19 @@ export type { ShortcutRecorderViewProps } from "./ShortcutRecorderView";
 export { ShortcutRecorderView } from "./ShortcutRecorderView";
 export type { ShortcutActionRowView, ShortcutsSettingsViewProps } from "./ShortcutsSettingsView";
 export { ShortcutsSettingsView } from "./ShortcutsSettingsView";
+export type {
+	SpaceEditorDialogViewLabels,
+	SpaceEditorDialogViewProps,
+	SpaceEditorIconOption,
+} from "./SpaceEditorDialogView";
+export { SpaceEditorDialogView } from "./SpaceEditorDialogView";
+export type {
+	SpacesFeatureView,
+	SpacesSettingsViewItem,
+	SpacesSettingsViewLabels,
+	SpacesSettingsViewProps,
+} from "./SpacesSettingsView";
+export { SpacesSettingsView } from "./SpacesSettingsView";
 export type { SshHostFormFieldsLabels, SshHostFormValues } from "./SshHostFormFieldsView";
 export { SshHostFormFieldsView } from "./SshHostFormFieldsView";
 export { SubscriptionActionsView } from "./SubscriptionActionsView";

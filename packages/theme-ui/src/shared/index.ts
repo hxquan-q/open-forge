@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 export type { ActivityStatusDotProps, ActivityStatusDotTone } from "./ActivityStatusDot";
 export { ACTIVITY_STATUS_DOT_CSS, ActivityStatusDot, ActivityStatusDotStyles } from "./ActivityStatusDot";
 export type { AvatarStackViewProps } from "./AvatarStackView";
@@ -12,6 +13,8 @@ export type { CollapsePanelProps } from "./CollapsePanel";
 export { CollapsePanel } from "./CollapsePanel";
 export type { ContextMenuNode, ContextMenuViewProps } from "./ContextMenuView";
 export { ContextMenuView } from "./ContextMenuView";
+export type { VettaKbdKey, VettaKbdPlatform } from "./kbd-keys";
+export { describeKbdKeys, detectKbdPlatform, resolveKbdKey, resolveKbdKeys, splitKbdKeys } from "./kbd-keys";
 export {
 	evaluateLargeObjectDegradation,
 	LARGE_OBJECT_LIMITS,
@@ -38,6 +41,7 @@ export {
 export type { MultiplierTagProps } from "./MultiplierTag";
 export { fmtMultiplier, MultiplierTag } from "./MultiplierTag";
 export { readTableCells, toCsv, toMarkdown } from "./markdown-table-clipboard";
+export { chromeButtonGroupVariant } from "./platform";
 export { getProviderIcon, PROVIDER_ICONS, ProviderIcon } from "./provider-icon";
 export type { ScrollFadeProps } from "./ScrollFade";
 export { ScrollFade } from "./ScrollFade";
@@ -50,3 +54,5 @@ export { TabBar } from "./TabBar";
 export type { TimePickerProps } from "./TimePicker";
 export { TimePicker } from "./TimePicker";
 export { useDelayedUnmount } from "./useDelayedUnmount";
+export type { VettaKbdProps, VettaKbdSize, VettaKbdVariant } from "./VettaKbd";
+export { VettaKbd } from "./VettaKbd";

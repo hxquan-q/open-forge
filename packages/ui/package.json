@@ -1,6 +1,6 @@
 {
 	"name": "@vetta-org/ui",
-	"version": "0.1.4",
+	"version": "0.1.5",
 	"type": "module",
 	"main": "./src/index.ts",
 	"types": "./src/index.ts",
@@ -12,6 +12,38 @@
 		"./utils": {
 			"types": "./src/utils.ts",
 			"import": "./src/utils.ts"
+		},
+		"./button": {
+			"types": "./src/button.tsx",
+			"import": "./src/button.tsx"
+		},
+		"./button-group": {
+			"types": "./src/button-group.tsx",
+			"import": "./src/button-group.tsx"
+		},
+		"./color": {
+			"types": "./src/color.ts",
+			"import": "./src/color.ts"
+		},
+		"./color-swatch-picker": {
+			"types": "./src/color-swatch-picker.tsx",
+			"import": "./src/color-swatch-picker.tsx"
+		},
+		"./input": {
+			"types": "./src/input.tsx",
+			"import": "./src/input.tsx"
+		},
+		"./session-top-item": {
+			"types": "./src/session-top-item.tsx",
+			"import": "./src/session-top-item.tsx"
+		},
+		"./step-slider": {
+			"types": "./src/step-slider.tsx",
+			"import": "./src/step-slider.tsx"
+		},
+		"./stepper": {
+			"types": "./src/stepper.tsx",
+			"import": "./src/stepper.tsx"
 		}
 	},
 	"files": ["src"],

@@ -1,3 +1,4 @@
+# Modified by The Open Forge contributors.
 node_modules/
 dist/
 .next/
@@ -62,7 +63,6 @@ routeTree.gen.ts
 *.bun-build
 apps/desktop/release/
 apps/desktop/.desktop-dev/
-apps/desktop/build/pet/*.compressed.webm
 # PP-OCRv5 ONNX models are fetched on demand into resources/ocr-models/
 # at build time (see scripts/fetch-ocr-models.js); not checked in.
 apps/desktop/resources/ocr-models/
@@ -142,8 +142,5 @@ scripts/eval/**/__pycache__/
 scripts/eval/.env
 !scripts/eval/.env.example
 
-# Understand-Anything 分析产物：图谱与配置入库，临时/回收站不入库
-.ua/.trash-*/
-.ua/tmp/
-.ua/intermediate/*
-!.ua/intermediate/scan-result.json
+# Understand-Anything 分析产物：本地生成，不入库
+.ua/

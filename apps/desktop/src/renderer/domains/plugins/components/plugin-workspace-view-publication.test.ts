@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it } from "vitest";
 import type { LoadedPlugin } from "../runtime/plugin-loader";
 import { publishWorkspaceViews } from "./plugin-workspace-view-publication";
@@ -22,6 +23,7 @@ function loadedPlugin(): LoadedPlugin {
 		bottomPanels: [],
 		inputActions: [],
 		newSessionContexts: [],
+		headerActions: [],
 		cardRenderers: [],
 		toolCallSlots: [],
 		turnCards: [],

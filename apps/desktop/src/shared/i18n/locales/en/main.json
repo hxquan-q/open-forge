@@ -1,4 +1,8 @@
 {
+	"computerUse": {
+		"stop": "Stop computer use and restore windows",
+		"restore": "Restore hidden application windows"
+	},
 	"browserAnnotation": {
 		"placeholder": "How should this element change?",
 		"send": "Send to Agent",
@@ -73,9 +77,6 @@
 		"questionPending": "A question needs your confirmation. Click to view.",
 		"sessionFallback": "New Session"
 	},
-	"pet": {
-		"openDevTools": "Open Pet DevTools"
-	},
 	"pluginPackage": {
 		"confirmTitle": "Install Vetta Plugin",
 		"confirmMessage": "Install and enable {{name}} {{version}}?",
@@ -138,5 +139,8 @@
 	"projectImport": {
 		"dialogTitle": "Import project",
 		"filterName": "{{brand}} project package and session archive (.zip / .ofar)"
+	},
+	"runtime": {
+		"noAvailableModel": "No model is available, so this conversation can't continue yet. Add a model provider in Settings, then try again."
 	}
 }

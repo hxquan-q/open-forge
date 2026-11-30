@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createServer, type Server, type ServerResponse } from "node:http";
@@ -302,7 +303,6 @@ async function writeFixtureConfiguration(fixture: RuntimeCanaryFixture): Promise
 						ocrConcurrency: 1,
 					},
 					shortcuts: { bindings: {} },
-					quickPanel: { trigger: "none", postSendBehavior: "foreground" },
 					appshot: { enabled: false, gesture: "both-shift" },
 				},
 				null,
