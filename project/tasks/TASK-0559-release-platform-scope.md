@@ -19,6 +19,10 @@ write_paths:
   - project/tasks/README.md
   - project/bugs/BUG-0211-release-platform-scope-includes-linux.md
   - project/bugs/README.md
+  - docs/desktop/build-modes.md
+  - docs/desktop/build-modes.en.md
+  - .github/release-notes/fragments/v0.1.5/task-0559-release-platform-scope.md
+  - .github/release-notes/v0.1.5.md
 exclusive_paths: []
 depends_on: []
 conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391, TASK-0548, TASK-0556, TASK-0557, TASK-0558]
@@ -41,6 +45,6 @@ updated: 2026-11-30
 
 ## 交付
 
-- 实际修改：`desktop-release` 新增 `platforms` 手动输入，tag/默认值为 `windows-macos`；prepare 动态组装 matrix 与 updater metadata，只有显式 `platforms=all` 才追加 Linux leg 与 `latest-linux.yml`。质量合同测试直接执行 prepare 的 bash matrix 逻辑，覆盖默认、all 与非法输入。
-- 验证：`desktop-release-workflow.test.mjs` 35/35 通过；完整 `bun run check` 通过。
+- 实际修改：`desktop-release` 新增 `platforms` 手动输入，tag/默认值为 `windows-macos`；prepare 动态组装 matrix 与 updater metadata，只有显式 `platforms=all` 才追加 Linux leg 与 `latest-linux.yml`；同步更新中英文发版指南、发布说明碎片与 BUG 回归证据。质量合同测试直接执行 prepare 的 bash matrix 逻辑，覆盖默认、all 与非法输入。
+- 验证：`desktop-release-workflow.test.mjs` + `release-notes.test.mjs` 60/60 通过；完整 `bun run check` 通过。
 - 未运行与风险：未触发真实 release workflow；macOS 是否进入正式发布矩阵仍取决于签名/公证凭据或显式 unsigned 豁免。
