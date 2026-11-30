@@ -1,8 +1,10 @@
+// Modified by The Open Forge contributors.
+
+import { relativeTime, statusLabel } from "@shared/lib/batch-task-list";
 import type { BatchTask } from "@shared/store/atoms";
 import type { BatchTaskCardLabels, BatchTaskGridLabels, BatchTaskViewItem } from "@vetta-org/theme-ui/batch-tasks";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { relativeTime, statusLabel } from "../utils/batchTaskListData";
 import { useBatchTaskListLabels } from "./useBatchTaskListLabels";
 
 export interface BatchTaskGridModel {
