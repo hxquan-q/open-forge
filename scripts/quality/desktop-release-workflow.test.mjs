@@ -736,10 +736,11 @@ describe("Desktop release workflow contracts", () => {
 		expect(workflow).toContain("excluding macOS legs");
 	});
 
-	it("can explicitly downgrade the Windows sandbox check for a release", () => {
-		expect(workflow).toContain("VETTA_SKIP_WINDOWS_SANDBOX");
-		expect(workflow).toContain("VETTA_SKIP_SANDBOX_ARTIFACT_CHECK");
-		expect(workflow).toContain("Windows 产物未包含内置沙盒");
+	it("does not let release builds downgrade Windows sandbox enforcement through the expired waiver variable", () => {
+		expect(workflow).not.toContain("VETTA_SKIP_WINDOWS_SANDBOX");
+		expect(workflow).not.toContain("VETTA_SKIP_SANDBOX_ARTIFACT_CHECK");
+		expect(workflow).not.toContain("Windows 产物未包含内置沙盒");
+		expect(workflow).toContain("prepare-windows-sandbox");
 	});
 
 	it("provides an isolated test-channel workflow for real install and restart upgrades", () => {

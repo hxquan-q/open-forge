@@ -18,6 +18,7 @@
 |---|---|---|---|---|
 | `BUG-0200` | 批量队列状态面板硬编码中文且统计重复扫描任务列表 | verifying | P2 | — |
 | `BUG-0208` | 高负载事件循环下命令退出输出 flush 仍可能未完成 | verifying | P1 | — |
+| `BUG-0212` | Release 沙盒警告受过期豁免变量误导 | verifying | P1 | — |
 | `BUG-0211` | Desktop release 默认矩阵固定包含 Linux，违背当前只发布 Windows/macOS 的范围 | verifying | P1 | — |
 | `BUG-0210` | Windows affected tests 被统一 45 分钟 job timeout 误杀，完整桌面影响面无法完成 | verifying | P1 | — |
 | `BUG-0209` | 会话历史回填测试依赖脆弱的微任务与计时器顺序，CI 高负载下偶发读不到 canonical 用户消息 | verifying | P2 | — |
