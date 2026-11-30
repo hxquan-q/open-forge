@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { randomBytes } from "node:crypto";
 import { createWriteStream, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -200,7 +201,11 @@ const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 			path,
 			append: (text) => stream.write(text),
 			read: (offset) => readFileSync(path).subarray(offset).toString("utf-8"),
-			close: () => stream.end(),
+			close: () =>
+				new Promise<void>((resolve) => {
+					stream.once("error", () => resolve());
+					stream.end(() => resolve());
+				}),
 		};
 	},
 };

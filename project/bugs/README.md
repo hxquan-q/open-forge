@@ -16,6 +16,7 @@
 
 | ID | 标题 | 状态 | 优先级 | 关联计划 |
 |---|---|---|---|---|
+| `BUG-0208` | 高负载事件循环下命令退出输出 flush 仍可能未完成 | verifying | P1 | — |
 | `BUG-0207` | 命令退出 flush 宽限期在高负载 CI 下过短，仍可能丢输出 | verifying | P1 | — |
 | `BUG-0206` | macOS CI 远程命令测试受默认 5 秒超时误伤 | verifying | P2 | — |
 | `BUG-0204` | Linux CI 命令工具退出瞬间输出丢失：`exit` 后仅等单 event-loop turn，stdio 数据未消费即 settle | verifying | P1 | — |

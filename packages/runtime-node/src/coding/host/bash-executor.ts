@@ -7,6 +7,7 @@ import { join } from "node:path";
 import stripAnsi from "strip-ansi";
 import { sanitizeBinaryOutput } from "../shared/text-decoding.js";
 import { truncateTail } from "../shared/truncation.js";
+import { scheduleProcessExitFlushFallback } from "./process-exit-flush.js";
 import { killNodeProcessTree } from "./process-tree.js";
 
 export interface NodeHostBashExecutionOptions {
@@ -133,8 +134,7 @@ function executeLocal(
 			// Let `close` win briefly so output emitted around process exit is not
 			// lost; a daemon may keep inherited pipes open, so bound that grace period.
 			// Keep the budget above short event-loop scheduling delays on loaded CI workers.
-			exitFlushHandle = setTimeout(() => resolveOnce(code ?? undefined, code === null), 1_000);
-			exitFlushHandle.unref();
+			exitFlushHandle = scheduleProcessExitFlushFallback(() => resolveOnce(code ?? undefined, code === null));
 		});
 		child.once("close", (code) => {
 			resolveOnce(code ?? undefined, code === null || executionOptions?.signal?.aborted === true);
