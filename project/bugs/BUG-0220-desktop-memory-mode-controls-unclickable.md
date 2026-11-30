@@ -62,5 +62,5 @@ updated: 2026-12-01
 
 - 修复：`packages/theme-ui/src/scheduler/MemoryPageView.tsx` 根节点由 `flex h-full min-h-0 flex-col` 改为 `flex h-full min-h-0 min-w-0 flex-1 flex-col`，让页面在 `MainContentFrame` 行向内容区占满宽度。
 - 测试：新增 `MemoryPageView.test.tsx`；旧实现缺少 `flex-1` 时失败，修复后通过。
-- 检查：`bun run test:impact -- packages/theme-ui/src/scheduler/MemoryPageView.tsx packages/theme-ui/src/scheduler/MemoryPageView.test.tsx` 通过；Fresh `verify:ui:pw run-code --filename=/tmp/ui-memory-verify.js` 通过（Explicit only/Off 可点，`aria-pressed` 切换，无 page/console errors）。
+- 检查：`bun run test:impact -- packages/theme-ui/src/scheduler/MemoryPageView.tsx packages/theme-ui/src/scheduler/MemoryPageView.test.tsx` 通过；Fresh `verify:ui:pw run-code --filename=/tmp/ui-memory-verify.js` 通过（Explicit only/Off 可点，`aria-pressed` 切换，无 page/console errors）；`bun run check` 与 `bun run test:unit`（6928 passed / 8 skipped）通过。
 - 未运行及原因：未运行 packaged 产物实机验证；本次为 Renderer 布局类名修复，已由 dev Fresh UI 与组件合同覆盖。

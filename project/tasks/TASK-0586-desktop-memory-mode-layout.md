@@ -60,7 +60,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：`MemoryPageView` 根节点补 `min-w-0 flex-1`；新增 `MemoryPageView.test.tsx` 断言页面根节点填充内容区。验证：修复前定向 vitest 失败（缺 `flex-1`），修复后 1/1 通过；`bun run test:impact -- packages/theme-ui/src/scheduler/MemoryPageView.tsx packages/theme-ui/src/scheduler/MemoryPageView.test.tsx` direct/related 各 1/1 通过；Fresh `verify:ui` `/memory` 点击 Explicit only/Off 成功，`aria-pressed` 切换，pageErrors/consoleErrors 为空。
+- 实际修改与验证：`MemoryPageView` 根节点补 `min-w-0 flex-1`；新增 `MemoryPageView.test.tsx` 断言页面根节点填充内容区。验证：修复前定向 vitest 失败（缺 `flex-1`），修复后 1/1 通过；`bun run test:impact -- packages/theme-ui/src/scheduler/MemoryPageView.tsx packages/theme-ui/src/scheduler/MemoryPageView.test.tsx` direct/related 各 1/1 通过；Fresh `verify:ui` `/memory` 点击 Explicit only/Off 成功，`aria-pressed` 切换，pageErrors/consoleErrors 为空；`bun run check` 通过；`bun run test:unit` 通过（6928 passed / 8 skipped）。
 - 评审与集成：已按 ui-review 复核任务路径（模式切换是页头主任务，控件必须可达）；自审通过，CI/Review 以 PR 为准。
 - 编号与索引验证：`TASK-0586`/`BUG-0220` 接续 origin/xquan 最高 TASK-0584/BUG-0218（TASK-0585/BUG-0219 已由 PR #83 占用但未合入）；`node scripts/quality/check-project-indexes.mjs` 与 `bun run check:quick -- <本次文件>` 通过。
 - 未运行与风险：未跑 packaged/Electron 全量重建；风险低，仅根节点 flex 合同变化。
