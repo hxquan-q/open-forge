@@ -62,6 +62,10 @@
 		"selectFolder": "Select folders",
 		"folderTextHint": "When multi-folder selection is unstable on Linux, paste paths directly, one folder per line."
 	},
+	"queue": {
+		"title": "Task queue",
+		"progressTitle": "Execution progress"
+	},
 	"status": {
 		"waiting": "Waiting",
 		"notRun": "Not run",
