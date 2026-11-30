@@ -295,7 +295,9 @@
 			"pause": "Pause",
 			"enable": "Enable",
 			"executionRecords": "Execution records",
-			"noRecords": "No execution records"
+			"noRecords": "No execution records",
+			"statusSkipped": "Skipped",
+			"statusMissed": "Missed"
 		},
 		"htmlPreview": {
 			"title": "HTML preview"
@@ -509,7 +511,13 @@
 	},
 	"bashTerminalCard": {
 		"copyCommand": "Copy command",
-		"metaDescription": "Local metadata, UI only, not sent to the model"
+		"metaDescription": "Local metadata, UI only, not sent to the model",
+		"executing": "Running…",
+		"backgroundTaskRunning": "Background task {{id}} running…",
+		"backgroundTaskCompleted": "Background task {{id}} completed",
+		"backgroundTaskKilled": "Background task {{id}} terminated",
+		"backgroundTaskFailed": "Background task {{id}} failed",
+		"metaLabel": "Meta"
 	},
 	"bottomPanel": {
 		"tablist": "Bottom panel tabs",
@@ -658,7 +666,16 @@
 			"pinned": "Unpin window",
 			"unpinned": "Pin window (keep on top)"
 		},
-		"remoteBadge": "Remote"
+		"remoteBadge": "Remote",
+		"headerActions": {
+			"customize": "Customize header",
+			"topFull": "Header is full",
+			"moveToTop": "Add to header",
+			"moveToTray": "Stow",
+			"adjust": "Rearrange",
+			"done": "Done",
+			"more": "More actions"
+		}
 	},
 	"contextRing": {
 		"tooltip": {
@@ -760,9 +777,7 @@
 		"noTitle": "(untitled)"
 	},
 	"guideBadgeSwiper": {
-		"dismissTooltip": "Don't show again",
-		"petFeatureText": "New desktop pet feature — click to enable in settings",
-		"quickPanelText": "Vetta now has a Quick Panel — click to set it up"
+		"dismissTooltip": "Don't show again"
 	},
 	"imagePreview": {
 		"altText": "Loaded image",
@@ -825,7 +840,7 @@
 				"Paste a screenshot or @ a file to get started"
 			],
 			"noSession": "Select or create a session to start",
-			"suggestion": "↵ {{suggestion}}",
+			"suggestion": "Tab ⇥  {{suggestion}}",
 			"thinking": "Vetta is thinking…"
 		},
 		"mention": {
@@ -907,7 +922,6 @@
 				"webhook": "Webhook setup assist",
 				"appearance": "Appearance setup assist",
 				"plugins": "Plugin setup assist",
-				"pet": "Pet setup assist",
 				"environment": "Environment setup assist",
 				"shortcuts": "Shortcut setup assist",
 				"agent": "Agent setup assist",
@@ -1288,6 +1302,11 @@
 		"sendMessage": "Send message",
 		"stopGenerating": "Stop generating"
 	},
+	"sessionOpenFailed": {
+		"title": "Couldn't open the conversation",
+		"noModel": "No model is available. Add a model provider in Settings.",
+		"openModelSettings": "Set up models"
+	},
 	"session": {
 		"emptyMessageLabel": "(image)",
 		"axes": {
@@ -1493,6 +1512,7 @@
 		"work": {
 			"panelTitle": "Docs & research",
 			"panelLead": "This session’s plans, sources, and deliverables live here",
+			"openPanel": "Open panel",
 			"artifacts": {
 				"empty": "Generated documents, sheets and other artifacts appear here",
 				"title": "Artifacts",
@@ -1580,6 +1600,7 @@
 		"loading": "Preparing preview…",
 		"retry": "Retry",
 		"enlarge": "Enlarge",
+		"copyImage": "Copy image",
 		"save": "Save as",
 		"diagram": "Diagram",
 		"imageFailed": "Could not load image.",

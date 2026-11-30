@@ -408,6 +408,13 @@ export const pendingMcpElicitationsAtom = atom<Record<string, DesktopMcpElicitat
 export const promptSuggestionsAtom = atom<Record<string, string[]>>({});
 
 /**
+ * 输入框里那条预测（第一条）已被放弃的会话：记下当时那组预测的数组引用。
+ * 用户打字、按 Esc 或按 Tab 填入后，这一组的第一条不再出现在输入框里；
+ * 新一轮预测会换一个新数组，自然重新显示，不需要另外清理。
+ */
+export const promptSuggestionDismissedAtom = atom<Record<string, readonly string[]>>({});
+
+/**
  * 输入预测「生成中」状态，按会话 runtimeId 索引。生成调用在飞时为 true，
  * 用于在该会话末条 assistant 消息的操作栏右侧显示「Open Forge 正在预测…」闪光提示。
  */
@@ -487,6 +494,10 @@ export const actionButtonHandlersAtom = atom<Map<string, () => void>>(new Map())
 
 /** Options for {@link openSessionFnRef} / useSessionManager.openSession. */
 export interface OpenSessionOptions {
+	/** 新建会话输入草稿归属的分键（含空间前缀）；缺省回退到 newSessionInputDraftKey(cwd)。 */
+	newSessionDraftKey?: string;
+	/** 新建会话归属的目标空间；仅当目标 cwd 是默认会话 cwd 时由调用方传入。 */
+	newConversationSpace?: string;
 	/**
 	 * When false, create/subscribe the session and set it active, but stay on the
 	 * current route (e.g. Settings AI assist fly-to-sidebar). Default true.

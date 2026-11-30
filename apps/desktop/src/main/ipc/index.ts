@@ -36,14 +36,12 @@ import { registerMemoryIpc } from "./memory.js";
 import { registerMessageAnnotationsIpc } from "./message-annotations.js";
 import { registerOnboardingIpc } from "./onboarding.js";
 import { registerPermissionsIpc } from "./permissions.js";
-import { registerPetIpc } from "./pet.js";
 import { registerPluginCapabilitiesIpc } from "./plugin-capabilities.js";
 import { registerPluginMediaProvidersIpc } from "./plugin-media-providers.js";
 import { registerPluginOcrProvidersIpc } from "./plugin-ocr-providers.js";
 import { registerPluginsIpc } from "./plugins.js";
 import { registerProjectExportIpc } from "./project-export.js";
 import { registerProjectsIpc } from "./projects.js";
-import { registerQuickPanelIpc } from "./quickpanel.js";
 import { registerRemotePairingIpc } from "./remote-pairing.js";
 import { registerReviewChangesIpc } from "./review-changes.js";
 import { registerRuntimeConfigurationIpc } from "./runtime-configuration.js";
@@ -101,11 +99,9 @@ interface IpcTeardown {
 	teardownPluginMediaProviders: () => void;
 	teardownPluginOcrProviders: () => void;
 	teardownNotifications: () => void;
-	teardownPet: () => void;
 	teardownTerminal: () => void;
 	teardownConversationTags: () => void;
 	teardownArchivedSessions: () => void;
-	teardownQuickPanel: () => void;
 	teardownTask: () => void;
 	teardownCanvas: () => void;
 	teardownBrowserTab: () => void;
@@ -171,11 +167,9 @@ export function registerAllIpc(
 		teardownPluginMediaProviders: registerPluginMediaProvidersIpc(),
 		teardownPluginOcrProviders: registerPluginOcrProvidersIpc(),
 		teardownNotifications: registerNotificationIpc(webContents),
-		teardownPet: registerPetIpc(),
 		teardownTerminal: registerTerminalIpc(),
 		teardownConversationTags: registerConversationTagsIpc(webContents),
 		teardownArchivedSessions: registerArchivedSessionsIpc(webContents),
-		teardownQuickPanel: registerQuickPanelIpc(),
 		teardownTask: registerTaskIpc(webContents),
 		teardownCanvas: registerCanvasIpc(),
 		teardownBrowserTab: registerBrowserTabIpc(),
@@ -227,11 +221,9 @@ export function teardownAllIpc(teardown: IpcTeardown): void {
 	teardown.teardownPluginMediaProviders();
 	teardown.teardownPluginOcrProviders();
 	teardown.teardownNotifications();
-	teardown.teardownPet();
 	teardown.teardownTerminal();
 	teardown.teardownConversationTags();
 	teardown.teardownArchivedSessions();
-	teardown.teardownQuickPanel();
 	teardown.teardownTask();
 	teardown.teardownCanvas();
 	teardown.teardownBrowserTab();

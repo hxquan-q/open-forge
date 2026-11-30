@@ -8,8 +8,8 @@ created: 2026-11-25
 updated: 2026-11-25
 related_requirement: [REQ-0030]
 related_plan: [PLAN-0028]
-related_tasks: [TASK-0425, TASK-0493]
-related_bugs: [BUG-0198]
+related_tasks: [TASK-0425, TASK-0559]
+related_bugs: [BUG-0211]
 ---
 <!-- Copyright The Open Forge contributors. -->
 

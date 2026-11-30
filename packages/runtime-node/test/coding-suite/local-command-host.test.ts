@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it } from "vitest";
 import { createNodeBackgroundCommandHost, createNodeForegroundCommandHost } from "../../src/coding/host/index.js";
 import { createBackgroundCommandService } from "../../src/coding/shared/background-command-lifecycle.js";
@@ -19,6 +20,21 @@ describe("Node local command host", () => {
 		expect(output).toBe("foreground-ok");
 	});
 
+	it("preserves short foreground output emitted at process exit", async () => {
+		const host = createNodeForegroundCommandHost({ resolveShell: nodeShell });
+		for (let index = 0; index < 12; index++) {
+			let output = "";
+			const result = await host.operations.exec(`process.stdout.write('foreground-exit-${index}')`, process.cwd(), {
+				onData: (data) => {
+					output += Buffer.from(data).toString("utf8");
+				},
+				timeout: 10,
+			});
+			expect(result.exitCode).toBe(0);
+			expect(output).toBe(`foreground-exit-${index}`);
+		}
+	});
+
 	it("settles when a daemon keeps inherited output pipes open after the command shell exits", async () => {
 		const host = createNodeForegroundCommandHost({ resolveShell: nodeShell });
 		const startedAt = Date.now();
@@ -29,6 +45,20 @@ describe("Node local command host", () => {
 
 		expect(result.exitCode).toBe(0);
 		expect(Date.now() - startedAt).toBeLessThan(4_000);
+	});
+
+	it("preserves exit output when a daemon keeps inherited output pipes open", async () => {
+		const host = createNodeForegroundCommandHost({ resolveShell: nodeShell });
+		let output = "";
+		const result = await host.operations.exec(createDaemonCommand(false, "exit-boundary-output"), process.cwd(), {
+			onData: (data) => {
+				output += Buffer.from(data).toString("utf8");
+			},
+			timeout: 10,
+		});
+
+		expect(result.exitCode).toBe(0);
+		expect(output).toBe("exit-boundary-output");
 	});
 
 	it("rejects at the deadline when a killed shell leaves daemon output pipes open", async () => {
@@ -87,12 +117,13 @@ describe("Node local command host", () => {
 	});
 });
 
-function createDaemonCommand(keepParentAlive: boolean): string {
+function createDaemonCommand(keepParentAlive: boolean, exitOutput?: string): string {
 	const daemonScript = "setTimeout(() => process.exit(0), 5000)";
 	return [
 		"const { spawn } = require('node:child_process')",
 		`const child = spawn(process.execPath, ['-e', ${JSON.stringify(daemonScript)}], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] })`,
 		"child.unref()",
+		...(exitOutput ? [`process.stdout.write(${JSON.stringify(exitOutput)})`] : []),
 		...(keepParentAlive ? ["setInterval(() => undefined, 1000)"] : []),
 	].join(";");
 }

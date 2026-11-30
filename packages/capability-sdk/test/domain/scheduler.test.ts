@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it } from "vitest";
 import { CAPABILITY_ERROR_CODES, CAPABILITY_PREFIXES } from "../../src/contracts.js";
 import {
@@ -145,7 +146,7 @@ describe("scheduler domain capabilities", () => {
 			type: "array",
 			items: {
 				type: "object",
-				required: ["id", "taskId", "sessionId", "startedAt", "completedAt", "status", "prompt", "responsePreview"],
+				required: ["id", "taskId", "startedAt", "completedAt", "status", "prompt", "responsePreview"],
 				properties: {
 					status: {
 						anyOf: [
@@ -153,6 +154,8 @@ describe("scheduler domain capabilities", () => {
 							{ const: SCHEDULER_RECORD_STATUSES.SUCCESS },
 							{ const: SCHEDULER_RECORD_STATUSES.FAILED },
 							{ const: SCHEDULER_RECORD_STATUSES.ABORTED },
+							{ const: SCHEDULER_RECORD_STATUSES.SKIPPED },
+							{ const: SCHEDULER_RECORD_STATUSES.MISSED },
 						],
 					},
 					executionMode: {

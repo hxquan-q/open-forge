@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it, vi } from "vitest";
 import {
 	type BackgroundCommandOutput,
@@ -170,6 +171,55 @@ describe("background command lifecycle", () => {
 
 		expect(settled).toBe(true);
 		expect(service.get(task.id)).toMatchObject({ status: "killed", endedBy: "dispose" });
+	});
+
+	it("keeps completion pending until asynchronous output close releases buffered writes", async () => {
+		class AsyncCloseOutputStore extends MemoryOutputStore {
+			releaseClose: () => void = () => undefined;
+
+			override create(taskId: string): BackgroundCommandOutput {
+				const output = super.create(taskId);
+				let closed = false;
+				return {
+					...output,
+					read: (offset) => (closed ? output.read(offset) : ""),
+					close: () =>
+						new Promise<void>((resolve) => {
+							this.releaseClose = () => {
+								closed = true;
+								resolve();
+							};
+						}),
+				};
+			}
+		}
+
+		const processOperations = new ControlledProcessOperations();
+		const outputStore = new AsyncCloseOutputStore();
+		const service = createBackgroundCommandService({ processOperations, outputStore });
+		const events: string[] = [];
+		service.subscribe((event) => events.push(event.type));
+		const task = service.spawn({ command: "flush", cwd: "C:/workspace", env: {} });
+		let waitResult: Awaited<ReturnType<typeof service.wait>> | undefined;
+		const waiting = service.wait(task.id, { maxMs: 1_000 }).then((result) => {
+			waitResult = result;
+		});
+
+		processOperations.output("flush", "buffered-output");
+		processOperations.exit("flush", 0);
+		await new Promise((resolve) => setImmediate(resolve));
+
+		expect(waitResult).toBeUndefined();
+		expect(service.get(task.id)).toMatchObject({ status: "running" });
+		expect(service.readOutput(task.id, { fromStart: true, advanceCursor: false })).toBe("");
+		expect(events).toEqual(["task_started"]);
+
+		outputStore.releaseClose();
+		await waiting;
+
+		expect(waitResult).toMatchObject({ stillRunning: false, snapshot: { status: "completed", exitCode: 0 } });
+		expect(service.readOutput(task.id, { fromStart: true, advanceCursor: false })).toBe("buffered-output");
+		expect(events).toEqual(["task_started", "task_ended"]);
 	});
 
 	it("lists copied snapshots and clears only terminal tasks", () => {

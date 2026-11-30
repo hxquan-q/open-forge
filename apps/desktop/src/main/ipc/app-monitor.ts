@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { ipcMain } from "electron";
 import type {
 	AppMonitorEvent,
@@ -16,15 +17,16 @@ import type {
 } from "../../preload/api-types/app-monitor.js";
 import {
 	getAppMonitorSnapshot,
+	getAppMonitorUsageReport,
 	recordAppMonitorEvent,
 	recordAppMonitorUserActivity,
 } from "../app-monitor/app-monitor-service.js";
-import { captureProductEvent } from "../telemetry/index.js";
 
 const USER_ACTIVITY_CHANNEL = "vetta:app-monitor:user-activity";
 const RECORD_EVENT_CHANNEL = "vetta:app-monitor:record-event";
 const GET_ACHIEVEMENT_USAGE_CHANNEL = "vetta:app-monitor:get-achievement-usage";
 const GET_PROMPT_REF_USAGE_CHANNEL = "vetta:app-monitor:get-prompt-ref-usage";
+const GET_USAGE_REPORT_CHANNEL = "vetta:app-monitor:get-usage-report";
 
 const INPUT_ATTACHMENT_SOURCES = new Set<AppMonitorInputAttachmentSource>([
 	"at-panel",
@@ -64,7 +66,6 @@ const SETTINGS_TABS = new Set<AppMonitorSettingsTab>([
 	"environment",
 	"permissions",
 	"knowledge",
-	"pet",
 	"plugins",
 	"archived",
 	"subscription",
@@ -98,7 +99,6 @@ export function registerAppMonitorIpc(): () => void {
 		const event = parseAppMonitorEvent(payload);
 		if (!event) return;
 		recordAppMonitorEvent(event);
-		captureProductEvent(event);
 	};
 	ipcMain.on(USER_ACTIVITY_CHANNEL, onUserActivity);
 	ipcMain.on(RECORD_EVENT_CHANNEL, onRecordEvent);
@@ -133,11 +133,13 @@ export function registerAppMonitorIpc(): () => void {
 		}
 		return usage;
 	});
+	ipcMain.handle(GET_USAGE_REPORT_CHANNEL, () => getAppMonitorUsageReport());
 	return () => {
 		ipcMain.removeListener(USER_ACTIVITY_CHANNEL, onUserActivity);
 		ipcMain.removeListener(RECORD_EVENT_CHANNEL, onRecordEvent);
 		ipcMain.removeHandler(GET_ACHIEVEMENT_USAGE_CHANNEL);
 		ipcMain.removeHandler(GET_PROMPT_REF_USAGE_CHANNEL);
+		ipcMain.removeHandler(GET_USAGE_REPORT_CHANNEL);
 	};
 }
 

@@ -10214,7 +10214,6 @@
           "required": [
             "id",
             "taskId",
-            "sessionId",
             "startedAt",
             "completedAt",
             "status",
@@ -10236,6 +10235,18 @@
             },
             "cwd": {
               "type": "string"
+            },
+            "mode": {
+              "anyOf": [
+                {
+                  "const": "new-session",
+                  "type": "string"
+                },
+                {
+                  "const": "same-session",
+                  "type": "string"
+                }
+              ]
             },
             "startedAt": {
               "type": "number"
@@ -10267,6 +10278,14 @@
                 {
                   "const": "aborted",
                   "type": "string"
+                },
+                {
+                  "const": "skipped",
+                  "type": "string"
+                },
+                {
+                  "const": "missed",
+                  "type": "string"
                 }
               ]
             },
@@ -10280,6 +10299,28 @@
               "type": "string"
             },
             "durationMs": {
+              "type": "number"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "const": "previous-running",
+                  "type": "string"
+                },
+                {
+                  "const": "app-not-running",
+                  "type": "string"
+                },
+                {
+                  "const": "system-sleep",
+                  "type": "string"
+                }
+              ]
+            },
+            "missedCount": {
+              "type": "number"
+            },
+            "missedUntil": {
               "type": "number"
             },
             "executionMode": {
@@ -10565,8 +10606,15 @@
                 "type": "string"
               },
               "modelKey": {
-                "pattern": "\\S",
-                "type": "string"
+                "anyOf": [
+                  {
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "executionMode": {
                 "anyOf": [
@@ -10585,34 +10633,41 @@
                 ]
               },
               "skill": {
-                "additionalProperties": false,
-                "type": "object",
-                "required": [
-                  "name",
-                  "type"
-                ],
-                "properties": {
-                  "name": {
-                    "pattern": "\\S",
-                    "type": "string"
-                  },
-                  "alias": {
-                    "pattern": "\\S",
-                    "type": "string"
-                  },
-                  "type": {
-                    "anyOf": [
-                      {
-                        "const": "skill",
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "type"
+                    ],
+                    "properties": {
+                      "name": {
+                        "pattern": "\\S",
                         "type": "string"
                       },
-                      {
-                        "const": "scene",
+                      "alias": {
+                        "pattern": "\\S",
                         "type": "string"
+                      },
+                      "type": {
+                        "anyOf": [
+                          {
+                            "const": "skill",
+                            "type": "string"
+                          },
+                          {
+                            "const": "scene",
+                            "type": "string"
+                          }
+                        ]
                       }
-                    ]
+                    }
+                  },
+                  {
+                    "type": "null"
                   }
-                }
+                ]
               }
             }
           }
@@ -11129,8 +11184,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "bindings",
-          "quickPanel"
+          "bindings"
         ],
         "properties": {
           "bindings": {
@@ -11157,48 +11211,6 @@
                 "isDefault": {
                   "type": "boolean"
                 }
-              }
-            }
-          },
-          "quickPanel": {
-            "additionalProperties": false,
-            "type": "object",
-            "required": [
-              "trigger",
-              "postSendBehavior"
-            ],
-            "properties": {
-              "trigger": {
-                "anyOf": [
-                  {
-                    "const": "none",
-                    "type": "string"
-                  },
-                  {
-                    "const": "mod",
-                    "type": "string"
-                  },
-                  {
-                    "const": "alt",
-                    "type": "string"
-                  },
-                  {
-                    "const": "shift",
-                    "type": "string"
-                  }
-                ]
-              },
-              "postSendBehavior": {
-                "anyOf": [
-                  {
-                    "const": "foreground",
-                    "type": "string"
-                  },
-                  {
-                    "const": "background",
-                    "type": "string"
-                  }
-                ]
               }
             }
           }
@@ -11366,152 +11378,6 @@
                 }
               }
             }
-          }
-        }
-      },
-      "version": 1
-    },
-    {
-      "id": "cap.domain.vetta.quick-panel.trigger.set",
-      "inputSchema": {
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "trigger"
-        ],
-        "properties": {
-          "trigger": {
-            "anyOf": [
-              {
-                "const": "none",
-                "type": "string"
-              },
-              {
-                "const": "mod",
-                "type": "string"
-              },
-              {
-                "const": "alt",
-                "type": "string"
-              },
-              {
-                "const": "shift",
-                "type": "string"
-              }
-            ]
-          }
-        }
-      },
-      "kind": "command",
-      "layer": "domain",
-      "outputSchema": {
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "trigger",
-          "postSendBehavior"
-        ],
-        "properties": {
-          "trigger": {
-            "anyOf": [
-              {
-                "const": "none",
-                "type": "string"
-              },
-              {
-                "const": "mod",
-                "type": "string"
-              },
-              {
-                "const": "alt",
-                "type": "string"
-              },
-              {
-                "const": "shift",
-                "type": "string"
-              }
-            ]
-          },
-          "postSendBehavior": {
-            "anyOf": [
-              {
-                "const": "foreground",
-                "type": "string"
-              },
-              {
-                "const": "background",
-                "type": "string"
-              }
-            ]
-          }
-        }
-      },
-      "version": 1
-    },
-    {
-      "id": "cap.domain.vetta.quick-panel.post-send-behavior.set",
-      "inputSchema": {
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "behavior"
-        ],
-        "properties": {
-          "behavior": {
-            "anyOf": [
-              {
-                "const": "foreground",
-                "type": "string"
-              },
-              {
-                "const": "background",
-                "type": "string"
-              }
-            ]
-          }
-        }
-      },
-      "kind": "command",
-      "layer": "domain",
-      "outputSchema": {
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "trigger",
-          "postSendBehavior"
-        ],
-        "properties": {
-          "trigger": {
-            "anyOf": [
-              {
-                "const": "none",
-                "type": "string"
-              },
-              {
-                "const": "mod",
-                "type": "string"
-              },
-              {
-                "const": "alt",
-                "type": "string"
-              },
-              {
-                "const": "shift",
-                "type": "string"
-              }
-            ]
-          },
-          "postSendBehavior": {
-            "anyOf": [
-              {
-                "const": "foreground",
-                "type": "string"
-              },
-              {
-                "const": "background",
-                "type": "string"
-              }
-            ]
           }
         }
       },

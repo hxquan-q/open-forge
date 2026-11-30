@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 // @vitest-environment jsdom
 
 import type { DesktopApi } from "@preload/api";
@@ -25,6 +26,7 @@ describe("useScheduledTasks", () => {
 			getRecords: vi.fn(async () => []),
 			getRunningTaskIds: vi.fn(async () => []),
 			getScheduledSessionPaths: vi.fn(async () => []),
+			getSessionLinks: vi.fn(async () => []),
 			deleteRecordsBySession: vi.fn(async () => []),
 			runTaskNow: vi.fn(async () => undefined),
 			abortTask: vi.fn(async () => undefined),
@@ -115,10 +117,9 @@ function task(id: string): ScheduledTask {
 		id,
 		name: `Task ${id}`,
 		prompt: "Run it",
-		cron: "0 9 * * *",
-		isOnce: false,
+		schedule: { kind: "daily", hour: 9, minute: 0 },
+		runTarget: { mode: "new-session", projectCwd: "C:/workspace" },
 		enabled: true,
-		cwd: "C:/workspace",
 		createdAt: 1,
 		updatedAt: 1,
 		lastRunAt: null,

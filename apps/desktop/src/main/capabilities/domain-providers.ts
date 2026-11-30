@@ -12,7 +12,6 @@ import {
 	DOMAIN_KNOWLEDGE_CAPABILITIES,
 	DOMAIN_OCR_CAPABILITIES,
 	DOMAIN_PROJECT_CAPABILITIES,
-	DOMAIN_QUICK_PANEL_CAPABILITIES,
 	DOMAIN_SCHEDULER_CAPABILITIES,
 	DOMAIN_SESSION_CAPABILITIES,
 	DOMAIN_SHORTCUT_CAPABILITIES,
@@ -32,6 +31,7 @@ import { getKnowledgeService } from "../knowledge/knowledge-service.js";
 import { getPluginBlobFile } from "../plugins/plugin-storage-service.js";
 import { getDesktopProjectService } from "../projects/project-service-instance.js";
 import { getDesktopSchedulerService } from "../scheduler/scheduler-service.js";
+import { taskToV1Shape, v1CreateToV2, v1PatchToV2 } from "../scheduler/v1-shape-adapter.js";
 import { getDesktopShortcutService } from "../shortcuts/shortcut-service.js";
 import { getDesktopSkillService } from "../skills/skill-service.js";
 import { getAppVersion, updaterService } from "../updater.js";
@@ -50,7 +50,6 @@ const DOMAIN_PROJECT_PROVIDER_OWNER = "vetta.domain.project";
 const DOMAIN_SESSION_PROVIDER_OWNER = "vetta.domain.session";
 const DOMAIN_SKILL_PROVIDER_OWNER = "vetta.domain.skill";
 const DOMAIN_SHORTCUT_PROVIDER_OWNER = "vetta.domain.shortcut";
-const DOMAIN_QUICK_PANEL_PROVIDER_OWNER = "vetta.domain.quick-panel";
 const DOMAIN_DOWNLOAD_PROVIDER_OWNER = "vetta.domain.download";
 const DOMAIN_UPDATER_PROVIDER_OWNER = "vetta.domain.updater";
 const DOMAIN_KNOWLEDGE_PROVIDER_OWNER = "vetta.domain.knowledge";
@@ -427,20 +426,6 @@ export function registerDesktopDomainProviders(
 			},
 		}),
 	]);
-	const quickPanelRegistration = registry.registerOwner(DOMAIN_QUICK_PANEL_PROVIDER_OWNER, [
-		bindCapability(DOMAIN_QUICK_PANEL_CAPABILITIES.SET_TRIGGER, {
-			execute: async ({ trigger }, context) => {
-				assertNotAborted(context.signal);
-				return shortcuts.setQuickPanelTrigger(trigger);
-			},
-		}),
-		bindCapability(DOMAIN_QUICK_PANEL_CAPABILITIES.SET_POST_SEND_BEHAVIOR, {
-			execute: async ({ behavior }, context) => {
-				assertNotAborted(context.signal);
-				return shortcuts.setQuickPanelPostSendBehavior(behavior);
-			},
-		}),
-	]);
 	const downloadRegistration = registry.registerOwner(DOMAIN_DOWNLOAD_PROVIDER_OWNER, [
 		bindCapability(DOMAIN_DOWNLOAD_CAPABILITIES.LIST, {
 			execute: async (_input, context) => {
@@ -577,13 +562,13 @@ export function registerDesktopDomainProviders(
 		bindCapability(DOMAIN_SCHEDULER_CAPABILITIES.LIST_TASKS, {
 			execute: async (_input, context) => {
 				assertNotAborted(context.signal);
-				return scheduler.listTasks();
+				return (await scheduler.listTasks()).map(taskToV1Shape);
 			},
 		}),
 		bindCapability(DOMAIN_SCHEDULER_CAPABILITIES.GET_TASK, {
 			execute: async ({ taskId }, context) => {
 				assertNotAborted(context.signal);
-				return scheduler.getTask(taskId);
+				return taskToV1Shape(await scheduler.getTask(taskId));
 			},
 		}),
 		bindCapability(DOMAIN_SCHEDULER_CAPABILITIES.LIST_HISTORY, {
@@ -595,13 +580,15 @@ export function registerDesktopDomainProviders(
 		bindCapability(DOMAIN_SCHEDULER_CAPABILITIES.CREATE_TASK, {
 			execute: async ({ data }, context) => {
 				assertNotAborted(context.signal);
-				return scheduler.createTask({ ...data });
+				return taskToV1Shape(await scheduler.createTask(v1CreateToV2({ ...data })));
 			},
 		}),
 		bindCapability(DOMAIN_SCHEDULER_CAPABILITIES.UPDATE_TASK, {
 			execute: async ({ taskId, data }, context) => {
 				assertNotAborted(context.signal);
-				return scheduler.updateTask(taskId, { ...data });
+				// v1 补丁的 cron / isOnce / cwd 换算依赖任务当前形态。
+				const current = await scheduler.getTask(taskId);
+				return taskToV1Shape(await scheduler.updateTask(taskId, v1PatchToV2({ ...data }, current)));
 			},
 		}),
 		bindCapability(DOMAIN_SCHEDULER_CAPABILITIES.DELETE_TASK, {
@@ -613,7 +600,7 @@ export function registerDesktopDomainProviders(
 		bindCapability(DOMAIN_SCHEDULER_CAPABILITIES.SET_ENABLED, {
 			execute: async ({ taskId, enabled }, context) => {
 				assertNotAborted(context.signal);
-				return scheduler.setEnabled(taskId, enabled);
+				return taskToV1Shape(await scheduler.setEnabled(taskId, enabled));
 			},
 		}),
 		bindCapability(DOMAIN_SCHEDULER_CAPABILITIES.RUN_TASK, {
@@ -693,7 +680,6 @@ export function registerDesktopDomainProviders(
 			updaterRegistration.dispose();
 			downloadRegistration.dispose();
 			batchTaskRegistration.dispose();
-			quickPanelRegistration.dispose();
 			shortcutRegistration.dispose();
 			skillRegistration.dispose();
 			sessionRegistration.dispose();

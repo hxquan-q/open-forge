@@ -295,7 +295,9 @@
 			"pause": "暂停",
 			"enable": "启用",
 			"executionRecords": "执行记录",
-			"noRecords": "暂无执行记录"
+			"noRecords": "暂无执行记录",
+			"statusSkipped": "已跳过",
+			"statusMissed": "已错过"
 		},
 		"htmlPreview": {
 			"title": "HTML 预览"
@@ -509,7 +511,13 @@
 	},
 	"bashTerminalCard": {
 		"copyCommand": "复制命令",
-		"metaDescription": "本地元数据，仅 UI 展示，不发送给大模型"
+		"metaDescription": "本地元数据，仅 UI 展示，不发送给大模型",
+		"executing": "正在执行···",
+		"backgroundTaskRunning": "后台任务 {{id}} 运行中···",
+		"backgroundTaskCompleted": "后台任务 {{id}} 已完成",
+		"backgroundTaskKilled": "后台任务 {{id}} 已终止",
+		"backgroundTaskFailed": "后台任务 {{id}} 失败",
+		"metaLabel": "元信息"
 	},
 	"bottomPanel": {
 		"tablist": "底部面板标签",
@@ -658,7 +666,16 @@
 			"pinned": "取消窗口置顶",
 			"unpinned": "窗口置顶（钉在屏幕上）"
 		},
-		"remoteBadge": "远程"
+		"remoteBadge": "远程",
+		"headerActions": {
+			"customize": "自定义顶栏",
+			"topFull": "顶栏已满",
+			"moveToTop": "放到顶栏",
+			"moveToTray": "收纳",
+			"adjust": "调整",
+			"done": "完成",
+			"more": "更多操作"
+		}
 	},
 	"contextRing": {
 		"tooltip": {
@@ -760,9 +777,7 @@
 		"noTitle": "(无标题)"
 	},
 	"guideBadgeSwiper": {
-		"dismissTooltip": "不再提示",
-		"petFeatureText": "新增桌宠功能，点击前往设置开启",
-		"quickPanelText": "Vetta 支持快捷面板，点击前往设置开启"
+		"dismissTooltip": "不再提示"
 	},
 	"imagePreview": {
 		"altText": "读取的图片",
@@ -825,7 +840,7 @@
 				"粘贴截图或 @ 引用文件，直接开始"
 			],
 			"noSession": "选择或创建会话以开始",
-			"suggestion": "↵ {{suggestion}}",
+			"suggestion": "Tab ⇥  {{suggestion}}",
 			"thinking": "Vetta 正在思考…"
 		},
 		"mention": {
@@ -907,7 +922,6 @@
 				"webhook": "消息推送协助",
 				"appearance": "外观配置协助",
 				"plugins": "插件配置协助",
-				"pet": "桌宠配置协助",
 				"environment": "应用环境协助",
 				"shortcuts": "快捷键配置协助",
 				"agent": "Agent配置协助",
@@ -1288,6 +1302,11 @@
 		"sendMessage": "发送消息",
 		"stopGenerating": "停止生成"
 	},
+	"sessionOpenFailed": {
+		"title": "对话没能打开",
+		"noModel": "当前没有可用模型。请在设置里添加模型服务商。",
+		"openModelSettings": "去设置模型"
+	},
 	"session": {
 		"emptyMessageLabel": "(图片)",
 		"axes": {
@@ -1493,6 +1512,7 @@
 		"work": {
 			"panelTitle": "文档与研究",
 			"panelLead": "这个会话的计划、来源资料和产物都在这里",
+			"openPanel": "打开面板",
 			"artifacts": {
 				"empty": "生成的文档、表格等产物会出现在这里",
 				"title": "产物",
@@ -1580,6 +1600,7 @@
 		"loading": "正在生成预览…",
 		"retry": "重试",
 		"enlarge": "放大",
+		"copyImage": "复制图片",
 		"save": "另存为",
 		"diagram": "图表",
 		"imageFailed": "图片加载失败。",

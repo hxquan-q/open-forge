@@ -7,8 +7,8 @@ owner: packages/plugins/presets/eform-demo
 source: user-request
 created: 2026-11-26
 updated: 2026-11-26
-related_plan: [PLAN-0032]
-related_tasks: [TASK-0494]
+related_plan: [PLAN-0033]
+related_tasks: [TASK-0560]
 ---
 <!-- Copyright The Open Forge contributors. -->
 

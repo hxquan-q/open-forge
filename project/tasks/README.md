@@ -30,12 +30,64 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0494` | `verifying` | PLAN-0032 | [AIMES 表单演示 Code Team](TASK-0494-aimes-form-demo-team.md)：无冲突直接打包，成功只交部署指导；原型界面不加演示标识。 |
-| `TASK-0493` | `verifying` | — | [仓库个人路径引用盘点与可移植性修复](TASK-0493-portable-repository-references.md)：Code 审计完整报告、历史探针和脱敏输出已入仓并定向复核；用户自行以 xquan 为基线运行 impact；控制器配置按 BUG-0199 暂缓。 |
+| `TASK-0560` | `verifying` | PLAN-0033 | [AIMES 表单演示 Code Team](TASK-0560-aimes-form-demo-team.md)：无冲突直接打包，成功只交部署指导；原型界面不加演示标识。 |
+| `TASK-0559` | `verifying` | — | [仓库个人路径引用盘点与可移植性修复](TASK-0559-portable-repository-references.md)：Code 审计完整报告、历史探针和脱敏输出已入仓并定向复核；用户自行以 xquan 为基线运行 impact；控制器配置按 BUG-0212 暂缓。 |
+| `TASK-0548` | `verifying` | — | [批量队列状态面板本地化、单遍统计与视觉 token 收口](TASK-0548-batch-queue-status-polish.md)：英文界面去硬编码中文，计数单遍聚合，失败/等待状态改语义 token。 |
+| `TASK-0556` | `verifying` | — | [命令退出 flush 事件循环让渡修复](TASK-0556-exit-flush-eventloop-yield.md)：保留退出边界输出，并在后台任务完成前等待输出文件 flush 闭合。 |
+| `TASK-0558` | `verifying` | — | [Windows affected tests 超时预算修复](TASK-0558-windows-affected-test-timeout.md)：Windows matrix job 使用独立 90 分钟预算，避免完整桌面影响面被 45 分钟误杀。 |
+| `TASK-0557` | `verifying` | — | [会话历史回填测试同步修复](TASK-0557-session-history-backfill-test-sync.md)：用显式轮询等待 canonical 历史落 store，消除微任务/计时器顺序偶红。 |
+| `TASK-0553` | `verifying` | — | [McpAppSurface ready 测试竞态修复](TASK-0553-mcp-app-ready-test-flake.md)：先同步 listener 就绪再验证 origin 拒绝，消除 effect 挂载偶红。 |
+| `TASK-0551` | `verifying` | — | [本地观测 append 热路径优化](TASK-0551-observability-append-performance.md)：移除稳态全量扫描/排序，保留精确容量淘汰语义。 |
+| `TASK-0549` | `verifying` | — | [Bash 终端卡片后台任务状态本地化收口](TASK-0549-bash-terminal-i18n-polish.md)：英文界面去硬编码中文，保留现有终端卡片语义。 |
+| `TASK-0555` | `verifying` | — | [命令退出 flush 宽限期修正](TASK-0555-command-exit-flush-grace.md)：扩大 close 宽限预算，兼顾高负载 CI 输出保留与 daemon 有界返回。 |
+| `TASK-0554` | `verifying` | — | [远程命令测试超时预算修复](TASK-0554-remote-command-test-timeout.md)：测试超时与 20 秒命令预算对齐，消除 macOS CI 高负载误红。 |
+| `TASK-0552` | `verifying` | — | [命令工具退出边界输出保留修复](TASK-0552-command-output-flush.md)：修复 exit/close 竞态导致短输出丢失，保持 daemon 管道有界返回。 |
+| `TASK-0550` | `verifying` | — | [macOS installed-package-root 路径比较](TASK-0550-macos-installed-package-root-test.md)：测试按 realpath 比较同一路径，消除 macOS `/var` 符号链接误红。 |
+| `TASK-0547` | `verifying` | PLAN-0032 | [预设认领缺口收口](TASK-0547-preset-claim-gaps.md)：改写移植上游 69edb1958 余量——成员解析排除自建、认领可信度分级与去重。 |
+| `TASK-0546` | `verifying` | PLAN-0032 | [Kimi 预设分国际站与国内站](TASK-0546-kimi-preset-global-cn-split.md)：改写移植上游 5fd12b81f——拆 Kimi (Global)/(China) 两预设共享目录。 |
+| `TASK-0545` | `verifying` | PLAN-0032 | [输入预测两件套](TASK-0545-inline-prompt-suggestion.md)：手工合并上游 ec42f4d02+e1d4baa74——第一条预测内联进输入框（Tab 填入/Esc 放弃）、开关移入个性化。 |
+| `TASK-0544` | `verifying` | PLAN-0032 | [Windows 窗口 chrome 按钮组](TASK-0544-windows-chrome-button-group.md)：手工合并上游 069cad7fa+4b7cb3a17+4e0914d70——Windows 上玻璃按钮组按扁平画、常驻按钮组改幽灵外观。 |
+| `TASK-0543` | `verifying` | PLAN-0032 | [性能三件套改写移植](TASK-0543-upstream-perf-trio-adaptation.md)：手工合并上游 502fe4dc5+770602579+ac62b5c2d——团队时间线对象复用、会话文件增量解析、大文件虚拟化预览。 |
+| `TASK-0542` | `verifying` | PLAN-0032 | [体验类移植批：Mermaid 图表操作与输入栏细节打磨](TASK-0542-mermaid-toolbar-input-polish.md)：手工合并上游 d2d267722+3686687a6+a73f1524d+b8bd42467+da7a476a5+e9b6945f8+fef618780+808d86ecd+807d43b81——Mermaid 操作收进顶栏、深色灰画布、导出白底、输入框不跳高、用量环 tooltip portal、输入栏描边压淡。 |
+| `TASK-0539` | `verifying` | PLAN-0032 | [设计画廊 iframe 性能移植](TASK-0539-design-gallery-iframe-budget.md)：手工合并上游 d99e32377+57e3136a1+867179b27——风格墙与设计资源 Dialog 悬停停留 160ms 才挂 demo iframe。 |
+| `TASK-0541` | `verifying` | PLAN-0032 | [Windows 两项修复：设计引擎跨盘画布空白 + 界面字体显式指定](TASK-0541-windows-crossdrive-and-font-fixes.md)：0.6.32 增量；手工合并上游 59f124232+168a38bb2。 |
+| `TASK-0538` | `verifying` | PLAN-0032 | [计算/渲染性能移植批](TASK-0538-compute-render-performance.md)：手工合并上游 01ceb15c1+566455dae+15b901f49+82f7ab230——编辑订阅收窄、导航索引缓存、大 Markdown 渐进渲染、设置空闲预取。 |
+| `TASK-0536` | `verifying` | PLAN-0032 | [上游功能错误四项修复](TASK-0536-upstream-functional-bug-fixes.md)：基线外增量；手工合并上游 245f0dc4f+057b22c1d+50d6f5f86+29e678a97——预设对齐失败回退、团队换模型快照只进不退、预设请求头保留、csh/tcsh 登录 shell。 |
+| `TASK-0535` | `verifying` | PLAN-0032 | [发布说明进入更新 feed，更新弹窗渲染 Markdown](TASK-0535-release-notes-into-update-feed.md)：基线外增量；上游 e4af417d9 批次按 fork 实际适配——修复打包从未携带发布说明的断链，弹窗纯文本改 Markdown 渲染。 |
+| `TASK-0532` | `verifying` | PLAN-0032 | [导出诊断包改为引导弹窗并让用户选择保存位置](TASK-0532-diagnostics-export-dialog.md)：基线外增量；手工合并上游 2c376e998+925ce0cdc，main 编排按本地 IPC 薄层边界拆 diagnostics-export.ts。 |
+| `TASK-0533` | `verifying` | PLAN-0032 | [主窗口导航拦截精细化：自身导航放行、外部链接转系统浏览器](TASK-0533-main-window-navigation-refine.md)：基线外增量；手工合并上游 9741f73ae，TASK-0309 全量拦截细化为白名单语义。 |
+| `TASK-0534` | `verifying` | PLAN-0032 | [右下角提示不再被打开的弹窗遮住](TASK-0534-toaster-portal-above-dialogs.md)：基线外增量；手工合并上游 39f3bdc88，Toaster 改 portal 到 body。 |
+| `TASK-0531` | `verifying` | PLAN-0032 | [删除遗留且从未开启过的 PostHog 与 Sentry 接入](TASK-0531-telemetry-dead-code-removal.md)：基线外增量；手工合并上游 4a3dc19e0+21f04ae88，搬迁 text-redaction/diagnostics 后整体移除遥测死代码。 |
+| `TASK-0530` | `verifying` | PLAN-0032 | [cli-host 恢复会话时显式 --model 优先](TASK-0530-cli-model-resume-precedence.md)：基线外增量；手工合并上游 8e6d9dfe2，IM 改模型重启后旧对话立即改用新模型。 |
+| `TASK-0529` | `verifying` | PLAN-0032 | [会话打开失败反馈闭环（上游 issue #91）](TASK-0529-session-open-failure-feedback-loop.md)：基线外增量；手工合并上游 223a8c6a3+972c6cdcb+a1cb2d2fb，无模型时旧会话可看历史、失败跨页 toast。 |
+| `TASK-0528` | `verifying` | PLAN-0032 | [Git 面板改用 useMeta 固定上栏](TASK-0528-git-tab-usemeta-consumer.md)：PLAN-0032 P9 闭环；手工合并上游 d753d869f，useMeta 首个真实消费者，依赖 TASK-0527。 |
+| `TASK-0527` | `verifying` | PLAN-0032 | [活动面板插件 useMeta 按工作空间声明可用性与固定上栏](TASK-0527-activity-tab-usemeta-by-workspace.md)：PLAN-0032 P9 收尾；上游 62b2749f8 与本地 6c9e717ea 合并设计，Plugin API 升 2.15.0。 |
+| `TASK-0526` | `verifying` | PLAN-0032 | [工作空间分组切片③：破坏性移除档+全局搜索空间标注](TASK-0526-space-destructive-removal-search-annotation.md)：ADR-0156 决策 3/4；上游 RemoveSpaceDialog/space-removal/commandSpaceItem 参照适配，删除编排走 BUG-0191 收口。 |
+| `TASK-0525` | `verifying` | PLAN-0032 | [工作空间分组切片②b：侧栏过滤+右键移动菜单+归属写入](TASK-0525-spaces-sidebar-filter-move-menu.md)：ADR-0156 决策 1/2；上游 useProjectsPanelModel/useMoveSpaceMenu 参照适配，删 team 归属键分支。 |
+| `TASK-0524` | `verifying` | PLAN-0032 | [工作空间分组切片②a：设置页工作空间标签页+非破坏移除+弹层设置入口](TASK-0524-spaces-settings-tab.md)：TASK-0523 后续；上游 SpacesSettings/SpacesSettingsView 参照适配，移除只做非破坏档。 |
+| `TASK-0523` | `verifying` | PLAN-0032 | [工作空间分组切片①：空间状态核心+归因+底栏切换器+快捷键](TASK-0523-spaces-core-and-switcher.md)：PLAN-0032 P9；ADR-0156 落地；上游 d6f9906c4 参照适配，删 team 归属。 |
+| `TASK-0520` | `verifying` | PLAN-0032 | [自动化详情面板 UI 对齐上游](TASK-0520-automation-detail-ui-alignment.md)：TASK-0519 渲染层遗留——调度七档编辑、skipped/missed 原因、打开聊天。 |
+| `TASK-0522` | `verifying` | PLAN-0032 | [设置页快捷键录入器改用键帽展示](TASK-0522-shortcut-recorder-keycaps.md)：PLAN-0032 P2 收尾；上游 11a71308b 移植遗漏补齐。 |
+| `TASK-0521` | `verifying` | PLAN-0032 | [自动化侧栏会话组 + 右键创建入口 + 绑定会话删除提示](TASK-0521-automation-sidebar-groups.md)：PLAN-0032 P9a 后续；上游 865d97823/f940900be/b67141f40 参照适配。 |
+| `TASK-0519` | `verifying` | PLAN-0032 | [自动化数据模型 v2 后端](TASK-0519-automation-model-v2-backend.md)：PLAN-0032 P9a；ADR-0155 落地——判别联合调度、runTarget、迁移、执行器重写，保留权限分层。 |
+| `TASK-0517` | `verifying` | PLAN-0032 | [定时任务失败轮次不再记成成功](TASK-0517-scheduled-task-failure-status.md)：BUG-0198；上游 c83d5c220 等价行为合入（D4 核对结论）。 |
+| `TASK-0518` | `verifying` | PLAN-0032 | [Git 插件补登宿主 theme-ui 共享声明](TASK-0518-git-plugin-host-theme-ui-shared.md)：TASK-0516 终审遗漏修正；vite.config.ts 补 `hostThemeUi: true`，mf-manifest 已登记 singleton 共享。 |
+| `TASK-0516` | `verifying` | PLAN-0032 | [Git 变更面板平铺与宿主控件打磨](TASK-0516-git-panel-flat-polish.md)：PLAN-0032 P8 基线外增量；手工合并上游 73305d477+994d3d88d+3239d8e23+060b589a1+4b169ab54+055c3a5fa 终端状态，保留本地分叉。 |
+| `TASK-0515` | `verifying` | PLAN-0032 | [顶栏分支状态与提交气泡](TASK-0515-header-status-action.md)：PLAN-0032 P8④；手工合并上游 fb5539dcf+f04c041c4+66ca7d7d8；87/87 + check 全绿，verifier_0515 pass，待用户实机目视。 |
+| `TASK-0514` | `verifying` | PLAN-0032 | [提交图操作](TASK-0514-commit-graph-actions.md)：PLAN-0032 P8②；手工合并上游 2dd10fc5b，保留本地 fork 详情面板与 div 行形态；74/74 + check 全绿，verifier_0514 pass，待用户实机目视。 |
+| `TASK-0513` | `verifying` | — | [团队会话删除改完成时判定](TASK-0513-team-delete-completion-time.md)：BUG-0191 收口修正；ref 镜像完成时判定 + 编排测试三用例；30/30 + 88/88 + check 全绿，verifier_0513 pass，待实机验收。 |
+| `TASK-0512` | `verifying` | PLAN-0032 | [Git 活动面板按钮组](TASK-0512-git-panel-button-group.md)：PLAN-0032 P8③；手工合并上游 54fb4d5a9+d25fa3cc8+aeae24785，保留本地 diffStat 与内联 preflight；verifier 复查 pass、check 全绿，待用户实机目视。 |
+| `TASK-0511` | `verifying` | PLAN-0032 | [代码块与表格统一外框](TASK-0511-markdown-unified-frame.md)：PLAN-0032 P8①；手工合并上游 29ba5969b+4866771a5，保留本地流式渲染预算与隔离合同；verifier 复查 pass、check 全绿，待用户实机目视。 |
+| `TASK-0510` | `verifying` | PLAN-0032 | [顶栏按钮组（registerHeaderAction + 拖动排序 + 更多菜单）](TASK-0510-header-actions-plugin.md)：PLAN-0032 P7；升 Plugin API 2.14.0；conflicts_with TASK-0509，需协调集成顺序。 |
+| `TASK-0509` | `verifying` | PLAN-0032 | [本机用量页（app-monitor + chart.js）](TASK-0509-usage-page-app-monitor.md)：PLAN-0032 P6；聚合落位 `app-monitor/`（非 `main/usage/`）+ `settings/components/usage/` 独占；已集成 main，待人工验收。 |
+| `TASK-0508` | `verifying` | PLAN-0032 | [Work 右栏按容器宽度切换布局 + 窄屏抽屉入口 + CollapsePanel 分节](TASK-0508-work-right-panel-layout.md)：PLAN-0032 P5b；并行 worktree，仅 `WorkWorkspacePanel.tsx` 独占，待派工。 |
+| `TASK-0505` | `verifying` | PLAN-0032 | [通用「列表 + 详情」分屏布局与本地面板第一批](TASK-0505-list-detail-layout-and-first-panels.md)：PLAN-0032 P4；P4a~P4c 已集成 main，P4d WeKnora 由 TASK-0506 承接收口；待用户实机走查。 |
+| `TASK-0507` | `verifying` | PLAN-0032 | [Allstar 页头「打开项目/新建会话」迁入 ButtonGroup](TASK-0507-allstar-header-button-group.md)：PLAN-0032 P5a；并行 worktree，仅 `AllstarDevHomePageView.tsx` 独占，待派工。 |
+| `TASK-0506` | `verifying` | PLAN-0032 | [WeKnora 接入 SplitDetailLayout，平铺 props 收 view model](TASK-0506-weknora-split-detail-and-view-model.md)：PLAN-0032 P4d；最大回归面（68 个测试文件），并行 worktree，`weknora/` 整目录独占，待派工。 |
 | `TASK-0492` | `verifying` | — | [版块会话行接入三项操作菜单](TASK-0492-allstar-session-row-menu.md)：BUG-0194，抽 `AllstarSessionRow`（标题按钮 + `···` 菜单：重命名/在文件夹打开/删除），20/20 + 4/4 + `check:quick` 全绿，待实机走查。 |
 | `TASK-0491` | `verifying` | — | [版块首页卡片放大 125% 并拉开左右间距](TASK-0491-allstar-home-card-density.md)：REQ-0030，列宽 13rem→16.25rem、`gap-x` 12→32px，契约测试 18/18 + `check:quick` 全绿，待用户目视。 |
 | `TASK-0490` | `verifying` | — | [Allstar 版块首页未撑满内容区宽度](TASK-0490-allstar-home-width-fill.md)：BUG-0193，页面根补 `w-full`（与 `min-w-0` 并存），定向测试 22/22 + `check:quick` 全绿，待用户实机走查。 |
-| `TASK-0489` | `ready` | — | [普通会话删除失败反馈与副作用顺序](TASK-0489-session-delete-failure-feedback.md)：BUG-0191合同已落盘；两次实现派发均宿主侧中断零源码改动；2026-11-18 复核确认未被 BUG-0114/0087 的团队删除修复兼带覆盖（普通/批量分支仍无 catch、导航先行），待实施。 |
+| `TASK-0489` | `verifying` | — | [普通会话删除失败反馈与副作用顺序](TASK-0489-session-delete-failure-feedback.md)：BUG-0191 已修复——删除编排收口 panel model，失败 Toast+保留标记/路由，清理移后，完成时判定活动会话；红 12→绿 27/27 + 邻近回归 30/30 + `bun run check` 全绿；待独立复查与实机验收。 |
 | `TASK-0488` | `done` | — | [文件路径策略拒绝结构化错误](TASK-0488-file-policy-error-result.md)：BUG-0190，红4→绿4文件75/75，独立审查无阻断；用户 2026-11-18 实机验收通过；候选仍 integration pending（未合 dev）。 |
 | `TASK-0487` | `done` | — | [Provider逐事件取消监听配对释放](TASK-0487-provider-abort-listener-cleanup.md)：BUG-0189，红监听35≠1→绿5文件83/83，独立审查无阻断；2026-11-18 工程核对 `nextAttemptStep` 具名回调+finally 配对释放且定向 36/36，经用户同意按工程合同验收；候选仍 integration pending。 |
 | `TASK-0486` | `verifying` | — | [自适应流水线 P2 委任机制](TASK-0486-delegation-mechanism.md)：REQ-0034；两提交 30a3dadb0+b0b04534a 定向全绿；件4降级（LLM 读域描述）；待实机验收+用户自跑 impact/完整 check；serial。 |
@@ -48,7 +100,6 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0472` | `done` | PLAN-0029 | [会话执行模式与全局设置子域迁移](TASK-0472-session-execution-host-domain.md) |
 | `TASK-0474` | `done` | PLAN-0029 | [会话目录子域迁移](TASK-0474-session-catalog-host-domain.md) |
 | `TASK-0475` | `done` | PLAN-0029 | [会话生命周期控制与删除子域迁移](TASK-0475-session-lifecycle-host-domain.md) |
-| `TASK-0477` | `in_progress` | PLAN-0029 | [会话事件订阅原语（port 事件帧）](TASK-0477-session-event-subscription-primitive.md) |
 | `TASK-0465` | `done` | PLAN-0029 | [会话流领域迁移调查与切片规划](TASK-0465-session-stream-migration-investigation.md) |
 | `TASK-0464` | `done` | PLAN-0029 | [Host utilityProcess 承载（Phase 3 第二步）](TASK-0464-host-utility-process.md) |
 | `TASK-0463` | `done` | PLAN-0029 | [Host MessagePort transport（Phase 3 第一步）](TASK-0463-host-messageport-transport.md) |
@@ -126,7 +177,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0355` | `verifying` | PLAN-0020 | [启动paint与超时分流及阶段观测](TASK-0355-startup-paint-observation.md) |
 | `TASK-0354` | `verifying` | PLAN-0020 | [远端会话资源加载去重与有界等待](TASK-0354-remote-resource-initialization.md) |
 | `TASK-0353` | `verifying` | PLAN-0020 | [消息历史与live合并身份去重及可读诊断](TASK-0353-conversation-identity-reconciliation.md) |
-| `TASK-0352` | `blocked` | PLAN-0020 | [Windows沙箱制品完整性与运行时定位](TASK-0352-windows-sandbox-artifact-repair.md) |
+| `TASK-0352` | `verifying` | PLAN-0020 | [Windows沙箱制品完整性与运行时定位](TASK-0352-windows-sandbox-artifact-repair.md)：恢复固定受控 release 供应链，钉死 hash/commit 并做能力探针。 |
 | `TASK-0351` | `verifying` | PLAN-0006 | [点选元素后与 Agent 对话并改页面](TASK-0351-browser-element-agent-edit.md) |
 | `TASK-0349` | `verifying` | — | [完善会话管理闭环：项目会话导出、导入后即时可见与反馈体验](TASK-0349-session-management-export-import.md) |
 | `TASK-0341` | `verifying` | — | [浏览器运行时探测缓存与并发去重](TASK-0341-browser-runtime-probe-cache.md) |

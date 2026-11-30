@@ -7,7 +7,7 @@
 
 | ID | 名称 | 状态 | 现有证据 |
 |---|---|---|---|
-| `REQ-0035` | AIMES 表单演示团队 | ready | [需求](REQ-0035-aimes-form-demo-team.md)、[TASK-0494](../tasks/TASK-0494-aimes-form-demo-team.md)；轻量 mock 表单，默认接入 AIMES 菜单，保留正式 eform |
+| `REQ-0035` | AIMES 表单演示团队 | ready | [需求](REQ-0035-aimes-form-demo-team.md)、[TASK-0560](../tasks/TASK-0560-aimes-form-demo-team.md)；轻量 mock 表单，默认接入 AIMES 菜单，保留正式 eform |
 | `REQ-0034` | 默认会话委任机制（自适应流水线 P2） | in_progress | [TASK-0486](../tasks/TASK-0486-delegation-mechanism.md)；2026-11-16 用户认可"选人格→选机组"语义变更并授权主仓独立任务分支 |
 | `REQ-0033` | Windows 电脑操作，随包后端开箱可用 | ready | [PLAN-0031](../plans/PLAN-0031-windows-computer-use.md)、[TASK-0482](../tasks/TASK-0482-windows-computer-use.md)；2026-11-10 用户确认需求并授权主仓独立本地分支实施，无远程操作 |
 | `REQ-0032` | eform-craft AIMES CustomDev 五角色二开团队 | ready | [TASK-0480](../tasks/TASK-0480-eform-craft-customdev-team.md)；2026-11-06 用户确认五角色、CustomDev/AI workspace 边界与 Skill 触发合同 |
@@ -27,7 +27,7 @@
 | `REQ-0011` | 品牌档案默认口径（dev 与打包 = 外部分发） | ready | [TASK-0224](../tasks/TASK-0224-brand-profile-default-distribution.md) |
 | `REQ-0010` | MCP 工具暴露粒度（按 server / 工具选择常驻或按需） | draft | [RESEARCH-0024](../research/RESEARCH-0024-pi-workflow-post-design-review.md)、[PLAN-0017](../plans/PLAN-0017-mcp-tool-exposure-granularity.md) |
 | `REQ-0009` | Desktop 外观字体偏好 | ready | [RESEARCH-0020](../research/RESEARCH-0020-desktop-font-preferences-and-licenses.md) |
-| `REQ-0008` | 非手机上游能力选择性适配 | ready | [PLAN-0014](../plans/PLAN-0014-selective-upstream-nonmobile.md)、[PLAN-0025](../plans/PLAN-0025-upstream-mcp-design-adaptation.md)；新增 MCP 与设计画布四项串行批次，仅立项 |
+| `REQ-0008` | 非手机上游能力选择性适配 | ready | [PLAN-0014](../plans/PLAN-0014-selective-upstream-nonmobile.md)、[PLAN-0025](../plans/PLAN-0025-upstream-mcp-design-adaptation.md)、[PLAN-0032](../plans/PLAN-0032-upstream-vetta-desktop-ui-alignment.md)；新增 MCP 与设计画布四项串行批次，仅立项；桌面体验对齐与新增面板前端统一批次，仅立项 |
 | `REQ-0001` | work/coding 本地 Desktop MVP | ready | [`exprot/mvp-scope.md`](../../exprot/mvp-scope.md)、[`ISSUE-0006`](../issues/ISSUE-0006-conversation-task-promotion-policy.md) |
 | `REQ-0002` | Runtime 性能与可靠性基线 | ready | [`exprot/session-memory.md`](../../exprot/session-memory.md)、[`exprot/differential-testing-observability.md`](../../exprot/differential-testing-observability.md) |
 | `REQ-0003` | Open Forge 品牌化发布 | ready | [`exprot/rebrand-plan.md`](../../exprot/rebrand-plan.md) |

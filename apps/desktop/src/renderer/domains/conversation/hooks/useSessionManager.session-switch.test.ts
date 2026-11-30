@@ -471,10 +471,12 @@ it("已有会话先提交加载态，快速切换时只有最后一次打开可�
 	expect(store.get(activeSessionAtom)?.runtimeId).toBe("runtime-second");
 	expect(store.get(pendingSessionOpenAtom)).toBeNull();
 	expect(store.get(chatMessagesAtom)).toBe(previewMessages);
-	await act(async () => {
-		await new Promise((resolve) => setTimeout(resolve, 0));
+	await vi.waitFor(() => {
+		expect(mocks.perfSessionSwitchMark).toHaveBeenCalledWith(
+			"session-history-commit-skipped-equivalent",
+			"open-second",
+		);
 	});
-	expect(mocks.perfSessionSwitchMark).toHaveBeenCalledWith("session-history-commit-skipped-equivalent", "open-second");
 
 	await act(async () => {
 		firstViewer.resolve({ history: userHistory("stale first preview", "first-preview") });
@@ -814,10 +816,10 @@ it("只读历史预览失败时回退到 Runtime 历史水合", { timeout: 10_00
 	expect(visibleTexts(store.get(chatMessagesAtom))).toEqual([]);
 	await act(async () => {
 		fullHistory.resolve(userHistory("runtime fallback", "fallback-user"));
-		await Promise.resolve();
-		await new Promise((resolve) => setTimeout(resolve, 0));
 	});
-	expect(visibleTexts(store.get(chatMessagesAtom))).toEqual(["runtime fallback"]);
+	await vi.waitFor(() => {
+		expect(visibleTexts(store.get(chatMessagesAtom))).toEqual(["runtime fallback"]);
+	});
 	expect(mocks.perfSessionSwitchMark).toHaveBeenCalledWith("session-preview-history-failed", "open-fallback");
 	expect(mocks.perfSessionSwitchComplete).toHaveBeenCalledWith("completed", "open-fallback");
 });

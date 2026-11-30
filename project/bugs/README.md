@@ -16,14 +16,26 @@
 
 | ID | 标题 | 状态 | 优先级 | 关联计划 |
 |---|---|---|---|---|
-| `BUG-0199` | 已启用的自主控制器适配器配置绑定特定开发机路径；用户要求先记录、暂不修改 | investigating | P2 | PLAN-0019 |
-| `BUG-0198` | 仓库文档与云效初始化脚本引用开发机路径；完整 Code 审计报告与复核材料已入仓，待用户验收；控制器配置另见 BUG-0199 | verifying | P2 | REQ-0031 |
+| `BUG-0212` | 已启用的自主控制器适配器配置绑定特定开发机路径；用户要求先记录、暂不修改 | investigating | P2 | PLAN-0019 |
+| `BUG-0211` | 仓库文档与云效初始化脚本引用开发机路径；完整 Code 审计报告与复核材料已入仓，待用户验收；控制器配置另见 BUG-0212 | verifying | P2 | REQ-0031 |
+| `BUG-0200` | 批量队列状态面板硬编码中文且统计重复扫描任务列表 | verifying | P2 | — |
+| `BUG-0208` | 高负载事件循环下命令退出输出 flush 仍可能未完成 | verifying | P1 | — |
+| `BUG-0210` | Windows affected tests 被统一 45 分钟 job timeout 误杀，完整桌面影响面无法完成 | verifying | P1 | — |
+| `BUG-0209` | 会话历史回填测试依赖脆弱的微任务与计时器顺序，CI 高负载下偶发读不到 canonical 用户消息 | verifying | P2 | — |
+| `BUG-0205` | McpAppSurface 沙盒 ready 测试存在 effect 挂载竞态，Linux CI 偶发断言 postMessage 未调用 | verifying | P2 | — |
+| `BUG-0203` | 本地观测 trace append 热路径每条重复扫描与排序 | verifying | P2 | — |
+| `BUG-0201` | Bash 终端卡片后台任务与执行状态硬编码中文 | verifying | P2 | — |
+| `BUG-0207` | 命令退出 flush 宽限期在高负载 CI 下过短，仍可能丢输出 | verifying | P1 | — |
+| `BUG-0206` | macOS CI 远程命令测试受默认 5 秒超时误伤 | verifying | P2 | — |
+| `BUG-0204` | Linux CI 命令工具退出瞬间输出丢失：`exit` 后仅等单 event-loop turn，stdio 数据未消费即 settle | verifying | P1 | — |
+| `BUG-0202` | macOS 上 installed-package-root 用例因 /var 符号链接误红 | verifying | P3 | — |
+| `BUG-0198` | 失败的定时任务仍记成成功、列表与历史误显绿色：执行器只看 `agent_end` 生命周期，忽略 runtime `error(turnId)`；上游 c83d5c220 等价行为缺失 | fixing | P2 | PLAN-0032 |
 | `BUG-0196` | 版块「从版块移除」成功后卡片不消失（会话池仍聚合建卡），再点即静默 `Project not found`；菜单未按 `registered` 收口、移除非幂等 | in_progress | P2 | REQ-0030 |
 | `BUG-0195` | 团队会话协调文件缺失后重命名必失败并抛 `No RuntimeHost session backend owns`：列表不校验文件、重命名无降级（删除已有）；文件消失成因待调查 | in_progress | P1 | REQ-0030 |
 | `BUG-0194` | 版块会话行尾「···」点了直接打开会话而非展开菜单（占位图标冒泡到整行打开回调）；已抽 `AllstarSessionRow` 接三项菜单，待实机走查 | verifying | P2 | REQ-0030 |
 | `BUG-0193` | Allstar 版块首页只占内容区约一半宽度、右侧大片空白（页面根缺 `w-full`，宽度被页头文案 max-content 锁死）；已补宽度声明，待实机走查 | verifying | P2 | REQ-0030 |
 | `BUG-0192` | code 会话热追踪跟随 AI 工作区文件时右栏预览报「无法读取此文件」；会话解析注册工作区授权根，红 2→绿 23/23，待实机验收 | verifying | P1 | REQ-0031 |
-| `BUG-0191` | 普通会话删除失败无反馈且标记/导航先于删除结果；合同已登记TASK-0489，实现未开始；2026-11-18 复核确认未被 BUG-0114/0087 的团队删除修复兼带覆盖 | investigating | P1 | — |
+| `BUG-0191` | 普通会话删除失败无反馈且标记/导航先于删除结果；TASK-0489 已实施修复（编排收口、清理移后、完成时判定），红 12→绿 27/27 + check 全绿，待独立复查与实机验收 | fixing | P1 | — |
 | `BUG-0190` | read/write拒绝返回结构化policy_denied；红4→绿75/75，独立审查无阻断，完整门禁既有阻断，候选待验 | verifying | P1 | — |
 | `BUG-0189` | Provider逐事件abort/timer配对释放，红35≠1→绿83/83、独立审查无阻断；完整门禁既有阻断，候选待验 | verifying | P1 | — |
 | `BUG-0186` | 电脑操作回执/观察缺少前台窗口与 IME 状态；已补只读反馈，先红后绿、原生 31/31，待用户黑盒复验 | verifying | P1 | PLAN-0031 |
@@ -68,7 +80,7 @@
 | `BUG-0149` | 自动捕获与混合检索未进入生产装配 | fixed | P1 | REQ-0027 |
 | `BUG-0150` | 恒真隔离断言与评测非目标命中计分 | fixed | P1 | REQ-0027 |
 | `BUG-0144` | 内置浏览器在侧边栏与页签切换后错位、溢出，开发态重复加载变慢 | verifying | P1 | — |
-| `BUG-0137` | 安装版Windows沙箱二进制缺失或定位失败 | blocked | P1 | PLAN-0020 |
+| `BUG-0137` | 安装版Windows沙箱二进制缺失或定位失败 | verifying | P1 | PLAN-0020 |
 | `BUG-0138` | 启动绘制超时被记录为内容已可见 | verifying | P1 | PLAN-0020 |
 | `BUG-0139` | 插件HostedRoute能力在模块重载后未注册 | verifying | P2 | PLAN-0020 |
 | `BUG-0140` | Desktop测试日志写入默认用户数据目录 | verifying | P2 | PLAN-0020 |
@@ -178,7 +190,7 @@
 | `BUG-0019` | Browser 面板 allowpopups 属性产生 React 警告 | done | P3 | — |
 | `BUG-0020` | 同一会话中的 Canvas 操作连续被通道占用错误拒绝 | done | P2 | — |
 | `BUG-0021` | 用户消息可能在 Assistant 回复之后显示 | done | P1 | — |
-| `BUG-0022` | Desktop 当前环境无法启用沙盒执行模式 | investigating | P1 | `PLAN-0001` |
+| `BUG-0022` | Desktop 当前环境无法启用沙盒执行模式 | verifying | P1 | `PLAN-0001` |
 | `BUG-0023` | Windows 自带 bsdtar 不认识 `--force-local`，托管运行时安装失败 | done | P1 | — |
 | `BUG-0024` | Renderer 引入 coding-agent Node 入口导致空白页与 renderer 构建失败 | done | P0 | `PLAN-0012` |
 | `BUG-0025` | 二进制读提示点名当前会话不存在的技能，把模型引向死路 | done | P1 | `PLAN-0010` |
@@ -200,3 +212,4 @@
 | `BUG-0041` | 路由切换时 xterm dispose 竞态崩溃，整页落到错误边界 | verifying | P2 | — |
 | `BUG-0043` | 「通用数据库」连接器首启被 30s 握手超时杀掉，npx 缓存损坏后秒失败且无 stderr 详情 | done | P1 | — |
 | `BUG-0044` | 已装 MCP 连接器工具被会话静态 tools 白名单挡掉，模型永远看不到 | done | P1 | — |
+| `BUG-0199` | DetailDrawer 测试手写 ui 全量 mock 过期，收集期整份零用例失败 | done | P2 | — |
