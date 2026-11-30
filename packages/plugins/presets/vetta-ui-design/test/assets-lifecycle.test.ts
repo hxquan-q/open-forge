@@ -1,6 +1,7 @@
 // Copyright The Open Forge contributors.
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -68,7 +69,7 @@ import { assetFixture, COMMONS_ID, commonsBody, nodeDesignFs } from "./assets-fi
 
 afterEach(() => vi.unstubAllGlobals());
 it("preserves local image and credits through reopen, real history restore and offline share export, with a license warning", async () => {
-	const root = (await realpath(await mkdtemp(join(tmpdir(), "vetd-asset-life-")))).replaceAll("\\", "/");
+	const root = realpathSync.native(await mkdtemp(join(tmpdir(), "vetd-asset-life-"))).replaceAll("\\", "/");
 	const fs = nodeDesignFs();
 	const { dirPath: dir } = await scaffoldDesign(fs, root, "trip");
 	const photo = await readFile(join(__dirname, "fixtures/assets/mountain.jpg"));

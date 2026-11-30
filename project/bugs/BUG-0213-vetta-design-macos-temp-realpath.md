@@ -44,7 +44,7 @@ macOS affected unit tests 在触及 workflow/根脚本时会跑完整受影响�
 
 ## 根因证据
 
-macOS `/var` 是指向 `/private/var` 的符号链接；测试把未 canonical 的 `tmpdir()` 结果直接作为 Vite root/fixture，Vite 内部按 realpath 解析后两边不一致。
+macOS `/var` 是指向 `/private/var` 的符号链接，Windows CI 还可能返回 8.3 短名；测试把未 canonical 的 `tmpdir()` 结果直接作为 Vite root/fixture，Vite 内部按真实路径解析后两边不一致。
 
 ## 回归测试
 
@@ -52,7 +52,7 @@ macOS `/var` 是指向 `/private/var` 的符号链接；测试把未 canonical �
 
 ## 修复与验证
 
-- 修复：fixture 根路径创建后立即 canonicalize。
+- 修复：fixture 根路径创建后立即用 native realpath canonicalize。
 - 测试：定向 3/3 通过；`test:impact` vetta-ui-design 934/934 通过。
 - 检查：完整 `bun run check` 通过。
 - 未运行及原因：实机 UI 不适用。

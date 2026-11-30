@@ -31,7 +31,7 @@ it("excludes only the root manifest and its actual atomic-write temporary names"
 });
 
 it("50 次布局回写不触发 frame 的 HMR 重载，TSX/CSS 编辑仍更新", async () => {
-	const fixture = realpathSync(mkdtempSync(join(tmpdir(), "open-forge-design-hmr-")));
+	const fixture = realpathSync.native(mkdtempSync(join(tmpdir(), "open-forge-design-hmr-")));
 	const design = join(fixture, "design");
 	mkdirSync(design);
 	mkdirSync(join(fixture, "src"));

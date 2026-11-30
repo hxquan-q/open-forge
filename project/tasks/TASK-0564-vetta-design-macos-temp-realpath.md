@@ -44,7 +44,7 @@ updated: 2026-11-30
 
 ## 交付
 
-- 实际修改与验证：两个测试 fixture 在 `mkdtemp` 后立即 realpath；修复前基线与分支两例均红，修复后定向 3/3 通过；`bun run test:impact -- <两个测试文件>` 通过（vetta-ui-design 934/934）。完整 `bun run check` 通过。
+- 实际修改与验证：两个测试 fixture 在 `mkdtemp` 后立即用 native realpath 展开符号链接/Windows 8.3 短名；修复前基线与分支两例均红，修复后定向 3/3 通过；`bun run test:impact -- <两个测试文件>` 通过（vetta-ui-design 934/934）。完整 `bun run check` 通过。
 - 评审与集成：已自审 diff，仅测试 fixture 路径规范化、管理记录与 v0.1.6 内部说明 fragment；待 PR/CI 复核。集成顺序：本任务在 TASK-0563 合入后基于最新 xquan 集成；与其他仅任务/缺陷焦点表重叠的登记任务按先到先合，焦点表冲突按双方行并集保留，不覆盖彼此记录。
 - 未运行与风险：实机 UI 不适用。
 - 发布：未授权发布；内部测试修复条目写入 v0.1.6 fragment，待下一开发版本汇编。
