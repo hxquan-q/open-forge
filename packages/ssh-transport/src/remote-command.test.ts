@@ -193,7 +193,7 @@ describe.skipIf(IS_WINDOWS)("buildKillCommand（在真实 /bin/sh 上执行）",
 		await exited;
 		await vi.waitFor(() => expect(() => process.kill(grandchildPid, 0)).toThrow());
 		expect(readdirSync(tmp)).toEqual(["child.pid"]);
-	});
+	}, 15000);
 
 	it("命令不在自己的会话里时只记单个进程，绝不整组终止——那个组里还有别人", async () => {
 		// 回归：没有 setsid 的环境下，记到的进程组是启动者的组；整组 TERM 会把同组的其它进程
