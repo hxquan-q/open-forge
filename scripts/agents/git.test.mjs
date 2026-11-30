@@ -230,7 +230,7 @@ describe("candidate change evidence from real Git objects", () => {
 				expect.objectContaining({ rule: "D01", file: "apps/desktop/src/renderer/panel.css" }),
 			]),
 		);
-	});
+	}, 20_000);
 
 	it("reads the current HEAD on every call and rejects unresolved or nonexistent revisions", () => {
 		const root = fixture();

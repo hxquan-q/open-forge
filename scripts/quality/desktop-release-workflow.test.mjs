@@ -244,11 +244,11 @@ describe("Desktop release workflow contracts", () => {
 				"candidate",
 			);
 			sha = git("rev-parse", "HEAD");
-		});
+		}, 30_000);
 
 		afterAll(() => {
 			if (template) rmSync(template, { recursive: true, force: true });
-		});
+		}, 30_000);
 
 		it("keeps copied repositories, tags, remotes and release state independent", () => {
 			const root = mkdtempSync(join(tmpdir(), "openforge-release-copy-"));

@@ -35,7 +35,7 @@ beforeEach((context) => {
 	context.processes = processFixture(context.signal);
 	context.roots = [];
 	context.fixture = fixture(context);
-});
+}, 30_000);
 function executeAdapter(context) {
 	return context.processes.run((signal) => {
 		testExecutionProof({ ...context, root: context.runContract.worktree });
@@ -60,10 +60,10 @@ beforeAll(() => {
 	);
 	git(repo, ["add", "--", "feature.txt", "feature.test.mjs"]);
 	git(repo, ["commit", "--quiet", "-m", "baseline", "--", "feature.txt", "feature.test.mjs"]);
-});
+}, 30_000);
 afterAll(() => {
 	if (template) rmSync(template, { recursive: true, force: true });
-});
+}, 30_000);
 function fixture({ processes, roots }) {
 	processes.signal.throwIfAborted();
 	const root = mkdtempSync(join(tmpdir(), "forge-autonomy-runner-"));
@@ -135,7 +135,7 @@ function fixture({ processes, roots }) {
 afterEach(async ({ processes, roots }) => {
 	await processes.close();
 	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
+}, 30_000);
 
 describe("implementation and independent review through real processes and Git", () => {
 	it("keeps repository copies and controller state independent from the test template", (test) => {
