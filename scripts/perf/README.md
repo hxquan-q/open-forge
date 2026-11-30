@@ -87,3 +87,14 @@ node scripts/perf/desktop-baseline.mjs --runs 5 --sessions 2 \
 - 会话数由操作者手工打开，不自动化；会话内存受操作内容影响。
 - 冷/热缓存未区分：首次遍历通常偏慢，原始样本都保留。遍历跳过 `.git`、`node_modules`；`rg` 遵循 `.gitignore`，两者口径不同。
 - 波动阈值 `--max-relative-range` 只用于标注，不是承诺指标；单机数值不能写成承诺。
+
+## 会话历史增量读取基准
+
+`session-history.bench.mjs` 借鉴 pi-desktop `bench-sessions` 的大会话测量方式，针对 Open Forge native conversation 目录索引、整份解析、缓存命中与 append-only 增量读取输出机器可读 `METRIC` JSON。夹具生成和正确性 oracle 不计入计时；`--holdout` 只改变尺寸与载荷，用于避免按固定夹具调参。
+
+```sh
+node scripts/perf/session-history.bench.mjs --sessions 24 --turns 240 --repeats 7 --out /tmp/session-history.json
+node scripts/perf/session-history.bench.mjs --sessions 24 --turns 240 --repeats 7 --holdout
+```
+
+核心结果：`listColdMs/listWarmMedianMs`、`wholeReadMedianMs`、`unchangedCacheMedianMs`、`incrementalReadMedianMs`、`incrementalSpeedup` 与 `verdict`。正确性自验包含 unchanged history identity 与 incremental projection deep-equal fresh whole read；失败会直接非零退出。小夹具中增量读取可能低于整读收益，`investigate` 不必然代表生产回归，应按文件尺寸和趋势判断。
