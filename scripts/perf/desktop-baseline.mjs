@@ -57,6 +57,8 @@ const DEFAULTS = Object.freeze({
 });
 /** 两次采样之间的额外等待；Windows 上一次 CIM 查询本身约需数百毫秒。 */
 const POLL_INTERVAL_MS = 250;
+/** renderer 进程已出现后仍等待更精确日志标记的时间；缺席时避免空等完整 startup timeout。 */
+const FALLBACK_LOG_GRACE_MS = 12_000;
 /** 相邻两次运行之间的冷却，让上一棵进程树完全退出、磁盘缓存回落。 */
 const COOLDOWN_MS = 3_000;
 const KILL_GRACE_MS = 3_000;
@@ -100,6 +102,7 @@ Options:
   --scan-root <dir>            Sample repository for walk/search timing (default repo root).
   --keyword <text>             Fixed string searched by rg (default "${DEFAULTS.keyword}").
   --startup-timeout-ms <ms>    Max wait for the readiness signal (default ${DEFAULTS.startupTimeoutMs}).
+  --fallback-log-grace-ms <ms> Extra wait for paint logs after first renderer (default ${FALLBACK_LOG_GRACE_MS}).
   --idle-ms <ms>               Settle time after readiness before the idle sample (default ${DEFAULTS.idleMs}).
   --max-relative-range <r>     Variation flag threshold, (max-min)/mean (default ${DEFAULTS.maxRelativeRange}).
   -h, --help                   Show this help.`;
@@ -113,6 +116,7 @@ const VALUE_FLAGS = new Map([
 	["--scan-root", "scanRoot"],
 	["--keyword", "keyword"],
 	["--startup-timeout-ms", "startupTimeoutMs"],
+	["--fallback-log-grace-ms", "fallbackLogGraceMs"],
 	["--idle-ms", "idleMs"],
 	["--max-relative-range", "maxRelativeRange"],
 ]);
@@ -159,12 +163,14 @@ export function parseCliArgs(argv) {
 		out: raw.out ?? null,
 		scanRoot: raw.scanRoot ?? null,
 		keyword: raw.keyword ?? DEFAULTS.keyword,
+		fallbackLogGraceMs: FALLBACK_LOG_GRACE_MS,
 	};
 	if (raw.runs !== undefined) options.runs = parseNonNegativeInteger("--runs", raw.runs);
 	if (options.runs < MIN_RUNS) throw new Error(`--runs must be at least ${MIN_RUNS}: ${options.runs}`);
 	if (raw.sessions !== undefined) options.sessions = parseNonNegativeInteger("--sessions", raw.sessions);
 	for (const [key, flag] of [
 		["startupTimeoutMs", "--startup-timeout-ms"],
+		["fallbackLogGraceMs", "--fallback-log-grace-ms"],
 		["idleMs", "--idle-ms"],
 	]) {
 		if (raw[key] !== undefined) options[key] = parseNonNegativeInteger(flag, raw[key]);
@@ -351,6 +357,93 @@ function toRawProcesses(tree) {
 	}));
 }
 
+function earliestSignal(candidates) {
+	return (
+		candidates
+			.filter((candidate) => candidate.marker !== null)
+			.sort((left, right) => left.marker.atMs - right.marker.atMs)[0] ?? null
+	);
+}
+
+/** renderer fallback 已出现后，日志信号等待截止点；没有 renderer 时保留完整 startup timeout。 */
+export function startupReadinessDeadline(
+	deadlineMs,
+	firstRendererObservedAtMs,
+	fallbackGraceMs = FALLBACK_LOG_GRACE_MS,
+) {
+	if (!Number.isFinite(deadlineMs) || !Number.isFinite(fallbackGraceMs)) throw new Error("deadlines must be finite");
+	if (firstRendererObservedAtMs === null) return deadlineMs;
+	if (!Number.isFinite(firstRendererObservedAtMs)) throw new Error("firstRendererObservedAtMs must be finite or null");
+	return Math.min(deadlineMs, firstRendererObservedAtMs + fallbackGraceMs);
+}
+
+/** 首个内容就绪/终止信号；timeout 只表示停止等待，不直接当作启动完成方法。 */
+export function findStartupContentSignal(logText, notBeforeMs) {
+	return earliestSignal([
+		{
+			marker: findLogMarker(logText, LOG_MARKERS.contentVisible, notBeforeMs),
+			result: "painted",
+			method: "log-marker:content-frame-visible",
+		},
+		{
+			marker: findLogMarker(logText, LOG_MARKERS.contentSkippedHidden, notBeforeMs),
+			result: "skipped-hidden",
+			method: "log-marker:content-paint-skipped-hidden",
+		},
+		{
+			marker: findLogMarker(logText, LOG_MARKERS.contentTimedOut, notBeforeMs),
+			result: "timeout",
+			method: null,
+		},
+	]);
+}
+
+/** boot 信号只是 content 信号缺席时的近似 fallback；隐藏窗口下的 skipped-hidden 同样表示渲染屏障已解除。 */
+export function findStartupBootSignal(logText, notBeforeMs) {
+	return earliestSignal([
+		{
+			marker: findLogMarker(logText, LOG_MARKERS.bootVisible, notBeforeMs),
+			result: "painted",
+			method: "log-marker:boot-frame-visible",
+		},
+		{
+			marker: findLogMarker(logText, LOG_MARKERS.bootSkippedHidden, notBeforeMs),
+			result: "skipped-hidden",
+			method: "log-marker:boot-paint-skipped-hidden",
+		},
+	]);
+}
+
+/** 把启动等待最终观测折算为报告中的 startup 记录；content 精确信号优先，其次 boot，最后 renderer 进程。 */
+export function resolveStartupObservation({
+	contentSignal,
+	bootSignal,
+	firstRendererObservedMs,
+	contentPaint,
+	startupTimeoutMs,
+}) {
+	const marker = contentSignal?.method ? contentSignal.marker : (bootSignal?.marker ?? null);
+	if (marker) {
+		return {
+			method: contentSignal?.method ?? bootSignal?.method,
+			externalMs: marker.externalMs,
+			internalDurationMs: marker.internalDurationMs,
+			firstRendererObservedMs,
+			contentPaint,
+		};
+	}
+	if (firstRendererObservedMs !== null) {
+		return {
+			method: "first-renderer-process",
+			externalMs: firstRendererObservedMs,
+			internalDurationMs: null,
+			firstRendererObservedMs,
+			contentPaint,
+		};
+	}
+	throw new Error(`no readiness signal within ${startupTimeoutMs}ms (no log marker, no renderer process)`);
+}
+
 /** 读取隔离数据根下的主进程日志（按日期分文件，日期用 Asia/Shanghai，故读全部 .log）。 */
 function readMainLogs(vettaHome) {
 	const directory = join(vettaHome, "desktop-app", "logs", "main");
@@ -517,52 +610,38 @@ async function measureRun(index, { launch, options, sessionDir }) {
 		// 就绪信号：优先隔离日志里的 "renderer content frame visible"，其次 boot 帧，最后退化为“首个 renderer 进程出现”。
 		const deadline = launchedAtMs + options.startupTimeoutMs;
 		let firstRendererObservedAtMs = null;
-		let contentMarker = null;
+		let contentSignal = null;
 		let contentPaint = "not-observed";
-		while (Date.now() < deadline && !exitInfo) {
+		while (
+			Date.now() < startupReadinessDeadline(deadline, firstRendererObservedAtMs, options.fallbackLogGraceMs) &&
+			!exitInfo
+		) {
 			const tree = sampleTree(rootPid, known);
 			if (firstRendererObservedAtMs === null && tree.some((row) => row.type === "renderer")) {
 				firstRendererObservedAtMs = Date.now();
 			}
-			const logText = readMainLogs(vettaHome);
-			contentMarker = findLogMarker(logText, LOG_MARKERS.contentVisible, launchedAtMs);
-			if (contentMarker) {
-				contentPaint = "painted";
-				break;
-			}
-			if (findLogMarker(logText, LOG_MARKERS.contentTimedOut, launchedAtMs)) {
-				contentPaint = "timeout";
+			contentSignal = findStartupContentSignal(readMainLogs(vettaHome), launchedAtMs);
+			if (contentSignal) {
+				contentPaint = contentSignal.result;
 				break;
 			}
 			await delay(POLL_INTERVAL_MS);
 		}
 		assertAlive("startup");
-		const bootMarker = findLogMarker(readMainLogs(vettaHome), LOG_MARKERS.bootVisible, launchedAtMs);
-		const marker = contentMarker ?? bootMarker;
+		const bootSignal = findStartupBootSignal(readMainLogs(vettaHome), launchedAtMs);
 		const firstRendererObservedMs =
 			firstRendererObservedAtMs === null ? null : firstRendererObservedAtMs - launchedAtMs;
-		let startup;
-		if (marker) {
-			startup = {
-				method: contentMarker ? "log-marker:content-frame-visible" : "log-marker:boot-frame-visible",
-				externalMs: marker.atMs - launchedAtMs,
-				internalDurationMs: marker.internalDurationMs,
-				firstRendererObservedMs,
-				contentPaint,
-			};
-		} else if (firstRendererObservedMs !== null) {
-			startup = {
-				method: "first-renderer-process",
-				externalMs: firstRendererObservedMs,
-				internalDurationMs: null,
-				firstRendererObservedMs,
-				contentPaint,
-			};
-		} else {
-			throw new Error(
-				`no readiness signal within ${options.startupTimeoutMs}ms (no log marker, no renderer process)`,
-			);
-		}
+		const externalize = (signal) =>
+			signal?.marker
+				? { ...signal, marker: { ...signal.marker, externalMs: signal.marker.atMs - launchedAtMs } }
+				: signal;
+		const startup = resolveStartupObservation({
+			contentSignal: externalize(contentSignal),
+			bootSignal: externalize(bootSignal),
+			firstRendererObservedMs,
+			contentPaint,
+			startupTimeoutMs: options.startupTimeoutMs,
+		});
 
 		await delay(options.idleMs);
 		assertAlive("idle settle");
@@ -809,6 +888,7 @@ async function main(argv) {
 			sessions: options.sessions,
 			idleMs: options.idleMs,
 			startupTimeoutMs: options.startupTimeoutMs,
+			fallbackLogGraceMs: options.fallbackLogGraceMs,
 			pollIntervalMs: POLL_INTERVAL_MS,
 			cooldownMs: COOLDOWN_MS,
 			maxRelativeRange: options.maxRelativeRange,

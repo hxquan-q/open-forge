@@ -30,7 +30,8 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0583` | `verifying` | — | [Desktop 创建智能体空简介回归修复](TASK-0583-desktop-agent-create-empty-description.md)：修复空白创建覆盖默认简介并让卡片不再误报配置缺失。 |
+| `TASK-0584` | `verifying` | — | [Desktop 创建智能体空简介回归修复](TASK-0584-desktop-agent-create-empty-description.md)：修复空白创建覆盖默认简介并让卡片不再误报配置缺失。 |
+| `TASK-0583` | `in_progress` | — | [Desktop baseline 隐藏窗口绘制信号识别](TASK-0583-desktop-baseline-hidden-paint.md)：识别 hidden-skipped renderer 日志，恢复准确启动测量。 |
 | `TASK-0582` | `verifying` | — | [Desktop 启动与内存趋势比较](TASK-0582-desktop-resource-trend.md)：比较同机同负载启动耗时与内存 p50 并输出机器可读 verdict。 |
 | `TASK-0581` | `verifying` | — | [Desktop 扫描冷热趋势比较](TASK-0581-desktop-scan-trend.md)：比较同负载 warm 扫描样本并输出机器可读 verdict。 |
 | `TASK-0580` | `verifying` | — | [Desktop 记忆/打包评审修补](TASK-0580-desktop-memory-packaging-review-followups.md)：修复记忆注册表启动阻断、SQLite prebuild 异平台裁剪与 packaged 记忆库运行验证。 |

@@ -6,9 +6,13 @@ import { delimiter, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
 	createIsolatedEnv,
+	findStartupBootSignal,
+	findStartupContentSignal,
 	measureScan,
 	parseCliArgs,
 	registerTerminationHandlers,
+	resolveStartupObservation,
+	startupReadinessDeadline,
 	summarizeFirstRestSamples,
 } from "./desktop-baseline.mjs";
 
@@ -30,6 +34,90 @@ function commandOnPath(command) {
 	}
 	return false;
 }
+
+describe("startup paint log signals", () => {
+	const stamp = (time, text) => `[2026-11-06T10:00:${time}.000+08:00] [info] [main] ${text}`;
+
+	it("recognizes hidden-skipped content as a readiness signal without waiting for timeout", () => {
+		const log = stamp(
+			"02",
+			"renderer content paint skipped while hidden { durationMs: 1800, result: 'skipped-hidden' }",
+		);
+		expect(findStartupContentSignal(log)).toMatchObject({
+			result: "skipped-hidden",
+			method: "log-marker:content-paint-skipped-hidden",
+			marker: { internalDurationMs: 1800 },
+		});
+	});
+
+	it("prefers the first content terminal signal and recognizes hidden-skipped boot fallback", () => {
+		const content = [
+			stamp("02", "renderer content frame visible { durationMs: 1500, result: 'painted' }"),
+			stamp("03", "renderer content paint skipped while hidden { durationMs: 1600, result: 'skipped-hidden' }"),
+		].join("\n");
+		expect(findStartupContentSignal(content)?.method).toBe("log-marker:content-frame-visible");
+		const boot = stamp(
+			"01",
+			"renderer boot paint skipped while hidden { durationMs: 250, result: 'skipped-hidden' }",
+		);
+		expect(findStartupBootSignal(boot)).toMatchObject({
+			result: "skipped-hidden",
+			method: "log-marker:boot-paint-skipped-hidden",
+		});
+	});
+});
+
+describe("startup observation resolution", () => {
+	it("records hidden content signals as their own startup method", () => {
+		const startup = resolveStartupObservation({
+			contentSignal: {
+				method: "log-marker:content-paint-skipped-hidden",
+				marker: { externalMs: 1800, internalDurationMs: 1700 },
+			},
+			bootSignal: null,
+			firstRendererObservedMs: 900,
+			contentPaint: "skipped-hidden",
+			startupTimeoutMs: 20_000,
+		});
+		expect(startup).toMatchObject({
+			method: "log-marker:content-paint-skipped-hidden",
+			externalMs: 1800,
+			internalDurationMs: 1700,
+			firstRendererObservedMs: 900,
+		});
+	});
+
+	it("falls back from content timeout to boot or renderer observations", () => {
+		const boot = resolveStartupObservation({
+			contentSignal: { method: null, marker: { externalMs: 10_000, internalDurationMs: 10_000 } },
+			bootSignal: {
+				method: "log-marker:boot-paint-skipped-hidden",
+				marker: { externalMs: 600, internalDurationMs: 500 },
+			},
+			firstRendererObservedMs: 500,
+			contentPaint: "timeout",
+			startupTimeoutMs: 20_000,
+		});
+		expect(boot).toMatchObject({ method: "log-marker:boot-paint-skipped-hidden", externalMs: 600 });
+		const renderer = resolveStartupObservation({
+			contentSignal: null,
+			bootSignal: null,
+			firstRendererObservedMs: 500,
+			contentPaint: "not-observed",
+			startupTimeoutMs: 20_000,
+		});
+		expect(renderer).toMatchObject({ method: "first-renderer-process", externalMs: 500 });
+	});
+});
+
+describe("startup fallback deadline", () => {
+	it("bounds log-marker waiting after the renderer process appears", () => {
+		expect(startupReadinessDeadline(100_000, 2_000, 5_000)).toBe(7_000);
+		expect(startupReadinessDeadline(5_000, 2_000, 12_000)).toBe(5_000);
+		expect(startupReadinessDeadline(100_000, null, 12_000)).toBe(100_000);
+		expect(startupReadinessDeadline(100_000, 2_000)).toBe(14_000);
+	});
+});
 
 describe("scan first/rest summary", () => {
 	it("keeps the first sample separate from subsequent steadier samples", () => {
@@ -156,6 +244,7 @@ describe("desktop baseline cli args", () => {
 			out: null,
 			scanRoot: null,
 			keyword: "TODO",
+			fallbackLogGraceMs: 12_000,
 			help: false,
 		});
 	});
@@ -171,6 +260,7 @@ describe("desktop baseline cli args", () => {
 			"--scan-root=/work/sample",
 			"--keyword=needle",
 			"--idle-ms=0",
+			"--fallback-log-grace-ms=7000",
 			"--max-relative-range",
 			"0.15",
 		]);
@@ -182,6 +272,7 @@ describe("desktop baseline cli args", () => {
 			scanRoot: "/work/sample",
 			keyword: "needle",
 			idleMs: 0,
+			fallbackLogGraceMs: 7000,
 			maxRelativeRange: 0.15,
 		});
 	});

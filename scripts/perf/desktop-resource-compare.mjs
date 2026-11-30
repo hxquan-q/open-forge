@@ -227,6 +227,21 @@ function stableProcessCounts(report, label) {
 	return counts;
 }
 
+function effectiveFallbackLogGraceMs(report, label) {
+	const timeoutMs = report.parameters.startupTimeoutMs;
+	const raw = report.parameters.fallbackLogGraceMs;
+	if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+		throw new Error(`${label}.parameters.startupTimeoutMs must be a positive finite number`);
+	}
+	// 旧报告没有该字段时表示不设额外宽限；由于等待始终受 startup timeout 截断，
+	// 其有效行为等同于 grace >= startupTimeout。新报告允许写入更长值，也按同一有效值归一。
+	if (raw === undefined) return timeoutMs;
+	if (!Number.isFinite(raw) || raw < 0) {
+		throw new Error(`${label}.parameters.fallbackLogGraceMs must be a non-negative finite number`);
+	}
+	return Math.min(raw, timeoutMs);
+}
+
 function assertSameEnvironment(baseline, current) {
 	for (const key of MACHINE_KEYS) assertSameValue(baseline.machine[key], current.machine[key], `machine.${key}`);
 	for (const key of ["form", "path", "electronVersion"])
@@ -235,6 +250,11 @@ function assertSameEnvironment(baseline, current) {
 		assertSameValue(baseline.tools[key], current.tools[key], `tools.${key}`);
 	for (const key of PARAMETER_KEYS)
 		assertSameValue(baseline.parameters[key], current.parameters[key], `parameters.${key}`);
+	assertSameValue(
+		effectiveFallbackLogGraceMs(baseline, "baseline"),
+		effectiveFallbackLogGraceMs(current, "current"),
+		"parameters.fallbackLogGraceMs",
+	);
 	for (const key of ["childEnvOverrides", "childEnvRemovedPrefixes", "electronSwitches"]) {
 		assertSameArray(baseline.isolation[key], current.isolation[key], `isolation.${key}`);
 	}

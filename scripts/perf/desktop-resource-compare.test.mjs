@@ -86,6 +86,7 @@ function resourceReport(overrides = {}) {
 			sessions: 0,
 			idleMs: 1000,
 			startupTimeoutMs: 15000,
+			fallbackLogGraceMs: 12000,
 			pollIntervalMs: 250,
 			cooldownMs: 1000,
 			maxRelativeRange: 0.4,
@@ -267,9 +268,30 @@ describe("compareDesktopResourceReports", () => {
 		idle.parameters.idleMs = 2000;
 		expect(() => compareDesktopResourceReports(resourceReport(), idle)).toThrow("parameters.idleMs");
 
+		const narrowerGrace = resourceReport();
+		narrowerGrace.parameters.fallbackLogGraceMs = 11_000;
+		expect(() => compareDesktopResourceReports(resourceReport(), narrowerGrace)).toThrow(
+			"parameters.fallbackLogGraceMs",
+		);
+
 		const method = resourceReport();
 		method.summary.startupMethods = { "log-marker:boot-frame-visible": 3 };
 		expect(() => compareDesktopResourceReports(resourceReport(), method)).toThrow("startupMethods");
+	});
+
+	it("treats missing legacy grace as equivalent only when the explicit grace reaches the startup timeout", () => {
+		const legacy = resourceReport();
+		delete legacy.parameters.fallbackLogGraceMs;
+		const capped = resourceReport();
+		capped.parameters.fallbackLogGraceMs = 15_000;
+		expect(compareDesktopResourceReports(legacy, capped).verdict).toBe("stable");
+
+		const widerThanTimeout = resourceReport();
+		widerThanTimeout.parameters.fallbackLogGraceMs = 20_000;
+		expect(compareDesktopResourceReports(legacy, widerThanTimeout).verdict).toBe("stable");
+
+		const narrower = resourceReport();
+		expect(() => compareDesktopResourceReports(legacy, narrower)).toThrow("parameters.fallbackLogGraceMs");
 	});
 
 	it("accepts reports that differ only in the variation annotation threshold", () => {
