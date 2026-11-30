@@ -1,7 +1,48 @@
 // Copyright The Open Forge contributors.
 import { EventEmitter } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { createIsolatedEnv, parseCliArgs, registerTerminationHandlers } from "./desktop-baseline.mjs";
+import {
+	createIsolatedEnv,
+	measureScan,
+	parseCliArgs,
+	registerTerminationHandlers,
+	summarizeFirstRestSamples,
+} from "./desktop-baseline.mjs";
+
+describe("scan first/rest summary", () => {
+	it("keeps the first sample separate from subsequent steadier samples", () => {
+		expect(summarizeFirstRestSamples([100, 40, 42, 44])).toMatchObject({
+			firstMs: 100,
+			restSamplesMs: [40, 42, 44],
+			restSummary: { n: 3, min: 40, p50: 42, p95: 44, max: 44 },
+		});
+	});
+
+	it("reports no rest summary for a single sample and rejects invalid input", () => {
+		expect(summarizeFirstRestSamples([12])).toEqual({ firstMs: 12, restSamplesMs: [], restSummary: null });
+		expect(() => summarizeFirstRestSamples([])).toThrow("non-empty");
+		expect(() => summarizeFirstRestSamples([Number.NaN])).toThrow("finite");
+	});
+});
+
+describe("scan report contract", () => {
+	it("attaches first/rest summaries to the actual walk output", () => {
+		const root = mkdtempSync(join(tmpdir(), "of-scan-contract-"));
+		try {
+			writeFileSync(join(root, "needle.txt"), "TODO\n");
+			const scan = measureScan(root, 3, "TODO");
+			expect(scan.walk.samplesMs).toHaveLength(3);
+			expect(scan.walk.firstRest.firstMs).toBe(scan.walk.samplesMs[0]);
+			expect(scan.walk.firstRest.restSamplesMs).toEqual(scan.walk.samplesMs.slice(1));
+			expect(scan.walk.firstRest.restSummary.n).toBe(2);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
 
 describe("desktop baseline termination", () => {
 	it.each([

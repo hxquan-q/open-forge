@@ -66,7 +66,7 @@ node scripts/perf/desktop-baseline.mjs --runs 5 --sessions 2 \
 | `runs[]` | 每次运行：`startup`（`method`、`externalMs`、`internalDurationMs`、`firstRendererObservedMs`、`contentPaint`）、`idle` / `sessions` 的逐进程原始样本与 `byType` 聚合、扁平 `metrics`、`cleanup.leftoverProcessCount` |
 | `runs[].metrics` | 启动按方法分键：`startup.<method>.externalMs`、`startup.<method>.internalDurationMs`，另有 `startup.firstRendererObservedMs`；不同方法的数值不混入同一指标 |
 | `summary` | `mergeRuns` 结果：每个指标的 `{ n, min, p50, p95, max, mean }`、相对极差波动 `variation`、启动方法计数 `startupMethods` |
-| `scan` | `walk` 与 `search` 的原始样本 `samplesMs` 和汇总 |
+| `scan` | `walk` 与 `search` 的原始样本 `samplesMs`、总汇总，以及 `firstRest`（首轮 cold 与后续 warm summary） |
 
 启动方法：
 
@@ -85,7 +85,7 @@ node scripts/perf/desktop-baseline.mjs --runs 5 --sessions 2 \
 - POSIX 的 `ps` 没有私有内存列，`privateBytes` 为 `null`，聚合时不汇总私有字节。只有 Windows 的 `PrivatePageCount`（提交的私有字节）可用，两平台的工作集也不完全等价。
 - 启动时间点靠轮询，分辨率等于一次进程表查询加 250ms；Windows 的 CIM 查询本身约需数百毫秒。日志时间戳精确到 ms，跨进程时钟同源。
 - 会话数由操作者手工打开，不自动化；会话内存受操作内容影响。
-- 冷/热缓存未区分：首次遍历通常偏慢，原始样本都保留。遍历跳过 `.git`、`node_modules`；`rg` 遵循 `.gitignore`，两者口径不同。
+- 首次遍历通常偏慢；`firstRest.firstMs` 保留首轮样本（通常更接近冷缓存，但跨平台不保证 OS cache 已清空），`restSummary` 只汇总后续样本。遍历跳过 `.git`、`node_modules`；`rg` 遵循 `.gitignore`，两者口径不同。
 - 波动阈值 `--max-relative-range` 只用于标注，不是承诺指标；单机数值不能写成承诺。
 
 ## 会话历史增量读取基准

@@ -659,8 +659,23 @@ function walkTree(root) {
 	return { files, directories };
 }
 
+/** 首轮通常更接近冷缓存；跨平台无法强制清空 OS cache，因此输出命名为 first/rest，不伪称严格冷缓存。 */
+export function summarizeFirstRestSamples(samplesMs) {
+	if (!Array.isArray(samplesMs) || samplesMs.length === 0) throw new Error("samplesMs must be a non-empty array");
+	for (const value of samplesMs) {
+		if (typeof value !== "number" || !Number.isFinite(value))
+			throw new Error("samplesMs must contain finite numbers");
+	}
+	const restSamplesMs = samplesMs.slice(1);
+	return {
+		firstMs: samplesMs[0],
+		restSamplesMs,
+		restSummary: restSamplesMs.length > 0 ? summarizeValues(restSamplesMs) : null,
+	};
+}
+
 /** 大仓遍历与 rg 搜索各重复 iterations 次；第一次通常是冷缓存，全部原始样本保留在输出里。 */
-function measureScan(scanRoot, iterations, keyword) {
+export function measureScan(scanRoot, iterations, keyword) {
 	const walkSamplesMs = [];
 	let counts = null;
 	for (let index = 0; index < iterations; index += 1) {
@@ -674,6 +689,7 @@ function measureScan(scanRoot, iterations, keyword) {
 		...counts,
 		samplesMs: walkSamplesMs,
 		summary: summarizeValues(walkSamplesMs),
+		firstRest: summarizeFirstRestSamples(walkSamplesMs),
 	};
 
 	const rgVersion = toolVersion("rg");
@@ -707,6 +723,7 @@ function measureScan(scanRoot, iterations, keyword) {
 			matchedFiles,
 			samplesMs: searchSamplesMs,
 			summary: summarizeValues(searchSamplesMs),
+			firstRest: summarizeFirstRestSamples(searchSamplesMs),
 		},
 	};
 }
