@@ -1,5 +1,5 @@
 ---
-id: TASK-0576
+id: TASK-0580
 type: task
 status: verifying
 priority: P1
@@ -12,7 +12,7 @@ related_tasks: [TASK-0575, TASK-0371, TASK-0376]
 related_issues: []
 related_bugs: []
 execution: serial
-branch: task/TASK-0576-desktop-memory-packaging-review-followups
+branch: task/TASK-0578-desktop-memory-packaging-review-followups
 worktree: unassigned（主工作区串行）
 base_commit:
 read_paths:
@@ -34,7 +34,7 @@ write_paths:
   - apps/desktop/scripts/packaged-native-dependencies.test.mjs
   - apps/desktop/scripts/memory-native-staging.node-test.mjs
   - .github/release-notes/fragments/v0.1.6/
-  - project/tasks/TASK-0576-desktop-memory-packaging-review-followups.md
+  - project/tasks/TASK-0580-desktop-memory-packaging-review-followups.md
   - project/tasks/README.md
 exclusive_paths:
   - apps/desktop/package.json
@@ -68,6 +68,7 @@ updated: 2026-12-01
 ## 交付
 
 - 实际修改与验证：`MemoryControlService` 改为惰性解析默认记忆 scope，`createDefaultMemoryControlService` 构造不再读取 `identity-registry.json`，损坏/不可读注册表只在记忆操作时显式报错；cleanlist 支持 `prebuilds/<os>-<arch>.node` 文件形态并把 `linuxmusl` 归入 linux，目标平台二进制保护判定覆盖文件名；`test:packaging` 纳入 `memory-native-staging.node-test.mjs`，新增 staging 后显式 `nativeBinding` 最小 SQL 加载验证与 better-sqlite3 全平台 staging/unpack 断言；补 v0.1.6 release-notes fragment。验证：vitest memory-control/identity-storage 14/14；`node --test` memory-native-staging+packaged-native-dependencies 14/14；`staged-deps-cleanlist.node-test.mjs` 22/22；`bun run --cwd apps/desktop test:packaging` 149/149；`bun run test:impact -- apps/desktop/src/main/memory/memory-control-service.ts` related 10/10；`bun run check:quick -- <changed>` 通过；`bun run check` 通过。
-- 评审与集成：待 PR/CI/Review。
+- 评审与集成：PR #74 已合入 `xquan`，Devin Review 两项 findings 已修复并 triage resolved；因 TASK-0576/TASK-0577 先后被 resize 任务占用，本记录与 v0.1.6 release fragment 曾顺延为 TASK-0578，改由新分支重新交付；后续因与会话趋势任务并行占用同号，管理记录再顺延为 TASK-0580。
+- 编号顺延验证：`node scripts/quality/check-project-indexes.mjs`、`bun run check:quick -- project/tasks/TASK-0580-desktop-memory-packaging-review-followups.md project/tasks/README.md .github/release-notes/fragments/v0.1.6/task-0580-desktop-memory-packaging-review-followups.md` 通过。
 - 未运行与风险：未做真实 packaged 安装包冷启动 E2E，本轮为 staging/nativeBinding 与 cleanlist 合同验证；Linux `safeStorage` 限制不变；Windows/macOS 产物仍需 CI packaging 验证。
 - 发布：未授权。
