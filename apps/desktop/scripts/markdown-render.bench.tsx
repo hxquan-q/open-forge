@@ -13,6 +13,21 @@ const fixtures = {
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const paint = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
+const canonicalMarkdownHtml = (host: HTMLElement): string => {
+	const clone = host.cloneNode(true) as HTMLElement;
+	for (const span of [...clone.querySelectorAll("span.streaming-chunk")]) {
+		span.replaceWith(...[...span.childNodes]);
+	}
+	const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
+	const whitespaceOnly: Text[] = [];
+	while (walker.nextNode()) {
+		const node = walker.currentNode as Text;
+		if (!node.nodeValue?.trim()) whitespaceOnly.push(node);
+	}
+	for (const node of whitespaceOnly) node.remove();
+	return clone.querySelector(".markdown-body")?.innerHTML ?? "";
+};
+
 /** Production React profiling build; measures the real Markdown recipe, without a Desktop instance. */
 export async function runMarkdownBenchmark() {
 	const results = [];
@@ -64,12 +79,69 @@ export async function runMarkdownBenchmark() {
 				await paint();
 			}
 			await pause(250);
+			const streamedHtml = canonicalMarkdownHtml(host);
+			const oracleHost = document.createElement("div");
+			document.body.append(oracleHost);
+			const oracleRoot = createRoot(oracleHost);
+			let oracleHtml = "";
+			let oracleText = "";
+			try {
+				oracleRoot.render(
+					<MarkdownContent
+						definition={{}}
+						text={text}
+						isStreamingTail={false}
+						theme="light"
+						labels={{ copy: "Copy", copied: "Copied" }}
+						getFileIconClass={() => ""}
+						onOpenFile={() => {}}
+						onOpenUrl={() => {}}
+					/>,
+				);
+				const oracleDeadline = performance.now() + 5000;
+				while (!oracleHost.textContent?.includes("BENCHMARK_DONE")) {
+					if (performance.now() > oracleDeadline) throw new Error("Oracle source did not flush");
+					await paint();
+				}
+				oracleHtml = canonicalMarkdownHtml(oracleHost);
+				oracleText = ((oracleHost as HTMLElement).innerText ?? "").replace(/\s+/g, " ").trim();
+			} finally {
+				oracleRoot.unmount();
+				oracleHost.remove();
+			}
+			const streamedText = ((host as HTMLElement).innerText ?? "").replace(/\s+/g, " ").trim();
+			let textDifferenceIndex: number | null = null;
+			if (streamedText !== oracleText) {
+				textDifferenceIndex = 0;
+				while (textDifferenceIndex < Math.max(streamedText.length, oracleText.length) && streamedText[textDifferenceIndex] === oracleText[textDifferenceIndex]) textDifferenceIndex++;
+			}
+			let firstDifferenceIndex: number | null = null;
+			if (streamedHtml !== oracleHtml) {
+				firstDifferenceIndex = 0;
+				while (
+					firstDifferenceIndex < Math.max(streamedHtml.length, oracleHtml.length) &&
+					streamedHtml[firstDifferenceIndex] === oracleHtml[firstDifferenceIndex]
+				) firstDifferenceIndex++;
+			}
 			const sorted = [...durations].sort((a, b) => a - b);
 			results.push({
 				name, sourceCharacters: text.length, updates: 40, parseRuns, parsedCharacters,
 				commits: durations.length,
 				reactRenderMs: +durations.reduce((sum, value) => sum + value, 0).toFixed(1),
 				p95CommitMs: +(sorted[Math.floor(sorted.length * 0.95)] ?? 0).toFixed(1),
+				correctness: {
+					finalMarkerVisible: host.textContent?.includes("BENCHMARK_DONE") === true,
+					matchesPlainRender: streamedHtml === oracleHtml && streamedText === oracleText,
+					textContentMatches: streamedText === oracleText,
+					textDifferenceIndex,
+					streamedTextDifference: textDifferenceIndex === null ? "" : streamedText.slice(Math.max(0, textDifferenceIndex - 60), textDifferenceIndex + 120),
+					plainTextDifference: textDifferenceIndex === null ? "" : oracleText.slice(Math.max(0, textDifferenceIndex - 60), textDifferenceIndex + 120),
+					firstDifferenceIndex,
+					streamedHtmlLength: streamedHtml.length,
+					plainHtmlLength: oracleHtml.length,
+					streamedDifference: firstDifferenceIndex === null ? "" : streamedHtml.slice(Math.max(0, firstDifferenceIndex - 60), firstDifferenceIndex + 120),
+					plainDifference: firstDifferenceIndex === null ? "" : oracleHtml.slice(Math.max(0, firstDifferenceIndex - 60), firstDifferenceIndex + 120),
+				},
 			});
 		} finally {
 			root.unmount();

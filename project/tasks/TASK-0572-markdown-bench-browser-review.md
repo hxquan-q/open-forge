@@ -5,6 +5,7 @@ status: verifying
 priority: P2
 owner: apps/desktop
 source: pr68-review
+related_requirement: [REQ-0002]
 execution: serial
 branch: task/TASK-0572-markdown-bench-browser-review
 worktree: 主工作区串行

@@ -8,6 +8,7 @@ import { basename, dirname, join, resolve, sep, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { launchMarkdownBenchmarkBrowser } from "./markdown-bench-browser.mjs";
+import { validateMarkdownBenchmarkResults } from "./markdown-bench-report.mjs";
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = resolve(desktop, "../..");
@@ -54,7 +55,8 @@ try {
 		const { runMarkdownBenchmark } = await import("/benchmark.js");
 		return runMarkdownBenchmark();
 	});
-	const report = { browser: browser.version(), browserChannel: launched.channel ?? "bundled", mode: "production-profiling", results };
+	const oracle = validateMarkdownBenchmarkResults(results);
+	const report = { browser: browser.version(), browserChannel: launched.channel ?? "bundled", mode: "production-profiling", oracle, results };
 	console.log(JSON.stringify(report, null, 2));
 	if (process.argv[2]) await writeFile(resolve(process.argv[2]), `${JSON.stringify(report, null, 2)}\n`);
 } finally {
