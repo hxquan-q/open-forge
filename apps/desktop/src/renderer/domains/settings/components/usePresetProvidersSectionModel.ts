@@ -101,7 +101,7 @@ export function usePresetProvidersSectionModel({
 	saveConfig,
 }: {
 	config: ModelsConfigData;
-	saveConfig: (config: ModelsConfigData) => Promise<void>;
+	saveConfig: (config: ModelsConfigData) => Promise<boolean>;
 }): PresetProvidersSectionModel {
 	const { t, i18n } = useTranslation("settings");
 	const [presets, setPresets] = useState<PresetProviderInfo[]>([]);
@@ -241,7 +241,7 @@ export function usePresetProvidersSectionModel({
 				setModelsErrors((prev) => withError(prev, row.id, undefined, t));
 				// 改 key 重新启用时整条重写，用户在 models.json 手加的请求头要带过来。
 				const headers = config.providers[row.id]?.headers;
-				await saveConfig({
+				const saved = await saveConfig({
 					...config,
 					providers: {
 						...config.providers,
@@ -259,6 +259,7 @@ export function usePresetProvidersSectionModel({
 						},
 					},
 				});
+				if (!saved) return;
 				setOpenId((current) => (current === row.id ? null : current));
 				setDraftKeys((prev) => {
 					const next = { ...prev };
@@ -339,7 +340,8 @@ export function usePresetProvidersSectionModel({
 			const providers = { ...config.providers };
 			delete providers[row.id];
 			const defaultModel = config.defaultModel?.startsWith(`${row.id}/`) ? undefined : config.defaultModel;
-			await saveConfig({ ...config, defaultModel, providers });
+			const saved = await saveConfig({ ...config, defaultModel, providers });
+			if (!saved) return;
 			if (openId === row.id) setOpenId(null);
 			setModelsErrors((prev) => withError(prev, row.id, undefined, t));
 			setDraftKeys((prev) => {

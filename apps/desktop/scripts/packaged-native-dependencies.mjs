@@ -17,6 +17,9 @@ const DEFINITIONS = [
 	{ name: "builder-util-runtime", platforms: "all", unpack: false },
 	{ name: "electron-updater", platforms: "all", unpack: false },
 	{ name: "uiohook-napi", platforms: "all", unpack: true },
+	// 记忆 SQLite 驱动由 runtime-node 的 worker 通过 createRequire 加载；打包后不在
+	// bundle 内，必须随 app.asar 分发并解包 .node 预编译绑定。
+	{ name: "better-sqlite3", platforms: "all", unpack: true },
 	{ name: "electron-liquid-glass", platforms: ["darwin"], unpack: true, optional: true },
 	{ name: "sherpa-onnx-win-x64", platforms: ["win32"], unpack: true, feature: "speech-input" },
 	// 远程接入的中继连接（desktop-websocket）在主进程顶层静态 import，必须随包分发。

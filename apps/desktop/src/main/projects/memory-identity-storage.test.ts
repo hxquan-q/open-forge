@@ -38,6 +38,17 @@ describe("记忆身份注册表存储", () => {
 		expect(roundTripMemoryIdentityRegistry(reloaded).version).toBe(MEMORY_IDENTITY_REGISTRY_VERSION);
 	});
 
+	it("注册表父路径是普通文件时按空注册表处理", () => {
+		const blocker = join(workDir, "memory-is-a-file");
+		writeFileSync(blocker, "not a directory", "utf8");
+		const empty = loadMemoryIdentityRegistry({
+			filePath: join(blocker, MEMORY_IDENTITY_REGISTRY_FILE),
+			principal: { principalId: "p-1" },
+		});
+		expect(empty.projects).toEqual([]);
+		expect(empty.workspaceViews).toEqual([]);
+	});
+
 	it("损坏文件显式报错，不静默重建", () => {
 		const filePath = join(workDir, MEMORY_IDENTITY_REGISTRY_FILE);
 		writeFileSync(filePath, "not json at all", "utf8");
