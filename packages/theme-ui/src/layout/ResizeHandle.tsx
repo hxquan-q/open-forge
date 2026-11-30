@@ -13,6 +13,8 @@ export interface ResizeHandleProps {
 	onResizeStart?: () => void;
 	onResize: (delta: number) => void;
 	onResizeEnd?: () => void;
+	/** 双击恢复默认尺寸；由宿主决定默认值与持久化。 */
+	onReset?: () => void;
 }
 
 export interface ResizeHandleAxis {
@@ -60,7 +62,9 @@ export function resizeHandleDelta(side: ResizeHandleSide, pointerDelta: number):
 	return side === "right" || side === "bottom" ? pointerDelta : -pointerDelta;
 }
 
-export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd }: ResizeHandleProps): JSX.Element {
+const CLICK_DRAG_ACTIVATION_DISTANCE_PX = 4;
+
+export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd, onReset }: ResizeHandleProps): JSX.Element {
 	const startRef = useRef(0);
 	const axis = resolveResizeHandleAxis(side);
 
@@ -70,9 +74,13 @@ export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd }: Res
 			onResizeStart?.();
 			const readPosition = (event: { clientX: number; clientY: number }) =>
 				axis.vertical ? event.clientY : event.clientX;
-			startRef.current = readPosition(e);
+			const initialPosition = readPosition(e);
+			startRef.current = initialPosition;
 			let pendingDelta = 0;
 			let animationFrame: number | null = null;
+			let dragging = false;
+			let overlay: HTMLDivElement | null = null;
+			const preserveClickTarget = onReset !== undefined;
 
 			const flushResize = () => {
 				animationFrame = null;
@@ -84,19 +92,33 @@ export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd }: Res
 
 			// Full-screen overlay during drag: independent WebContents (e.g. <webview>)
 			// swallow pointer events; overlay keeps move/up on document until release.
-			const overlay = document.createElement("div");
-			overlay.style.position = "fixed";
-			overlay.style.inset = "0";
-			overlay.style.zIndex = "9999";
-			overlay.style.cursor = axis.overlayCursor;
-			document.body.appendChild(overlay);
-			dispatchOverlayDrag(true);
+			// Handles with a reset action keep clicks overlay-free until the pointer passes
+			// a small drag threshold, otherwise the overlay becomes the dblclick target.
+			const activateDrag = () => {
+				if (dragging) return;
+				dragging = true;
+				overlay = document.createElement("div");
+				overlay.dataset.resizeOverlay = side;
+				overlay.style.position = "fixed";
+				overlay.style.inset = "0";
+				overlay.style.zIndex = "9999";
+				overlay.style.cursor = axis.overlayCursor;
+				document.body.appendChild(overlay);
+				dispatchOverlayDrag(true);
+				document.body.style.userSelect = "none";
+			};
 
 			const onPointerMove = (ev: PointerEvent) => {
 				const position = readPosition(ev);
 				const delta = position - startRef.current;
 				startRef.current = position;
-				pendingDelta += resizeHandleDelta(side, delta);
+				if (!dragging) {
+					if (Math.abs(position - initialPosition) < CLICK_DRAG_ACTIVATION_DISTANCE_PX) return;
+					activateDrag();
+					pendingDelta += resizeHandleDelta(side, position - initialPosition);
+				} else {
+					pendingDelta += resizeHandleDelta(side, delta);
+				}
 				if (animationFrame === null) animationFrame = requestAnimationFrame(flushResize);
 			};
 
@@ -106,18 +128,20 @@ export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd }: Res
 				document.removeEventListener("pointercancel", onPointerUp);
 				if (animationFrame !== null) cancelAnimationFrame(animationFrame);
 				flushResize();
-				overlay.remove();
-				dispatchOverlayDrag(false);
-				document.body.style.userSelect = "";
+				overlay?.remove();
+				if (dragging) {
+					dispatchOverlayDrag(false);
+					document.body.style.userSelect = "";
+				}
 				onResizeEnd?.();
 			};
 
+			if (!preserveClickTarget) activateDrag();
 			document.addEventListener("pointermove", onPointerMove);
 			document.addEventListener("pointerup", onPointerUp);
 			document.addEventListener("pointercancel", onPointerUp);
-			document.body.style.userSelect = "none";
 		},
-		[axis.overlayCursor, axis.vertical, side, onResizeStart, onResize, onResizeEnd],
+		[axis.overlayCursor, axis.vertical, side, onResizeStart, onResize, onResizeEnd, onReset],
 	);
 
 	const lineGradient = `linear-gradient(${axis.gradientDirection}, transparent, color-mix(in srgb, var(--primary) 28%, transparent) 50%, transparent)`;
@@ -130,6 +154,7 @@ export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd }: Res
 	return (
 		<div
 			data-resize-handle={side}
+			onDoubleClick={onReset}
 			onPointerDown={onPointerDown}
 			className={`group absolute z-30 ${axis.cursorClass} ${axis.track} ${axis.edge}`}
 		>
