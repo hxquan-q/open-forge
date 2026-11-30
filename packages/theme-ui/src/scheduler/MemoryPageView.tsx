@@ -74,7 +74,7 @@ export function MemoryPageView<Mode extends string, Scope extends string>({
 	const column = cn("w-full", paneOpen ? "px-5" : "mx-auto max-w-3xl px-8");
 
 	return (
-		<div className="flex h-full min-h-0 flex-col">
+		<div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
 			<div className="flex min-h-0 flex-1 flex-col pb-8">
 				<SplitDetailLayout
 					className="min-h-0 flex-1"
