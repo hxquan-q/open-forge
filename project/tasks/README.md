@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0565` | `verifying` | — | [项目侧栏添加入口文案修正](TASK-0565-add-project-entry-copy.md)：入口按钮改为“添加项目”，菜单内“新建项目”保持不动。 |
 | `TASK-0563` | `verifying` | — | [Release 沙盒豁免变量收口](TASK-0563-release-sandbox-warning.md)：移除过期一次性豁免对正式发布的降级和误导文案。 |
 | `TASK-0562` | `verifying` | — | [Release 文档硬化](TASK-0562-release-doc-hardening.md)：修正发布凭据边界、动态平台数量与任务登记。 |
 | `TASK-0561` | `verifying` | — | [Release 评审合同修补](TASK-0561-release-review-contract-repair.md)：修正任务登记、runbook 与部分凭据缺失覆盖。 |

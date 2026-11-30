@@ -99,6 +99,7 @@
 	},
 	"actions": {
 		"newProject": "新建项目",
+		"addProject": "添加项目",
 		"openProject": "打开项目",
 		"addFromRemoteHost": "从远程主机添加",
 		"importProject": "导入项目",
