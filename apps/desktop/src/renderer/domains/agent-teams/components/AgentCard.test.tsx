@@ -66,4 +66,35 @@ describe("AgentCard", () => {
 		expect(screen.getByText("library.defaultAgentDescription")).toBeDefined();
 		expect(screen.queryByText("settings.profileMissing")).toBeNull();
 	});
+
+	it("resolves plugin blueprint descriptions through plugin locales", () => {
+		const pluginBlueprint: AgentBlueprint = {
+			...blueprint(),
+			id: "plugin:preset-agent:researcher",
+			nameKey: "",
+			descriptionKey: "",
+			name: "%agent.researcher.name%",
+			description: "%agent.researcher.description%",
+			source: { kind: "plugin", pluginId: "preset-agent" },
+		};
+
+		render(
+			<AgentCard
+				agent={agent("")}
+				blueprint={pluginBlueprint}
+				plugins={[
+					{
+						id: "preset-agent",
+						name: "Preset Agents",
+						defaultLocale: "zh",
+						locales: { zh: { "agent.researcher.description": "检索说明" } },
+					},
+				]}
+				onActivate={vi.fn()}
+			/>,
+		);
+
+		expect(screen.getByText("检索说明")).toBeDefined();
+		expect(screen.queryByText("settings.profileMissing")).toBeNull();
+	});
 });

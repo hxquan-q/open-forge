@@ -156,20 +156,20 @@ describe("useAgentCenterModel", () => {
 		const { result } = renderHook(() => useAgentCenterModel({ defaultName: "New agent", defaultDescription: "Default description" }));
 		await waitFor(() => expect(result.current.blueprints).toHaveLength(1));
 
-		let createdDescription: string | undefined;
+		let createdAgent: { name: string; description: string } | undefined;
 		await act(async () => {
-			createdDescription = (
-				await result.current.actions.createAgentFromDraft({
-					name: "   ",
-					description: "  ",
-					mentionHandle: "agent-1",
-					systemPrompt: "prompt",
-					abilities: { selectionMode: "all", skills: [], mcpServers: [], plugins: [] },
-				})
-			)?.description;
+			createdAgent = await result.current.actions.createAgentFromDraft({
+				name: "   ",
+				description: "  ",
+				mentionHandle: "agent-1",
+				systemPrompt: "prompt",
+				abilities: { selectionMode: "all", skills: [], mcpServers: [], plugins: [] },
+			});
 		});
 
-		expect(createdDescription).toBe("Default description");
+		expect(createdAgent?.name).toBe("New agent");
+		expect(createdAgent?.description).toBe("Default description");
+		expect(result.current.agents[0]?.name).toBe("New agent");
 		expect(result.current.agents[0]?.description).toBe("Default description");
 	});
 });
