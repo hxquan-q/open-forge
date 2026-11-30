@@ -1,7 +1,28 @@
 // Copyright The Open Forge contributors.
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
-import { createIsolatedEnv, parseCliArgs, registerTerminationHandlers } from "./desktop-baseline.mjs";
+import {
+	createIsolatedEnv,
+	parseCliArgs,
+	registerTerminationHandlers,
+	summarizeColdWarmSamples,
+} from "./desktop-baseline.mjs";
+
+describe("scan cold/warm summary", () => {
+	it("keeps the first cold sample separate from warm steady-state samples", () => {
+		expect(summarizeColdWarmSamples([100, 40, 42, 44])).toMatchObject({
+			coldMs: 100,
+			warmSamplesMs: [40, 42, 44],
+			warmSummary: { n: 3, min: 40, p50: 42, p95: 44, max: 44 },
+		});
+	});
+
+	it("reports no warm summary for a single cold sample and rejects invalid input", () => {
+		expect(summarizeColdWarmSamples([12])).toEqual({ coldMs: 12, warmSamplesMs: [], warmSummary: null });
+		expect(() => summarizeColdWarmSamples([])).toThrow("non-empty");
+		expect(() => summarizeColdWarmSamples([Number.NaN])).toThrow("finite");
+	});
+});
 
 describe("desktop baseline termination", () => {
 	it.each([
