@@ -203,8 +203,13 @@ const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 			read: (offset) => readFileSync(path).subarray(offset).toString("utf-8"),
 			close: () =>
 				new Promise<void>((resolve) => {
+					if (stream.closed) {
+						resolve();
+						return;
+					}
 					stream.once("error", () => resolve());
-					stream.end(() => resolve());
+					stream.once("close", () => resolve());
+					stream.end();
 				}),
 		};
 	},
