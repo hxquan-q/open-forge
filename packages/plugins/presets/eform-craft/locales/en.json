@@ -2,7 +2,7 @@
 	"plugin.name": "eForm Studio",
 	"plugin.description": "Five roles for AIMES CustomDev customization: coordinator, requirements/prototypes, development, testing and deployment. Confirmed specifications lead to real engineering and dev test acceptance; prototypes are not implementation, signatures/audits are conditional, and production deployment is out of scope.",
 	"agent.eform.name": "Coordinator",
-	"agent.eform.description": "Preserves the @eform entry: environment preflight, user interaction, scope decisions, coordination and assistance. Separates verified facts from unknown project rules.",
+	"agent.eform.description": "Preserves @eform: project and authorization preflight, user communication, routing and handoff checks; does not do members' work by default. Takes over only on explicit user request, explicit member request, or when a member crash prevents continuation, within existing authorization; never invents project facts.",
 	"agent.requirements.name": "Requirements & Prototypes",
 	"agent.requirements.description": "Clarifies requirements and field-value logic; parses source form attachments and produces presentation prototypes when needed. Materials feed requirements closure, not replace engineering.",
 	"agent.developer.name": "Developer",

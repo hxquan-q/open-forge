@@ -213,6 +213,78 @@ describe("eform-craft shared Skills and migration", () => {
 });
 
 describe("eform-craft workflow text contracts (not LLM behavior evaluation)", () => {
+	it("routes normal team work to members and checks handoffs without redoing their work", async () => {
+		const manifest = await readManifest();
+		const team = manifest.agent!.teams![0]!;
+		const leader = manifest.agent!.agents!.find((agent) => agent.id === team.members[0]!.agent)!;
+		const prompt = await readPluginFile(leader.systemPromptPath!);
+		const workflow = await readPluginFile(team.workflowPath!);
+		for (const marker of [
+			"团队模式下默认不代做",
+			"原始附件和用户材料交给责任成员",
+			"不重新解析附件、编写第二份规格、审代码、执行测试/构建或操作服务器",
+			"交接核对",
+			"缺项或失败交回责任成员",
+			"常规技术问题路由给对应成员",
+			"单 Agent 模式",
+		])
+			expect(prompt).toContain(marker);
+		expect(workflow).toContain("技术调查和执行由对应成员负责");
+		expect(workflow).toContain("只核对需求映射、产物位置、证据与未执行项");
+		expect(workflow).not.toContain("主控可协助但必须标明接手范围与证据");
+	});
+
+	it("allows exactly the three takeover triggers and preserves crash recovery and authorization boundaries", async () => {
+		const prompt = await readPluginFile("agent/agents/eform.md");
+		for (const marker of [
+			"仅以下三种情况可以接手",
+			"用户明确要求",
+			"其他角色明确请求",
+			"其他角色异常崩溃，导致无法正常接续完成任务",
+			"主动兜底，不等待已崩溃成员提出请求，也不为接手本身另设用户批准门",
+			"正常等待、耗时较长、普通报错或技术阻塞不构成第三种情况",
+			"确认原成员不再操作同一写域",
+			"只接续未完成部分，不从头重做或重复已产生的副作用",
+			"副作用结果不明时先核实，不盲目重放",
+			"接手不扩大当前授权",
+			"仍按正式流程交给相应角色验证",
+		])
+			expect(prompt).toContain(marker);
+		const workflow = await readPluginFile("agent/workflows/studio.md");
+		expect(workflow).toContain("接手只按主控 Prompt 的三种条件执行");
+		expect(workflow).toContain("不因接手跳过本地测试或测试服务器验收");
+	});
+
+	it("aligns coordinator descriptions across the manifest, locales and ability card", async () => {
+		const manifest = await readManifest();
+		const responsibility = manifest.agent!.teams![0]!.members[0]!.responsibility;
+		const zh = JSON.parse(await readPluginFile("locales/zh.json")) as Record<string, string>;
+		const en = JSON.parse(await readPluginFile("locales/en.json")) as Record<string, string>;
+		type FeatureBlock = { items: { description: string }[] };
+		const ability = JSON.parse(await readPluginFile("ability.json")) as {
+			detail: { blocks: FeatureBlock[]; i18n: { en: { blocks: FeatureBlock[] } } };
+		};
+		for (const description of [zh["agent.eform.description"], ability.detail.blocks[0]!.items[0]!.description]) {
+			for (const marker of ["默认不代做", "用户要求", "成员请求", "崩溃无法接续"]) {
+				expect(description).toContain(marker);
+			}
+		}
+		for (const description of [
+			responsibility,
+			en["agent.eform.description"],
+			ability.detail.i18n.en.blocks[0]!.items[0]!.description,
+		]) {
+			for (const marker of [
+				"does not do members' work by default",
+				"user request",
+				"member request",
+				"crash prevents continuation",
+			]) {
+				expect(description).toContain(marker);
+			}
+		}
+	});
+
 	it("delivers one shared operation contract to members and routes standalone agents to it", async () => {
 		const manifest = await readManifest();
 		const team = manifest.agent!.teams![0]!;

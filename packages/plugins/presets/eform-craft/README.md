@@ -9,13 +9,15 @@
 
 | Agent / mention | roles | 职责 |
 |---|---|---|
-| `eform` / `@eform` | master | 环境预检、用户交互、范围判断、协调并辅助成员；不把未知项目事实当规则 |
+| `eform` / `@eform` | master | 项目与授权预检、用户沟通、调度、阻塞路由与交接核对；团队模式默认不代做，仅用户要求、成员请求或成员崩溃无法接续时按授权接手 |
 | `requirements` / `@eform-requirements` | business | 需求文档、按需原型/前端展示稿、字段取值逻辑；原型不替代工程实现 |
 | `developer` / `@eform-developer` | developer | 根据确认需求与 CustomDev 实际合同完成前后端/API/配置/SQL 和必要测试 |
 | `tester` / `@eform-tester` | tester | 按风险选黑盒/白盒；computer-use 可用且获准则尽量用，缺失时说明并替代；本地与完整 dev 包验收 |
 | `deployer` / `@eform-deployer` | deployer | 仅 dev 测试服务更新/重启与验收支持；资料/安全执行能力不足时交付制品和步骤，不做生产 |
 
 SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五角色及 team member / workflow。Team 显式绑定本插件五名成员，不依赖全局角色槽位选人；不修改 SDK、Manifest Schema、API 版本或宿主。
+
+主控默认把专业工作交给责任成员，核对交接而不独立复审或重做；常规技术阻塞在成员间路由，真正需用户决定的事项才转达。三种接手条件与崩溃接续边界唯一正文见 [主控 Prompt](agent/agents/eform.md#接手条件与接续)：崩溃无法续接时主动兜底，保留既有成果和授权，不重复副作用、不跳过正式验证。单独使用 `@eform` 时仍可按用户授权执行任务，团队分工限制不使单 Agent 停工。
 
 ## 操作合同与流程
 
@@ -29,7 +31,7 @@ SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五�
 
 ## 共享 Skills 与来源去重
 
-`agent.skillPaths = ["agent/skills"]` 是 **plugin 级共享目录**；按各 Agent Prompt 与 Skill 的 description/正文触发条件调用，不是 per-agent Skill 隔离。主控协助、测试回查可按同一条件使用，角色分配不是权限隔离。
+`agent.skillPaths = ["agent/skills"]` 是 **plugin 级共享目录**；按各 Agent Prompt 与 Skill 的 description/正文触发条件调用，不是 per-agent Skill 隔离。接手执行、测试回查可按同一条件使用，角色分配不是权限隔离。
 
 ### 五项已审阅候选的整编
 
