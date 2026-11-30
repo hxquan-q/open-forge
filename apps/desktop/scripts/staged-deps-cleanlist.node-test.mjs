@@ -137,6 +137,33 @@ test("prebuilds 文件形态（better-sqlite3）按目标平台裁剪并保护�
 	assert.deepEqual(findStagedDepStrippingViolations({ filePaths, plan: win32, packageJson, label: "better-sqlite3" }), []);
 });
 
+test("多平台目标按并集保留绑定，不互相裁剪", () => {
+	const filePaths = [
+		"package.json",
+		"lib/index.js",
+		"prebuilds/darwin-arm64.node",
+		"prebuilds/linux-x64.node",
+		"prebuilds/linuxmusl-x64.node",
+		"prebuilds/win32-x64.node",
+		"native/helper.dll",
+		"native/helper.so",
+		"native/helper.so.1",
+		"native/helper.dylib",
+	];
+	const packageJson = { main: "lib/index.js" };
+	const plan = planFor(filePaths, { platforms: ["win32", "linux"], packageJson });
+
+	assert.equal(isStrippedByPlan(plan, "prebuilds/win32-x64.node"), false);
+	assert.equal(isStrippedByPlan(plan, "prebuilds/linux-x64.node"), false);
+	assert.equal(isStrippedByPlan(plan, "prebuilds/linuxmusl-x64.node"), false);
+	assert.equal(isStrippedByPlan(plan, "prebuilds/darwin-arm64.node"), true);
+	assert.equal(isStrippedByPlan(plan, "native/helper.dll"), false);
+	assert.equal(isStrippedByPlan(plan, "native/helper.so"), false);
+	assert.equal(isStrippedByPlan(plan, "native/helper.so.1"), false);
+	assert.equal(isStrippedByPlan(plan, "native/helper.dylib"), true);
+	assert.deepEqual(findStagedDepStrippingViolations({ filePaths, plan, packageJson, label: "multi" }), []);
+});
+
 test("目标平台之外的动态库按扩展名裁剪", () => {
 	assert.deepEqual(
 		strippedPaths(["native/helper.dll", "native/helper.dylib", "native/libhelper.so", "native/libhelper.so.1"]),

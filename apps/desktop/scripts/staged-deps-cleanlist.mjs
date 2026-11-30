@@ -142,20 +142,46 @@ const FOREIGN_BINARY_EXTENSIONS = Object.freeze({
 	linux: Object.freeze(["*.dll", "*.dylib"]),
 });
 
-function buildPlatformPatterns(platform) {
-	const keepTokens = STAGED_DEP_PLATFORM_ALIASES[platform];
-	if (!keepTokens) throw new Error(`[staged-deps-cleanlist] unsupported platform: ${platform}`);
+function buildNativeVariantPatterns(keepTokens) {
 	const patterns = [];
 	for (const [directory, tokens] of Object.entries(NATIVE_DIRECTORY_TOKENS)) {
 		const separator = directory === "prebuilds" ? "-" : "_";
 		for (const token of tokens) {
-			if (keepTokens.includes(token)) continue;
+			if (keepTokens.has(token)) continue;
 			patterns.push(`${directory}/${token}${separator}*/`);
 			if (directory === "prebuilds") patterns.push(`${directory}/${token}${separator}*.node`);
 		}
 	}
-	patterns.push(...FOREIGN_BINARY_EXTENSIONS[platform]);
-	return Object.freeze(patterns);
+	return patterns;
+}
+
+function assertSupportedPlatform(platform) {
+	if (!STAGED_DEP_PLATFORM_ALIASES[platform]) {
+		throw new Error(`[staged-deps-cleanlist] unsupported platform: ${platform}`);
+	}
+}
+
+function buildPlatformPatterns(platform) {
+	assertSupportedPlatform(platform);
+	return Object.freeze([
+		...buildNativeVariantPatterns(new Set(STAGED_DEP_PLATFORM_ALIASES[platform])),
+		...FOREIGN_BINARY_EXTENSIONS[platform],
+	]);
+}
+
+/** 多平台目标按并集保留：只有对所有目标都 foreign 的变体才裁剪。 */
+function buildTargetPlatformStripPatterns(platforms) {
+	const keepTokens = new Set();
+	const foreignExtensionSets = [];
+	for (const platform of platforms) {
+		assertSupportedPlatform(platform);
+		for (const token of STAGED_DEP_PLATFORM_ALIASES[platform]) keepTokens.add(token);
+		foreignExtensionSets.push(FOREIGN_BINARY_EXTENSIONS[platform]);
+	}
+	const foreignExtensions = (foreignExtensionSets[0] ?? []).filter((pattern) =>
+		foreignExtensionSets.every((patterns) => patterns.includes(pattern)),
+	);
+	return Object.freeze([...buildNativeVariantPatterns(keepTokens), ...foreignExtensions]);
 }
 
 export const STAGED_DEP_PLATFORM_STRIP_PATTERNS = Object.freeze({
@@ -297,8 +323,8 @@ export function planStagedDepStripping({ filePaths, platforms = [], packageJson 
 			}
 		}
 	}
-	for (const platform of targetPlatforms) {
-		for (const pattern of STAGED_DEP_PLATFORM_STRIP_PATTERNS[platform] ?? []) {
+	if (targetPlatforms.length > 0) {
+		for (const pattern of buildTargetPlatformStripPatterns(targetPlatforms)) {
 			rules.push({ pattern, category: "foreign-platform" });
 		}
 	}
