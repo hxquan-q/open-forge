@@ -115,7 +115,12 @@ describe("ModelSettingsService", () => {
 	});
 
 	it("normalizes external key references without touching secure credential storage", async () => {
-		let config: ModelsConfig = { providers: { openai: { apiKey: "cmd:printenv OPENAI_KEY" } } };
+		let config: ModelsConfig = {
+			providers: {
+				openai: { apiKey: "cmd:printenv OPENAI_KEY" },
+				anthropic: { apiKey: "env:ANTHROPIC_KEY" },
+			},
+		};
 		const service = new ModelSettingsService({
 			readConfig: async () => config,
 			writeConfig: async (next) => {
@@ -131,7 +136,10 @@ describe("ModelSettingsService", () => {
 		});
 
 		await expect(service.getConfig()).resolves.toMatchObject({
-			providers: { openai: { apiKey: "!printenv OPENAI_KEY" } },
+			providers: {
+				openai: { apiKey: "!printenv OPENAI_KEY" },
+				anthropic: { apiKey: "ANTHROPIC_KEY" },
+			},
 		});
 	});
 
