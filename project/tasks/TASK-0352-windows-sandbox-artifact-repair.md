@@ -17,7 +17,7 @@ branch: task/TASK-0352-windows-sandbox-artifact-release
 worktree: ../open-forge-wt/task-0352-windows-sandbox-artifact-release
 base_commit: 5547e891bed0ec8c55abead0b91817df6e712cef
 read_paths: ['apps/desktop/scripts/prepare-pack.js', 'apps/desktop/scripts/windows-sandbox-artifacts.mjs', 'apps/desktop/src/main/sandbox', '.github/workflows/desktop-packaged.yml', '.github/workflows/desktop-release.yml', 'packages/runtime-core/sandbox/windows/sandbox-artifacts.json']
-write_paths: ['.github/actions/prepare-windows-sandbox/action.yml', '.github/workflows/desktop-packaged.yml', '.github/workflows/desktop-release.yml', 'packages/runtime-core/sandbox/windows/sandbox-artifacts.json', 'apps/desktop/scripts/windows-sandbox-artifacts.mjs', 'apps/desktop/scripts/verify-packaging-contract.mjs', 'apps/desktop/scripts/windows-sandbox-artifacts.node-test.mjs', 'project/tasks/TASK-0352-windows-sandbox-artifact-repair.md', 'project/tasks/README.md', 'project/bugs/BUG-0137-packaged-windows-sandbox-binary-missing.md', 'project/bugs/BUG-0022-desktop-sandbox-mode-unavailable.md', 'project/decisions/waivers/WAIVER-0009-windows-sandbox-skip-0-1-3.md', 'packages/runtime-core/sandbox/docs/README.md', '.github/release-notes/fragments/v0.1.5/task-0352-windows-sandbox-artifacts.md', '.github/release-notes/v0.1.5.md', 'project/bugs/README.md']
+write_paths: ['.github/actions/prepare-windows-sandbox/action.yml', '.github/workflows/desktop-packaged.yml', '.github/workflows/desktop-release.yml', 'packages/runtime-core/sandbox/windows/sandbox-artifacts.json', 'apps/desktop/scripts/windows-sandbox-artifacts.mjs', 'apps/desktop/src/main/main.ts', 'apps/desktop/src/main/sandbox/capability.ts', 'apps/desktop/scripts/verify-packaging-contract.mjs', 'apps/desktop/scripts/windows-sandbox-artifacts.node-test.mjs', 'project/tasks/TASK-0352-windows-sandbox-artifact-repair.md', 'project/tasks/README.md', 'project/bugs/BUG-0137-packaged-windows-sandbox-binary-missing.md', 'project/bugs/BUG-0022-desktop-sandbox-mode-unavailable.md', 'project/decisions/waivers/WAIVER-0009-windows-sandbox-skip-0-1-3.md', 'packages/runtime-core/sandbox/docs/README.md', '.github/release-notes/fragments/v0.1.5/task-0352-windows-sandbox-artifacts.md', '.github/release-notes/v0.1.5.md', 'project/bugs/README.md']
 exclusive_paths: []
 depends_on: []
 conflicts_with: [TASK-0154, TASK-0197, TASK-0218, TASK-0223, TASK-0391]
@@ -70,6 +70,7 @@ updated: 2026-11-30
 
 ## 交付记录
 
+- Review 修正：Devin Review 指出制品随包后启动主动 probe 可能触发 Windows 管理员授权弹窗；已将启动预热改为只读 Windows 被动能力，主动 probe 延迟到用户首次选择/执行沙盒模式。
 - 工程验证：`node --test apps/desktop/scripts/windows-sandbox-artifacts.node-test.mjs` 15/15；`node apps/desktop/scripts/windows-sandbox-artifacts.mjs` 通过；`node apps/desktop/scripts/verify-packaging-contract.mjs` 通过；`bun run --cwd apps/desktop test:packaging` 141/141；`bun run verify:desktop:contracts` 通过；三份 workflow/action YAML 解析通过。
 - 影响面：首次 `bun run test:impact -- apps/desktop/scripts/windows-sandbox-artifacts.mjs apps/desktop/scripts/verify-packaging-contract.mjs apps/desktop/scripts/windows-sandbox-artifacts.node-test.mjs` 因本机 Electron postinstall 二进制缺失失败；按仓库既有脚本 `bun scripts/ensure-electron-binary.mjs` 修复后复跑通过，1178 个测试文件、6884 项测试通过（3 文件、8 项按既有条件跳过）。
 - 完整门禁：`bun run check` 通过；`bun run worktree:check --task TASK-0352` 通过。

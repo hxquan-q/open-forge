@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { execFile, spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -68,6 +69,7 @@ let sandboxCapability: SandboxCapability = {
 	platform: process.platform,
 };
 let sandboxInitializationPromise: Promise<SandboxCapability> | undefined;
+let sandboxInitializationWindowsActiveProbe = true;
 
 function buildLinuxProbeArgs(commandPath: string): string[] {
 	const args: string[] = ["--die-with-parent", "--new-session", "--unshare-pid", "--unshare-ipc", "--unshare-uts"];
@@ -322,7 +324,7 @@ function runWindowsProbeCommand(options: {
 	});
 }
 
-async function probeWindowsSandbox(): Promise<SandboxCapability> {
+async function probeWindowsSandbox(options: { activeProbe?: boolean } = {}): Promise<SandboxCapability> {
 	const resolved = resolveWindowsSandboxHostBinary();
 	if (!resolved) {
 		return {
@@ -356,6 +358,17 @@ async function probeWindowsSandbox(): Promise<SandboxCapability> {
 			binaryPath: resolved.path,
 			reason: "limited_host_capabilities",
 			details: `Windows sandbox host reported limited capabilities: ${capabilities.limitedReasons.join(", ")}`,
+			checkedAt: Date.now(),
+			features: windowsFeaturesFromCapabilities(capabilities, false),
+		};
+	}
+
+	if (options.activeProbe === false) {
+		return {
+			status: "available",
+			backend: "windows-host",
+			platform: process.platform,
+			binaryPath: resolved.path,
 			checkedAt: Date.now(),
 			features: windowsFeaturesFromCapabilities(capabilities, false),
 		};
@@ -602,7 +615,7 @@ function probeMacosSandbox(): SandboxCapability {
 	};
 }
 
-async function probeSandboxCapability(): Promise<SandboxCapability> {
+async function probeSandboxCapability(options: { windowsActiveProbe?: boolean } = {}): Promise<SandboxCapability> {
 	try {
 		if (process.platform === "linux") {
 			sandboxCapability = probeLinuxSandbox();
@@ -613,7 +626,7 @@ async function probeSandboxCapability(): Promise<SandboxCapability> {
 			return sandboxCapability;
 		}
 		if (process.platform === "win32") {
-			sandboxCapability = await probeWindowsSandbox();
+			sandboxCapability = await probeWindowsSandbox({ activeProbe: options.windowsActiveProbe !== false });
 			return sandboxCapability;
 		}
 
@@ -639,9 +652,16 @@ async function probeSandboxCapability(): Promise<SandboxCapability> {
 	}
 }
 
-export function initializeSandboxCapability(): Promise<SandboxCapability> {
-	if (sandboxInitializationPromise) return sandboxInitializationPromise;
-	sandboxInitializationPromise = probeSandboxCapability().finally(() => {
+export function initializeSandboxCapability(
+	options: { windowsActiveProbe?: boolean } = {},
+): Promise<SandboxCapability> {
+	const windowsActiveProbe = options.windowsActiveProbe !== false;
+	if (sandboxInitializationPromise) {
+		if (!windowsActiveProbe || sandboxInitializationWindowsActiveProbe) return sandboxInitializationPromise;
+		return sandboxInitializationPromise.then(() => initializeSandboxCapability(options));
+	}
+	sandboxInitializationWindowsActiveProbe = windowsActiveProbe;
+	sandboxInitializationPromise = probeSandboxCapability({ windowsActiveProbe }).finally(() => {
 		sandboxInitializationPromise = undefined;
 	});
 	return sandboxInitializationPromise;
