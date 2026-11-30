@@ -6,9 +6,12 @@ import { delimiter, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
 	createIsolatedEnv,
+	findStartupBootSignal,
+	findStartupContentSignal,
 	measureScan,
 	parseCliArgs,
 	registerTerminationHandlers,
+	startupReadinessDeadline,
 	summarizeFirstRestSamples,
 } from "./desktop-baseline.mjs";
 
@@ -30,6 +33,46 @@ function commandOnPath(command) {
 	}
 	return false;
 }
+
+describe("startup paint log signals", () => {
+	const stamp = (time, text) => `[2026-11-06T10:00:${time}.000+08:00] [info] [main] ${text}`;
+
+	it("recognizes hidden-skipped content as a readiness signal without waiting for timeout", () => {
+		const log = stamp(
+			"02",
+			"renderer content paint skipped while hidden { durationMs: 1800, result: 'skipped-hidden' }",
+		);
+		expect(findStartupContentSignal(log)).toMatchObject({
+			result: "skipped-hidden",
+			method: "log-marker:content-paint-skipped-hidden",
+			marker: { internalDurationMs: 1800 },
+		});
+	});
+
+	it("prefers the first content terminal signal and recognizes hidden-skipped boot fallback", () => {
+		const content = [
+			stamp("02", "renderer content frame visible { durationMs: 1500, result: 'painted' }"),
+			stamp("03", "renderer content paint skipped while hidden { durationMs: 1600, result: 'skipped-hidden' }"),
+		].join("\n");
+		expect(findStartupContentSignal(content)?.method).toBe("log-marker:content-frame-visible");
+		const boot = stamp(
+			"01",
+			"renderer boot paint skipped while hidden { durationMs: 250, result: 'skipped-hidden' }",
+		);
+		expect(findStartupBootSignal(boot)).toMatchObject({
+			result: "skipped-hidden",
+			method: "log-marker:boot-paint-skipped-hidden",
+		});
+	});
+});
+
+describe("startup fallback deadline", () => {
+	it("bounds log-marker waiting after the renderer process appears", () => {
+		expect(startupReadinessDeadline(100_000, 2_000)).toBe(7_000);
+		expect(startupReadinessDeadline(5_000, 2_000)).toBe(5_000);
+		expect(startupReadinessDeadline(100_000, null)).toBe(100_000);
+	});
+});
 
 describe("scan first/rest summary", () => {
 	it("keeps the first sample separate from subsequent steadier samples", () => {
