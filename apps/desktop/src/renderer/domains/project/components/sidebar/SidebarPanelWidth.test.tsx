@@ -12,6 +12,10 @@ import { describe, expect, it } from "vitest";
  * style.width → 622ms。所以模型走 setPanelRef 直接写，见 useSidebarModel 的 resize。
  */
 
+function pointerEvent(type: string, clientX: number): MouseEvent {
+	return new MouseEvent(type, { bubbles: true, cancelable: true, clientX });
+}
+
 function renderPanel(width: number, panelRef?: (element: HTMLDivElement | null) => void) {
 	return (
 		<SidebarPanel onResize={() => {}} onResizeEnd={() => {}} panelRef={panelRef} width={width}>
@@ -50,9 +54,10 @@ describe("SidebarPanel 宽度", () => {
 			</SidebarPanel>,
 		);
 		const handle = container.querySelector('[data-resize-handle="right"]') as HTMLElement;
-		const pointerEvent = (type: string, clientX: number) => new MouseEvent(type, { bubbles: true, clientX });
 		for (let index = 0; index < 2; index += 1) {
-			handle.dispatchEvent(pointerEvent("pointerdown", 300));
+			const downEvent = pointerEvent("pointerdown", 300);
+			handle.dispatchEvent(downEvent);
+			expect(downEvent.defaultPrevented).toBe(true);
 			document.dispatchEvent(pointerEvent("pointermove", 301));
 			expect(document.body.querySelector("[data-resize-overlay]")).toBeNull();
 			document.dispatchEvent(pointerEvent("pointerup", 301));
@@ -60,6 +65,52 @@ describe("SidebarPanel 宽度", () => {
 		fireEvent.doubleClick(handle);
 		expect(resets).toBe(1);
 		expect(resizes).toBe(0);
+	});
+
+
+	it("启用重置时缓慢越过阈值仍累计完整拖动位移", () => {
+		let deltaTotal = 0;
+		const { container } = render(
+			<SidebarPanel
+				onResize={(delta) => {
+					deltaTotal += delta;
+				}}
+				onResizeEnd={() => {}}
+				onResetWidth={() => {}}
+				width={304}
+			>
+				<div>侧边栏内容</div>
+			</SidebarPanel>,
+		);
+		const handle = container.querySelector('[data-resize-handle="right"]') as HTMLElement;
+		handle.dispatchEvent(pointerEvent("pointerdown", 300));
+		for (const clientX of [301, 302, 304, 310]) {
+			document.dispatchEvent(pointerEvent("pointermove", clientX));
+		}
+		expect(document.body.querySelector("[data-resize-overlay]")).not.toBeNull();
+		document.dispatchEvent(pointerEvent("pointerup", 310));
+		expect(deltaTotal).toBe(10);
+	});
+
+	it("未启用重置时保留小幅拖拽", () => {
+		let deltaTotal = 0;
+		const { container } = render(
+			<SidebarPanel
+				onResize={(delta) => {
+					deltaTotal += delta;
+				}}
+				onResizeEnd={() => {}}
+				width={304}
+			>
+				<div>侧边栏内容</div>
+			</SidebarPanel>,
+		);
+		const handle = container.querySelector('[data-resize-handle="right"]') as HTMLElement;
+		handle.dispatchEvent(pointerEvent("pointerdown", 300));
+		expect(document.body.querySelector("[data-resize-overlay]")).not.toBeNull();
+		document.dispatchEvent(pointerEvent("pointermove", 301));
+		document.dispatchEvent(pointerEvent("pointerup", 301));
+		expect(deltaTotal).toBe(1);
 	});
 
 	it("committed 值不变时重渲染不覆盖拖拽期写进去的宽度", () => {

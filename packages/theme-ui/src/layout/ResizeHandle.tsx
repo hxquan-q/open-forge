@@ -62,7 +62,7 @@ export function resizeHandleDelta(side: ResizeHandleSide, pointerDelta: number):
 	return side === "right" || side === "bottom" ? pointerDelta : -pointerDelta;
 }
 
-const DRAG_ACTIVATION_DISTANCE_PX = 4;
+const CLICK_DRAG_ACTIVATION_DISTANCE_PX = 4;
 
 export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd, onReset }: ResizeHandleProps): JSX.Element {
 	const startRef = useRef(0);
@@ -70,6 +70,7 @@ export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd, onRes
 
 	const onPointerDown = useCallback(
 		(e: ReactPointerEvent) => {
+			e.preventDefault();
 			onResizeStart?.();
 			const readPosition = (event: { clientX: number; clientY: number }) =>
 				axis.vertical ? event.clientY : event.clientX;
@@ -79,6 +80,7 @@ export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd, onRes
 			let animationFrame: number | null = null;
 			let dragging = false;
 			let overlay: HTMLDivElement | null = null;
+			const preserveClickTarget = onReset !== undefined;
 
 			const flushResize = () => {
 				animationFrame = null;
@@ -88,10 +90,10 @@ export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd, onRes
 				onResize(delta);
 			};
 
-			// Full-screen overlay during an actual drag: independent WebContents (e.g. <webview>)
+			// Full-screen overlay during drag: independent WebContents (e.g. <webview>)
 			// swallow pointer events; overlay keeps move/up on document until release.
-			// Keep clicks overlay-free until the pointer passes a small drag threshold,
-			// otherwise the overlay becomes the click/dblclick target during press-release.
+			// Handles with a reset action keep clicks overlay-free until the pointer passes
+			// a small drag threshold, otherwise the overlay becomes the dblclick target.
 			const activateDrag = () => {
 				if (dragging) return;
 				dragging = true;
@@ -111,10 +113,12 @@ export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd, onRes
 				const delta = position - startRef.current;
 				startRef.current = position;
 				if (!dragging) {
-					if (Math.abs(position - initialPosition) < DRAG_ACTIVATION_DISTANCE_PX) return;
+					if (Math.abs(position - initialPosition) < CLICK_DRAG_ACTIVATION_DISTANCE_PX) return;
 					activateDrag();
+					pendingDelta += resizeHandleDelta(side, position - initialPosition);
+				} else {
+					pendingDelta += resizeHandleDelta(side, delta);
 				}
-				pendingDelta += resizeHandleDelta(side, delta);
 				if (animationFrame === null) animationFrame = requestAnimationFrame(flushResize);
 			};
 
@@ -132,11 +136,12 @@ export function ResizeHandle({ side, onResizeStart, onResize, onResizeEnd, onRes
 				onResizeEnd?.();
 			};
 
+			if (!preserveClickTarget) activateDrag();
 			document.addEventListener("pointermove", onPointerMove);
 			document.addEventListener("pointerup", onPointerUp);
 			document.addEventListener("pointercancel", onPointerUp);
 		},
-		[axis.overlayCursor, axis.vertical, side, onResizeStart, onResize, onResizeEnd],
+		[axis.overlayCursor, axis.vertical, side, onResizeStart, onResize, onResizeEnd, onReset],
 	);
 
 	const lineGradient = `linear-gradient(${axis.gradientDirection}, transparent, color-mix(in srgb, var(--primary) 28%, transparent) 50%, transparent)`;
