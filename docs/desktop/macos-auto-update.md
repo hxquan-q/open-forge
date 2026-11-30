@@ -339,7 +339,7 @@ bun run publish:updates:r2
 
 ## 9. 正式发版
 
-正式发版由 tag 触发 `.github/workflows/desktop-release.yml`，三平台一次出全，与 Windows 共用同一条编排。macOS 与 Windows、Linux 一样全部使用 GitHub 托管 runner，不依赖任何一台固定的签名机。
+正式发版由 tag 触发 `.github/workflows/desktop-release.yml`，默认 Windows/macOS 一次出全，与 Windows 共用同一条编排；Linux 仅在手动选择 `platforms=all` 时加入。macOS 与 Windows 一样使用 GitHub 托管 runner，不依赖任何一台固定的签名机。
 
 ### 9.1 runner 选择
 
@@ -610,6 +610,6 @@ install failed
 | `apps/desktop/scripts/publish-update-artifacts-r2.mjs` | R2 原子发布、缓存头、幂等校验（跨平台共用） |
 | `apps/desktop/build/entitlements.mac.plist` | hardened runtime entitlements |
 | `docs/deploy/apple-code-signing.md` | 证书申请、公证凭据、注入与故障排查 |
-| `.github/workflows/desktop-release.yml` | 三平台构建及 R2/GitHub Release 发布编排 |
+| `.github/workflows/desktop-release.yml` | Windows/macOS 默认构建及 R2/GitHub Release 发布编排（Linux 手动 opt-in） |
 
 修改更新链路时，必须同步检查状态机、签名与公证、双架构产物、元数据合并、R2 发布和真实旧版升级六个层面；仅让其中一个层面的测试通过不足以证明更新可用。

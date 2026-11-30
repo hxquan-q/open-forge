@@ -1,3 +1,4 @@
+<!-- Modified by The Open Forge contributors. -->
 # Desktop 开发文档
 
 - [构建模式与环境变量](./build-modes.md) · [English](./build-modes.en.md)：开源版（serv-less）与商业版两种发行形态、跨平台前置检查、环境变量参考、机密变量约定与 CI 配置。
@@ -10,4 +11,4 @@
 - [设计画廊（Design Gallery）功能介绍](./design-gallery.md)：设计稿的注册中心——主动收集、画布全景封面、点卡回到最近的会话、新建与导入。
 - [Desktop 性能记录](./preformance/README.md)：性能问题的复现方法、定位过程、优化方案与前后数据。
 
-两端共用同一套更新源配置、发布脚本、更新状态机与 CI 编排（`.github/workflows/desktop-release.yml`，一个 tag 出三平台）；差异集中在安装机制与产物形态。跨平台的通用部分（更新源拓扑、Cloudflare/R2 配置、发布脚本行为）写在 Windows 那份里，macOS 文档直接引用不重复。
+两端共用同一套更新源配置、发布脚本、更新状态机与 CI 编排（`.github/workflows/desktop-release.yml`，一个 tag 默认出 Windows/macOS，手动选择 `platforms=all` 时才加入 Linux）；差异集中在安装机制与产物形态。跨平台的通用部分（更新源拓扑、Cloudflare/R2 配置、发布脚本行为）写在 Windows 那份里，macOS 文档直接引用不重复。

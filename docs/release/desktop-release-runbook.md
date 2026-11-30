@@ -38,7 +38,7 @@ flowchart LR
     T[匹配 v<package-version> tag] --> P[prepare]
     D[workflow_dispatch] --> P
     P --> Q[check + quality + packaging tests]
-    Q --> B[Windows + macOS arm64/x64 + Linux build]
+    Q --> B[Windows + macOS arm64/x64 build; Linux opt-in]
     B --> V[platform artifact checks + packaged updater E2E]
     V --> A[Actions artifacts]
     A --> R{shouldPublish}
@@ -158,7 +158,7 @@ APPLE_API_ISSUER
 APPLE_TEAM_ID
 ```
 
-所有会发布的构建都要求 macOS 签名和公证。缺少凭据时应让 job 失败；只有不发布的手动构建允许未签名。
+发布型构建默认要求 macOS 签名和公证。凭据不完整时，prepare 会把 macOS 从发布矩阵排除并继续发布其余平台；只有显式设置 `VETTA_ALLOW_UNSIGNED_RELEASE=true` 才会把未签名 macOS 放入发布会。非发布的手动构建允许按未签名演练继续。
 
 ## 正式发布操作
 
@@ -287,7 +287,7 @@ R2 的 `latest*.yml` 不能先于安装包公开。版本化安装包和旧版 b
 
 ### macOS 发布 job 没有上传
 
-发布型 job 缺少签名/公证凭据会主动失败，这是保护 stable/test feed 的门禁，不应通过关闭 `VETTA_REQUIRE_MAC_SIGNATURE` 绕过。
+发布型 job 缺少签名/公证凭据时，prepare 会排除 macOS 腿并继续发布其余平台；检查 workflow 日志中的 `excluding macOS legs`、matrix 输出和 `VETTA_ALLOW_UNSIGNED_RELEASE`。如果需要 macOS 正式制品，应补齐签名/公证 Secrets 后重新发布，不应绕过签名门禁。
 
 ### 手动运行没有发布
 
