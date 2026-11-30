@@ -1,5 +1,5 @@
 ---
-id: TASK-0576
+id: TASK-0577
 type: task
 status: verifying
 priority: P3
@@ -7,7 +7,7 @@ owner: apps/desktop
 source: pi-desktop-uiux-reference
 related_requirement: [REQ-0002]
 execution: serial
-branch: task/TASK-0575-resize-handle-reset
+branch: task/TASK-0577-resize-handle-reset
 worktree: 主工作区串行
 base_commit: 0d83465a29a19e61a01615a6f1b02b3bb13c98dd
 read_paths:
