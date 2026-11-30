@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { AddProjectMenuTriggerView } from "@vetta-org/theme-ui/sidebar";
 import { useTranslation } from "react-i18next";
 import type { AddProjectMenuProps } from "./types";
@@ -16,7 +17,7 @@ export function AddProjectMenuTrigger({
 	const { t } = useTranslation("project");
 	return (
 		<AddProjectMenuTriggerView
-			label={t("actions.newProject")}
+			label={t("actions.addProject")}
 			onClick={onClick}
 			open={open}
 			variant={variant}
