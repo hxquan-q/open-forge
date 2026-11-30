@@ -96,7 +96,7 @@ node scripts/perf/desktop-baseline.mjs --runs 5 --sessions 2 \
 node scripts/perf/desktop-scan-compare.mjs --baseline old.json --current new.json --out compare.json
 ```
 
-采集前必须保证 `PATH` 上可用 `rg`；测量显式使用 `--no-config`，避免用户级 ripgrep 配置改变搜索范围；该参数属于比较合同，旧采集脚本生成的报告需要用同一版本脚本重新采集后才能比较。比较前会校验运行时、机器平台/CPU/内存、扫描根、关键词、样本数、遍历文件与目录数、`rg` 版本/参数/匹配数一致；任一不一致说明负载不可比，直接拒绝；计数一致仍不能证明文件内容未变，因此趋势对比应使用内容固定的 scan root 夹具。baseline 输出会脱敏主目录路径；跨账号且路径都显示为 `~/...` 时无法区分同名目录，应避免跨账号比较。首轮 `firstMs` 受 OS cache 是否已预热影响，不能可靠代表冷缓存，因此只校验形状、不参与 verdict；趋势只比较 warm rest summary 的遍历与搜索 p50，默认容差 20%，可用 `--tolerance` 调整。回归默认退出 1，`--report-only` 只输出报告。
+采集前必须保证 `PATH` 上可用 `rg`；测量显式使用 `--no-config`，避免用户级 ripgrep 配置改变搜索范围；比较器只要求两份报告参数一致；若任一份缺少该参数或参数不一致会拒绝。为消除用户配置污染的不确定性，建议使用同一版本采集脚本重新生成两份报告。比较前会校验运行时、机器平台/CPU/内存、扫描根、关键词、样本数、遍历文件与目录数、`rg` 版本/参数/匹配数一致；任一不一致说明负载不可比，直接拒绝；计数一致仍不能证明文件内容未变，因此趋势对比应使用内容固定的 scan root 夹具。baseline 输出会脱敏主目录路径；跨账号且路径都显示为 `~/...` 时无法区分同名目录，应避免跨账号比较。首轮 `firstMs` 受 OS cache 是否已预热影响，不能可靠代表冷缓存，因此只校验形状、不参与 verdict；趋势只比较 warm rest summary 的遍历与搜索 p50，默认容差 20%，可用 `--tolerance` 调整。回归默认退出 1，`--report-only` 只输出报告。
 
 ## 会话历史增量读取基准
 
