@@ -682,12 +682,16 @@ export function measureScan(scanRoot, iterations, keyword) {
 	let matchedFiles = null;
 	for (let index = 0; index < iterations; index += 1) {
 		const startedAt = performance.now();
-		const result = spawnSync("rg", ["--files-with-matches", "--fixed-strings", "-e", keyword, "--", scanRoot], {
-			encoding: "utf8",
-			shell: false,
-			windowsHide: true,
-			maxBuffer: MAX_TOOL_OUTPUT_BYTES,
-		});
+		const result = spawnSync(
+			"rg",
+			["--no-config", "--files-with-matches", "--fixed-strings", "-e", keyword, "--", scanRoot],
+			{
+				encoding: "utf8",
+				shell: false,
+				windowsHide: true,
+				maxBuffer: MAX_TOOL_OUTPUT_BYTES,
+			},
+		);
 		const elapsed = performance.now() - startedAt;
 		if (result.error) throw result.error;
 		// rg 退出码：0 有匹配，1 无匹配，2 出错。
@@ -703,7 +707,7 @@ export function measureScan(scanRoot, iterations, keyword) {
 			available: true,
 			tool: "rg",
 			version: rgVersion,
-			arguments: ["--files-with-matches", "--fixed-strings", "-e", keyword],
+			arguments: ["--no-config", "--files-with-matches", "--fixed-strings", "-e", keyword],
 			matchedFiles,
 			samplesMs: searchSamplesMs,
 			summary: summarizeValues(searchSamplesMs),

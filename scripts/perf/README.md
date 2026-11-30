@@ -88,6 +88,16 @@ node scripts/perf/desktop-baseline.mjs --runs 5 --sessions 2 \
 - 首次遍历通常偏慢；`firstRest.firstMs` 保留首轮样本（通常更接近冷缓存，但跨平台不保证 OS cache 已清空），`restSummary` 只汇总后续样本。遍历跳过 `.git`、`node_modules`；`rg` 遵循 `.gitignore`，两者口径不同。
 - 波动阈值 `--max-relative-range` 只用于标注，不是承诺指标；单机数值不能写成承诺。
 
+## Desktop 扫描趋势比较
+
+`desktop-scan-compare.mjs` 比较两份 `desktop-baseline.mjs` JSON 报告中的扫描 warm 样本，输出 `stable` / `improved` / `regression` verdict：
+
+```bash
+node scripts/perf/desktop-scan-compare.mjs --baseline old.json --current new.json --out compare.json
+```
+
+采集前必须保证 `PATH` 上可用 `rg`；测量显式使用 `--no-config`，避免用户级 ripgrep 配置改变搜索范围；比较器只要求两份报告参数一致；若任一份缺少该参数或参数不一致会拒绝。为消除用户配置污染的不确定性，建议使用同一版本采集脚本重新生成两份报告。比较前会校验运行时、机器平台/CPU/内存、扫描根、关键词、样本数、遍历文件与目录数、`rg` 版本/参数/匹配数一致；任一不一致说明负载不可比，直接拒绝；计数一致仍不能证明文件内容未变，因此趋势对比应使用内容固定的 scan root 夹具。baseline 输出会脱敏主目录路径；跨账号且路径都显示为 `~/...` 时无法区分同名目录，应避免跨账号比较。首轮 `firstMs` 受 OS cache 是否已预热影响，不能可靠代表冷缓存，因此只校验形状、不参与 verdict；趋势只比较 warm rest summary 的遍历与搜索 p50，默认容差 20%，可用 `--tolerance` 调整。回归默认退出 1，`--report-only` 只输出报告。
+
 ## 会话历史增量读取基准
 
 `session-history.bench.mjs` 借鉴 pi-desktop `bench-sessions` 的大会话测量方式，针对 Open Forge native conversation 目录索引、整份解析、缓存命中与 append-only 增量读取输出机器可读 `METRIC` JSON。夹具生成和正确性 oracle 不计入计时；`--holdout` 只改变尺寸与载荷，用于避免按固定夹具调参。
@@ -113,3 +123,18 @@ node scripts/perf/session-history-compare.mjs \
 ```
 
 比较指标：`listWarmMedianMs`、`wholeReadMedianMs`、`unchangedCacheMedianMs`、`incrementalReadMedianMs`、`finalWholeReadMedianMs`（越低越好）与 `incrementalSpeedup`（越高越好）。输出为 `METRIC session-history-compare ...`；任一指标回归时总体为 `regression` 且默认退出码为 1，`--report-only` 只生成报告不失败。容差只表示噪声/波动容忍，不是性能承诺。
+
+## Markdown 渲染趋势比较
+
+`markdown-render-compare.mjs` 比较两份 `apps/desktop/scripts/markdown-render.bench.mjs` 写出的 JSON，按场景分别评估 `reactRenderMs`、`p95CommitMs`、`parseRuns` 与 `parsedCharacters`（均越低越好），输出 `METRIC markdown-render-compare ...` 和总体 `stable` / `improved` / `regression`。时间指标默认使用 25% 相对容差；`parseRuns` / `parsedCharacters` 也受渲染器自适应快照批次影响，同样只按容差作为工作量证据。`commits` 受浏览器调度和 React 批处理时机影响，不参与 verdict。
+
+```sh
+node apps/desktop/scripts/markdown-render.bench.mjs /tmp/markdown-base.json
+# 修改实现后再测一次
+node apps/desktop/scripts/markdown-render.bench.mjs /tmp/markdown-current.json
+node scripts/perf/markdown-render-compare.mjs \
+  --baseline /tmp/markdown-base.json --current /tmp/markdown-current.json \
+  --tolerance 0.1 --out /tmp/markdown-compare.json
+```
+
+报告必须已通过正确性 oracle；比较要求 `browser`、`browserChannel`、`mode`、场景集合以及每个场景的 `sourceCharacters` / `updates` 完全一致。系统 Chrome 自动升级后应重新采集基线，不要把浏览器版本差异误报为应用性能变化。任一指标回归时总体为 `regression` 且默认退出码为 1，`--report-only` 只生成报告不失败。容差只表示噪声/波动容忍，不是性能承诺。
