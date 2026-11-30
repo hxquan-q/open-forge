@@ -1,10 +1,10 @@
 ---
-id: BUG-0218
+id: BUG-0219
 type: bug
 status: verifying
 priority: P2
 owner: apps/desktop
-related_tasks: [TASK-0584]
+related_tasks: [TASK-0600]
 created: 2026-12-01
 updated: 2026-12-01
 ---

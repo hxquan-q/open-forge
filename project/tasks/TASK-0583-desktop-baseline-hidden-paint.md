@@ -1,7 +1,7 @@
 ---
 id: TASK-0583
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: scripts/perf
 requirement: []
