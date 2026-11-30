@@ -98,3 +98,18 @@ node scripts/perf/session-history.bench.mjs --sessions 24 --turns 240 --repeats 
 ```
 
 核心结果：`listColdMs/listWarmMedianMs`、`wholeReadMedianMs`、`unchangedCacheMedianMs`、`incrementalReadMedianMs`、`incrementalSpeedup` 与 `verdict`。正确性自验包含 unchanged history identity 与 incremental projection deep-equal fresh whole read；失败会直接非零退出。小夹具中增量读取可能低于整读收益，`investigate` 不必然代表生产回归，应按文件尺寸和趋势判断。
+
+## 会话历史趋势比较
+
+`session-history-compare.mjs` 比较两份 `session-history.bench.mjs --out` JSON，按指标方向与相对容差输出 `stable` / `improved` / `regression`。它要求 `sessions`、`initialTurns`、`finalTurns`、`fileSizeBytes` 与 `holdout` 完全一致，避免把不同夹具或不同序列化形状误报为性能变化；比较通常应在同一台机器、相近负载下进行；小夹具的亚毫秒噪声很大，趋势判断应使用默认或接近默认尺寸的夹具。
+
+```sh
+node scripts/perf/session-history.bench.mjs --out /tmp/session-base.json
+# 修改实现后再测一次
+node scripts/perf/session-history.bench.mjs --out /tmp/session-current.json
+node scripts/perf/session-history-compare.mjs \
+  --baseline /tmp/session-base.json --current /tmp/session-current.json \
+  --tolerance 0.1 --out /tmp/session-compare.json
+```
+
+比较指标：`listWarmMedianMs`、`wholeReadMedianMs`、`unchangedCacheMedianMs`、`incrementalReadMedianMs`、`finalWholeReadMedianMs`（越低越好）与 `incrementalSpeedup`（越高越好）。输出为 `METRIC session-history-compare ...`；任一指标回归时总体为 `regression` 且默认退出码为 1，`--report-only` 只生成报告不失败。容差只表示噪声/波动容忍，不是性能承诺。

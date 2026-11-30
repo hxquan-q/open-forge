@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { tsImport } from "tsx/esm/api";
+import { isDirectRun } from "./direct-run.mjs";
 
 export function parseArgs(argv) {
 	const options = { sessions: 24, turns: 240, repeats: 7, payloadBytes: 1200, out: null, holdout: false, help: false };
@@ -19,7 +20,9 @@ export function parseArgs(argv) {
 			options.help = true;
 			continue;
 		}
-		const [flag, inline] = arg.includes("=") ? arg.split("=", 2) : [arg, undefined];
+		const equalsIndex = arg.indexOf("=");
+		const [flag, inline] =
+			equalsIndex === -1 ? [arg, undefined] : [arg.slice(0, equalsIndex), arg.slice(equalsIndex + 1)];
 		const readValue = () => {
 			if (inline !== undefined) return inline;
 			index += 1;
@@ -224,7 +227,7 @@ function usage() {
 	return "node scripts/perf/session-history.bench.mjs [--sessions 24] [--turns 240] [--repeats 7] [--payload-bytes 1200] [--holdout] [--out file]";
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (isDirectRun(import.meta.url)) {
 	try {
 		const options = parseArgs(process.argv.slice(2));
 		if (options.help) {
