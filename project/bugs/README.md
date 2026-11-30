@@ -17,6 +17,9 @@
 | ID | 标题 | 状态 | 优先级 | 关联计划 |
 |---|---|---|---|---|
 | `BUG-0200` | 批量队列状态面板硬编码中文且统计重复扫描任务列表 | verifying | P2 | — |
+| `BUG-0210` | Windows affected tests 被统一 45 分钟 job timeout 误杀，完整桌面影响面无法完成 | verifying | P1 | — |
+| `BUG-0209` | 会话历史回填测试依赖脆弱的微任务与计时器顺序，CI 高负载下偶发读不到 canonical 用户消息 | verifying | P2 | — |
+| `BUG-0205` | McpAppSurface 沙盒 ready 测试存在 effect 挂载竞态，Linux CI 偶发断言 postMessage 未调用 | verifying | P2 | — |
 | `BUG-0203` | 本地观测 trace append 热路径每条重复扫描与排序 | verifying | P2 | — |
 | `BUG-0201` | Bash 终端卡片后台任务与执行状态硬编码中文 | verifying | P2 | — |
 | `BUG-0207` | 命令退出 flush 宽限期在高负载 CI 下过短，仍可能丢输出 | verifying | P1 | — |
