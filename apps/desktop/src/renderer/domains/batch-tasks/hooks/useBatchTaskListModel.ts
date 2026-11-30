@@ -1,3 +1,5 @@
+// Modified by The Open Forge contributors.
+import type { ProjectCounts } from "@shared/lib/batch-task-list";
 import type { BatchProject, BatchTask } from "@shared/store/atoms";
 import { batchQueuedTaskIdsAtom, confirmDialogAtom, openSessionFnRef } from "@shared/store/atoms";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -5,14 +7,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useBatchTasks } from "./useBatchTasks";
 
-export interface ProjectCounts {
-	failed: number;
-	running: number;
-	completed: number;
-	paused: number;
-	neverExecuted: number;
-	total: number;
-}
+export type { ProjectCounts } from "@shared/lib/batch-task-list";
 
 export interface BatchTaskListActions {
 	batchReset: (project: BatchProject) => void;
