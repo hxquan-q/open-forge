@@ -648,7 +648,7 @@ describe("Desktop release workflow contracts", () => {
 		expect(workflow).toContain('case "${INPUT_PLATFORMS:-windows-macos}" in');
 
 		const step = jobs.prepare.steps.find((entry) => entry.name === "Resolve platform matrix");
-		const runMatrix = (platforms, signedMac = true) => {
+		const runMatrix = (platforms, signedMac = true, missingSecrets = []) => {
 			const root = mkdtempSync(join(tmpdir(), "vetta-release-platform-matrix-"));
 			const outputPath = join(root, "github-output");
 			writeFileSync(outputPath, "");
@@ -659,12 +659,16 @@ describe("Desktop release workflow contracts", () => {
 					OUTPUT_SHOULD_PUBLISH: "true",
 					VAR_MACOS_RELEASE: "",
 					VAR_ALLOW_UNSIGNED: "",
-					SECRET_MACOS_CERTIFICATE_P12_BASE64: signedMac ? "cert" : "",
-					SECRET_MACOS_CERTIFICATE_PASSWORD: signedMac ? "password" : "",
-					SECRET_APPLE_API_KEY_P8_BASE64: signedMac ? "key" : "",
-					SECRET_APPLE_API_KEY_ID: signedMac ? "id" : "",
-					SECRET_APPLE_API_ISSUER: signedMac ? "issuer" : "",
-					SECRET_APPLE_TEAM_ID: signedMac ? "team" : "",
+					SECRET_MACOS_CERTIFICATE_P12_BASE64:
+						signedMac && !missingSecrets.includes("SECRET_MACOS_CERTIFICATE_P12_BASE64") ? "cert" : "",
+					SECRET_MACOS_CERTIFICATE_PASSWORD:
+						signedMac && !missingSecrets.includes("SECRET_MACOS_CERTIFICATE_PASSWORD") ? "password" : "",
+					SECRET_APPLE_API_KEY_P8_BASE64:
+						signedMac && !missingSecrets.includes("SECRET_APPLE_API_KEY_P8_BASE64") ? "key" : "",
+					SECRET_APPLE_API_KEY_ID: signedMac && !missingSecrets.includes("SECRET_APPLE_API_KEY_ID") ? "id" : "",
+					SECRET_APPLE_API_ISSUER:
+						signedMac && !missingSecrets.includes("SECRET_APPLE_API_ISSUER") ? "issuer" : "",
+					SECRET_APPLE_TEAM_ID: signedMac && !missingSecrets.includes("SECRET_APPLE_TEAM_ID") ? "team" : "",
 					GITHUB_OUTPUT: outputPath,
 				},
 				encoding: "utf8",
@@ -698,6 +702,12 @@ describe("Desktop release workflow contracts", () => {
 		expect(parseMatrix(unsignedRun.output)).toEqual(["windows"]);
 		expect(matrixOutput(unsignedRun.output, "macos-enabled")).toBe("0");
 		expect(matrixOutput(unsignedRun.output, "update-metadata-files")).toBe("latest.yml");
+
+		const partialRun = runMatrix("", true, ["SECRET_APPLE_TEAM_ID"]);
+		expect(partialRun.result.status, `${partialRun.result.stdout}\n${partialRun.result.stderr}`).toBe(0);
+		expect(parseMatrix(partialRun.output)).toEqual(["windows"]);
+		expect(matrixOutput(partialRun.output, "macos-enabled")).toBe("0");
+		expect(matrixOutput(partialRun.output, "update-metadata-files")).toBe("latest.yml");
 
 		const invalidRun = runMatrix("linux-only");
 		expect(invalidRun.result.status).not.toBe(0);

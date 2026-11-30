@@ -5,9 +5,11 @@ status: verifying
 priority: P2
 owner: root
 source: review-followup
+related_bugs: [BUG-0211]
 execution: parallel
 branch: task/TASK-0560-release-docs-test-followup
-worktree: ../open-forge-wt/task-0559-release-platform-scope
+worktree: ../open-forge-wt/task-0561-release-review-followup
+base_commit: 6dc9095ce6520a4550abf25b6292395a99d23594
 read_paths:
   - scripts/quality/desktop-release-workflow.test.mjs
   - docs/desktop/README.md
