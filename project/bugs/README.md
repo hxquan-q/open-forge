@@ -19,7 +19,7 @@
 | `BUG-0213` | vetta-ui-design macOS 临时目录测试受 /var 符号链接误红 | verifying | P2 | — |
 | `BUG-0215` | SSH deadline 测试把同步 wall-clock 递进当成确定性相等 | verifying | P2 | — |
 | `BUG-0216` | 自主发布 harness 测试泄漏宿主机 Git URL rewrite 配置 | verifying | P2 | — |
-| `BUG-0217` | `confirmed` | — | [打包 Desktop Host 端口与空会话目录失败](BUG-0217-desktop-packaged-host-port-and-empty-session-list.md)：实机新会话无法进入事件/持久化链路。 |
+| `BUG-0217` | 打包 Desktop Host 端口与空会话目录失败 | verifying | P0 | — |
 | `BUG-0214` | 项目侧栏入口“新建项目”文案误导 | verifying | P3 | — |
 | `BUG-0200` | 批量队列状态面板硬编码中文且统计重复扫描任务列表 | verifying | P2 | — |
 | `BUG-0208` | 高负载事件循环下命令退出输出 flush 仍可能未完成 | verifying | P1 | — |

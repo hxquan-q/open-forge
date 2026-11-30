@@ -1,7 +1,7 @@
 ---
 id: BUG-0217
 type: bug
-status: confirmed
+status: verifying
 severity: P0
 owner: apps/desktop
 created: 2026-11-30

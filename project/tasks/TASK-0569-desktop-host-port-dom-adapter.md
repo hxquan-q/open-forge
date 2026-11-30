@@ -1,7 +1,7 @@
 ---
 id: TASK-0569
 type: task
-status: in_progress
+status: verifying
 priority: P0
 owner: apps/desktop
 source: macos-packaged-desktop-manual-probe
@@ -42,3 +42,9 @@ updated: 2026-11-30
 - Given 打包 preload 收到无 `.on` 的 DOM MessagePort；When 握手并调用 Host；Then 可建立 port transport/event channel。
 - Given 空 native conversation 文件 mtimeMs 含小数；When 列出会话；Then modifiedAt 满足整数合同。
 - 验证：先写回归测试，再运行定向、impact、完整 check。
+
+## 验证记录
+
+- 定向：preload host transport + runtime session services 19/19 通过。
+- 影响面：desktop/runtime-node 相关测试通过，其中 runtime-node 20 个文件 104/104。
+- 完整：`bun run check` 通过。
