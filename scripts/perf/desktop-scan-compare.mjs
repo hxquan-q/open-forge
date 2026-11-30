@@ -62,11 +62,18 @@ function assertTimingSamples(samplesMs, expectedRuns, label) {
 	}
 }
 
-function assertWarmSummary(firstRest, label) {
+function assertWarmSummary(firstRest, label, samplesMs) {
 	assertObject(firstRest, `${label}.firstRest`);
 	nonNegativeBenchmarkNumber(firstRest.firstMs, `${label}.firstRest.firstMs`);
 	if (!Array.isArray(firstRest.restSamplesMs) || firstRest.restSamplesMs.length === 0) {
 		throw new Error(`${label}.firstRest.restSamplesMs must be a non-empty array`);
+	}
+	if (firstRest.firstMs !== samplesMs[0]) throw new Error(`${label}.firstRest.firstMs must equal the first sample`);
+	if (
+		firstRest.restSamplesMs.length !== samplesMs.length - 1 ||
+		firstRest.restSamplesMs.some((value, index) => value !== samplesMs[index + 1])
+	) {
+		throw new Error(`${label}.firstRest.restSamplesMs must equal the trailing samples`);
 	}
 	for (const [index, value] of firstRest.restSamplesMs.entries()) {
 		nonNegativeBenchmarkNumber(value, `${label}.firstRest.restSamplesMs[${index}]`);
@@ -99,20 +106,25 @@ function assertReport(report, label) {
 
 	const scan = assertObject(report.scan, `${label}.scan`);
 	const walk = assertObject(scan.walk, `${label}.scan.walk`);
+	nonEmptyString(walk.method, `${label}.scan.walk.method`);
+	if (!Array.isArray(walk.skippedDirectories) || walk.skippedDirectories.some((value) => typeof value !== "string")) {
+		throw new Error(`${label}.scan.walk.skippedDirectories must be a string array`);
+	}
 	nonNegativeInteger(walk.files, `${label}.scan.walk.files`);
 	positiveInteger(walk.directories, `${label}.scan.walk.directories`);
 	assertTimingSamples(walk.samplesMs, runs, `${label}.scan.walk`);
-	assertWarmSummary(walk.firstRest, `${label}.scan.walk`);
+	assertWarmSummary(walk.firstRest, `${label}.scan.walk`, walk.samplesMs);
 
 	const search = assertObject(scan.search, `${label}.scan.search`);
 	if (search.available !== true) throw new Error(`${label}.scan.search.available must be true`);
+	nonEmptyString(search.tool, `${label}.scan.search.tool`);
 	nonEmptyString(search.version, `${label}.scan.search.version`);
 	if (!Array.isArray(search.arguments) || search.arguments.some((value) => typeof value !== "string")) {
 		throw new Error(`${label}.scan.search.arguments must be a string array`);
 	}
 	nonNegativeInteger(search.matchedFiles, `${label}.scan.search.matchedFiles`);
 	assertTimingSamples(search.samplesMs, runs, `${label}.scan.search`);
-	assertWarmSummary(search.firstRest, `${label}.scan.search`);
+	assertWarmSummary(search.firstRest, `${label}.scan.search`, search.samplesMs);
 }
 
 function assertSameValue(baseline, current, label) {
@@ -126,8 +138,15 @@ function assertSameEnvironment(baseline, current) {
 	for (const key of ["runs", "scanRoot", "keyword"]) {
 		assertSameValue(baseline.parameters[key], current.parameters[key], `parameters.${key}`);
 	}
+	assertSameValue(baseline.scan.walk.method, current.scan.walk.method, "scan.walk.method");
+	assertSameValue(
+		JSON.stringify(baseline.scan.walk.skippedDirectories),
+		JSON.stringify(current.scan.walk.skippedDirectories),
+		"scan.walk.skippedDirectories",
+	);
 	assertSameValue(baseline.scan.walk.files, current.scan.walk.files, "scan.walk.files");
 	assertSameValue(baseline.scan.walk.directories, current.scan.walk.directories, "scan.walk.directories");
+	assertSameValue(baseline.scan.search.tool, current.scan.search.tool, "scan.search.tool");
 	assertSameValue(baseline.scan.search.version, current.scan.search.version, "scan.search.version");
 	assertSameValue(
 		JSON.stringify(baseline.scan.search.arguments),
@@ -165,8 +184,14 @@ export function compareDesktopScanReports(baseline, current, { toleranceRatio = 
 			runs: baseline.parameters.runs,
 		},
 		invariants: {
-			walk: { files: baseline.scan.walk.files, directories: baseline.scan.walk.directories },
+			walk: {
+				method: baseline.scan.walk.method,
+				skippedDirectories: baseline.scan.walk.skippedDirectories,
+				files: baseline.scan.walk.files,
+				directories: baseline.scan.walk.directories,
+			},
 			search: {
+				tool: baseline.scan.search.tool,
 				version: baseline.scan.search.version,
 				arguments: baseline.scan.search.arguments,
 				matchedFiles: baseline.scan.search.matchedFiles,

@@ -29,6 +29,8 @@ function warmReport(overrides = {}) {
 		parameters: { runs: 3, scanRoot: "~/repo", keyword: "TODO" },
 		scan: {
 			walk: {
+				method: "node:fs readdirSync recursive walk",
+				skippedDirectories: [".git", "node_modules"],
 				files: 100,
 				directories: 12,
 				samplesMs: [120, 40, 42],
@@ -36,6 +38,7 @@ function warmReport(overrides = {}) {
 			},
 			search: {
 				available: true,
+				tool: "rg",
 				version: "14.1.1",
 				arguments: ["--files-with-matches", "--fixed-strings", "-e", "TODO"],
 				matchedFiles: 8,
@@ -131,6 +134,11 @@ describe("compareDesktopScanReports", () => {
 		const inconsistent = warmReport();
 		inconsistent.scan.walk.firstRest.restSummary.p50 = 999;
 		expect(() => compareDesktopScanReports(warmReport(), inconsistent)).toThrow("must summarize restSamplesMs");
+
+		const detached = warmReport();
+		detached.scan.walk.firstRest.restSamplesMs = [40, 43];
+		detached.scan.walk.firstRest.restSummary.p95 = 43;
+		expect(() => compareDesktopScanReports(warmReport(), detached)).toThrow("must equal the trailing samples");
 	});
 
 	it("rejects reports without comparable warm samples or search availability", () => {
