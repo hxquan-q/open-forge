@@ -88,6 +88,16 @@ node scripts/perf/desktop-baseline.mjs --runs 5 --sessions 2 \
 - 首次遍历通常偏慢；`firstRest.firstMs` 保留首轮样本（通常更接近冷缓存，但跨平台不保证 OS cache 已清空），`restSummary` 只汇总后续样本。遍历跳过 `.git`、`node_modules`；`rg` 遵循 `.gitignore`，两者口径不同。
 - 波动阈值 `--max-relative-range` 只用于标注，不是承诺指标；单机数值不能写成承诺。
 
+## Desktop 扫描趋势比较
+
+`desktop-scan-compare.mjs` 比较两份 `desktop-baseline.mjs` JSON 报告中的扫描 warm 样本，输出 `stable` / `improved` / `regression` verdict：
+
+```bash
+node scripts/perf/desktop-scan-compare.mjs --baseline old.json --current new.json --out compare.json
+```
+
+比较前会校验机器平台/CPU/内存、扫描根、关键词、样本数、遍历文件与目录数、`rg` 版本/参数/匹配数一致；任一不一致说明负载不可比，直接拒绝；计数一致仍不能证明文件内容未变，因此趋势对比应使用内容固定的 scan root 夹具。首轮 `firstMs` 受 OS cache 是否已预热影响，不能可靠代表冷缓存，因此只校验形状、不参与 verdict；趋势只比较 warm rest summary 的遍历与搜索 p50，默认容差 20%，可用 `--tolerance` 调整。回归默认退出 1，`--report-only` 只输出报告。
+
 ## 会话历史增量读取基准
 
 `session-history.bench.mjs` 借鉴 pi-desktop `bench-sessions` 的大会话测量方式，针对 Open Forge native conversation 目录索引、整份解析、缓存命中与 append-only 增量读取输出机器可读 `METRIC` JSON。夹具生成和正确性 oracle 不计入计时；`--holdout` 只改变尺寸与载荷，用于避免按固定夹具调参。
