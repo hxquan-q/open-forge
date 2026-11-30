@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0563` | `verifying` | — | [eform 正式全栈部署信息卡](TASK-0563-eform-fullstack-deployment-card.md)：数据库/前后端替换/重启/菜单按钮权限完整卡；22/22、类型/构建/制品及 quick 通过，demo 不动，待实机验收。 |
 | `TASK-0562` | `verifying` | — | [eform 字段类型两步判定](TASK-0562-eform-field-type-two-step-classification.md)：正式需求/原型已采用实体优先两步法；19/19、类型/构建/制品及 quick 通过，demo 无改动，待模型验收。 |
 | `TASK-0561` | `verifying` | — | [eform 主控职责与三种接手条件](TASK-0561-eform-coordinator-takeover-boundaries.md)：默认不代做，三种条件下接手；合同 17/17、类型/构建/制品及 quick 通过，待真实团队验收。 |
 | `TASK-0560` | `verifying` | PLAN-0033 | [AIMES 表单演示 Code Team](TASK-0560-aimes-form-demo-team.md)：无冲突直接打包，成功只交部署指导；原型界面不加演示标识。 |

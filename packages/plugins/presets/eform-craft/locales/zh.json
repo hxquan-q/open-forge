@@ -10,7 +10,7 @@
 	"agent.tester.name": "测试",
 	"agent.tester.description": "按风险组合黑盒/白盒、行为测试与构建验证；computer-use 可用且获准时尽量采用，记录缺口并验收完整 dev 集成包。",
 	"agent.deployer.name": "部署",
-	"agent.deployer.description": "仅限 dev 测试服务器：核实制品、目录、目标服务与回滚路径后更新/重启并支持验收；能力或资料不足时交付制品与步骤，不做生产部署。",
+	"agent.deployer.description": "仅限 dev 测试环境：按固定部署信息卡交付完整前后端包、数据库脚本与状态、资源替换、服务重启、菜单按钮权限及验收回滚；执行仍需授权，能力不足时交用户操作，不做生产部署。",
 	"team.studio.name": "电子表单工坊",
 	"team.studio.description": "AIMES CustomDev 五角色二开团队：环境预检 → 需求 → 开发 → 本地测试 → 校验占位跳过 → dev 集成包 → 测试服务器验收。Skills 为插件级共享，按职责与触发条件调用。"
 }

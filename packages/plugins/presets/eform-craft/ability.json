@@ -31,7 +31,7 @@
 					},
 					{
 						"title": "部署",
-						"description": "仅 dev 测试集成包、目标 CustomDev 服务更新/重启及验收支持；资料/能力不足时交付制品和步骤，不做生产部署。",
+						"description": "仅 dev 测试环境：固定部署信息卡覆盖完整前后端包、数据库脚本与状态、资源替换、服务重启、菜单按钮权限及验收回滚；执行遵守既有授权，不做生产部署。",
 						"icon": "solar:checklist-minimalistic-line-duotone"
 					}
 				]
@@ -66,7 +66,7 @@
 							},
 							{
 								"title": "Test Deployer",
-								"description": "Complete dev integration packages and target-service updates/restarts with acceptance support only. Missing access or facts means artifacts and instructions; no production deployment.",
+								"description": "Fixed full-stack deployment card for dev test environments: complete frontend/backend packages, database scripts/status, resource replacement, service restart, menus/buttons, permissions, acceptance and rollback. Execution follows existing authorization; no production deployment.",
 								"icon": "solar:checklist-minimalistic-line-duotone"
 							}
 						]

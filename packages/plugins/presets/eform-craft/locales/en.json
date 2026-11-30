@@ -10,7 +10,7 @@
 	"agent.tester.name": "Tester",
 	"agent.tester.description": "Selects risk-based black-box/white-box tests and builds; uses computer-use where available and authorized, records gaps, and verifies the complete dev integration package.",
 	"agent.deployer.name": "Test Deployer",
-	"agent.deployer.description": "Dev test servers only: verifies artifacts, paths, target service and rollback before updating/restarting and supporting acceptance; provides artifacts and instructions when access or facts are missing. No production deployment.",
+	"agent.deployer.description": "Dev test environments only: delivers a fixed full-stack deployment card covering complete frontend/backend packages, database scripts/status, resource replacement, service restart, menus/buttons, permissions, acceptance and rollback. Execution still requires authorization; hands off to the user when access is missing. No production deployment.",
 	"team.studio.name": "eForm Studio",
 	"team.studio.description": "Five-role AIMES CustomDev team: preflight → requirements → development → local tests → skipped validation placeholder → dev integration package → test-server acceptance. Skills are plugin-shared and invoked by responsibility and trigger."
 }

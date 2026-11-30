@@ -5,6 +5,7 @@ import { listPluginManifestResources, parsePluginManifest } from "@vetta-org/plu
 import { describe, expect, it } from "vitest";
 
 const pluginRoot = resolve(import.meta.dirname, "..");
+const deploymentCardPath = "agent/docs/deployment-card.md";
 const agentIds = ["eform", "requirements", "developer", "tester", "deployer"];
 const skillNames = [
 	"backend-crud-and-api-contract",
@@ -426,6 +427,88 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 		]) {
 			expect(contract).toContain(marker);
 		}
+	});
+
+	it("routes team and standalone deployers to one full-stack card without replacing the shared contract", async () => {
+		const manifest = await readManifest();
+		const team = manifest.agent!.teams![0]!;
+		const member = team.members.find((item) => item.agent === "deployer")!;
+		const agent = manifest.agent!.agents!.find((item) => item.id === member.agent)!;
+		expect(member.instructionsPath).toBe("agent/operating-contract.md");
+		expect(member.responsibility).toContain("deployment card");
+		const prompt = await readPluginFile(agent.systemPromptPath!);
+		expect(prompt).toContain("必须读取");
+		expect(prompt).toContain("../docs/deployment-card.md");
+		expect(prompt).toContain("Team 与单 Agent 模式均适用");
+		expect(prompt).toContain("数据库变更、前后端资源替换、服务重启、菜单/按钮及权限");
+		expect(await readSkill("build-release-and-rollback")).toContain("../../docs/deployment-card.md");
+		expect(await readPluginFile(team.workflowPath!)).toContain("../docs/deployment-card.md");
+		expect(await markdownFiles("agent")).toContain(deploymentCardPath);
+	});
+
+	it("ships a fixed card covering version, database, backend, frontend, service, menu and rollback handoffs", async () => {
+		expect(await markdownFiles("agent")).toContain(deploymentCardPath);
+		const card = await readPluginFile(deploymentCardPath);
+		const template = card.split("<!-- deployment-card-template:start -->")[1]!;
+		expect(template).toBeDefined();
+		const sections = [
+			"## 一、交付版本与当前状态",
+			"## 二、目标环境与制品清单",
+			"## 三、备份与执行计划",
+			"## 四、数据库变更",
+			"## 五、替换后端资源",
+			"## 六、替换前端资源",
+			"## 七、重启目标服务",
+			"## 八、菜单、按钮与权限配置",
+			"## 九、验收与回滚",
+			"## 十、未执行项与待确认项",
+		];
+		let previous = -1;
+		for (const section of sections) {
+			const index = template.indexOf(section);
+			expect(index, section).toBeGreaterThan(previous);
+			previous = index;
+		}
+		for (const marker of [
+			"dev 集成提交",
+			"SQL 脚本与摘要",
+			"前置条件/执行顺序",
+			"后端 JAR",
+			"依赖/资源",
+			"源制品 → 目标路径",
+			"停止命令",
+			"启动命令",
+			"按钮动作/权限编码",
+			"name/entry/activeRule/base",
+			"角色授权",
+			"脚本已写 / 已执行 / 已回查",
+			"数据库恢复",
+			"后端/依赖/前端恢复",
+		])
+			expect(template).toContain(marker);
+	});
+
+	it("keeps card filling honest and deployment/database permissions unchanged", async () => {
+		expect(await markdownFiles("agent")).toContain(deploymentCardPath);
+		const card = await readPluginFile(deploymentCardPath);
+		for (const marker of [
+			"只替换占位值",
+			"不得删除必填区块",
+			"待确认（缺什么）",
+			"不适用（原因）",
+			"章节顺序不是执行顺序",
+			"不填密码、Token、连接串或配置正文",
+			"DBX 不执行写入或 DDL",
+			"不修改 Nacos",
+			"先核对已有项",
+			"不扩大角色权限",
+			"只重启目标 CustomDev 服务",
+			"缺权限/资料/安全远程能力",
+			"无法安全恢复时报告停止点",
+		])
+			expect(card).toContain(marker);
+		expect(card).toContain("不能把计划步骤写成已执行");
+		expect(card).toContain("仅 dev 测试环境，不做生产部署");
 	});
 
 	it("keeps the agreed Git sequence, risk-based tests and test-only deployment fallback", async () => {

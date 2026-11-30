@@ -89,7 +89,7 @@
 					},
 					{
 						"agent": "deployer",
-						"responsibility": "Update only the target CustomDev dev test service, restart it and support acceptance with a verified rollback path; no production deployment.",
+						"responsibility": "Deliver the fixed full-stack deployment card for the complete dev integration package: database script/status handoff, backend and frontend resource replacement, target-service restart, menus/buttons and permissions, acceptance and rollback. Execute only within existing authorization; no production deployment.",
 						"instructionsPath": "agent/operating-contract.md"
 					}
 				],

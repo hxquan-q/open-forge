@@ -13,7 +13,7 @@
 | `requirements` / `@eform-requirements` | business | 需求文档、按需原型/前端展示稿、字段取值逻辑；原型不替代工程实现 |
 | `developer` / `@eform-developer` | developer | 根据确认需求与 CustomDev 实际合同完成前后端/API/配置/SQL 和必要测试 |
 | `tester` / `@eform-tester` | tester | 按风险选黑盒/白盒；computer-use 可用且获准则尽量用，缺失时说明并替代；本地与完整 dev 包验收 |
-| `deployer` / `@eform-deployer` | deployer | 仅 dev 测试服务更新/重启与验收支持；资料/安全执行能力不足时交付制品和步骤，不做生产 |
+| `deployer` / `@eform-deployer` | deployer | 正式全栈部署信息卡：完整前后端包、数据库变更交接、资源替换、目标服务重启、菜单按钮权限及验收回滚；仅 dev 测试环境，执行不扩权 |
 
 SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五角色及 team member / workflow。Team 显式绑定本插件五名成员，不依赖全局角色槽位选人；不修改 SDK、Manifest Schema、API 版本或宿主。
 
@@ -28,6 +28,12 @@ SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五�
 项目根和 AI workspace 根来自 Code session Runtime；project-config.md 从该 AI workspace 读取。辅助需求/展示稿/Skills/记忆默认留 AI workspace，源码/测试/SQL/构建必需文件留 CustomDev。不得拼接本机路径或继续从旧项目内配置兜底。
 
 操作须遵守当前用户授权，默认 dev 各项操作先批准，任务级授权只在当次范围有效；不是新增不可绕过硬门禁。Nacos 永不写、失败不猜测回退、DBX 只读元数据、测试凭据不复制输出；详情统一见共享合同。
+
+## 正式全栈部署信息卡
+
+[部署信息卡](agent/docs/deployment-card.md) 是唯一固定模板，部署成员在 Team/单 Agent 模式交付前必须从插件资源读取；四成员原有共享合同注入保持不变，不用卡替换安全合同。填卡保留版本/状态、环境/完整制品、备份/执行计划、数据库、后端替换、前端替换、重启、菜单按钮权限、验收回滚及未执行项；未知填待确认，无变更填不适用及原因，不删区块。
+
+这不是 demo 的纯前端卡。数据库记录版本化 SQL、授权执行者及写出/执行/回查状态；前后端列明完整制品与目标映射。实际 SQL/停服/替换顺序按兼容性确认，不把章节顺序当执行顺序；菜单按钮先核对再新增/更新，不重复注册或扩大权限。能力或授权不足仍交付卡与已有制品，由用户/获准执行者执行，不能把构建、计划或按钮可见写成已部署/已验收。详情按模板、共享合同及原构建/数据库 Skills 执行，不访问生产或通过 DBX 写库。
 
 ## 共享 Skills 与来源去重
 
