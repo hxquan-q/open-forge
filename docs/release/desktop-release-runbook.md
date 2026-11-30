@@ -38,7 +38,7 @@ flowchart LR
     T[匹配 v<package-version> tag] --> P[prepare]
     D[workflow_dispatch] --> P
     P --> Q[check + quality + packaging tests]
-    Q --> B[Windows + macOS arm64/x64 + Linux build]
+    Q --> B[Windows + macOS arm64/x64 build; Linux opt-in]
     B --> V[platform artifact checks + packaged updater E2E]
     V --> A[Actions artifacts]
     A --> R{shouldPublish}
