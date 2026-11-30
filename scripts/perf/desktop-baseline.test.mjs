@@ -38,7 +38,8 @@ describe("scan report contract", () => {
 			expect(scan.walk.firstRest.firstMs).toBe(scan.walk.samplesMs[0]);
 			expect(scan.walk.firstRest.restSamplesMs).toEqual(scan.walk.samplesMs.slice(1));
 			expect(scan.walk.firstRest.restSummary.n).toBe(2);
-			expect(scan.search.arguments).toContain("--no-config");
+			if (scan.search.available) expect(scan.search.arguments).toContain("--no-config");
+			else expect(scan.search.reason).toContain("rg was not found");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -52,7 +53,10 @@ describe("scan report contract", () => {
 			writeFileSync(join(root, "ripgrep.conf"), "--glob\n!needle.txt\n");
 			process.env.RIPGREP_CONFIG_PATH = join(root, "ripgrep.conf");
 			const scan = measureScan(root, 3, "TODO");
-			expect(scan.search.available).toBe(true);
+			if (!scan.search.available) {
+				expect(scan.search.reason).toContain("rg was not found");
+				return;
+			}
 			expect(scan.search.matchedFiles).toBe(1);
 		} finally {
 			if (previousConfig === undefined) delete process.env.RIPGREP_CONFIG_PATH;
