@@ -81,7 +81,7 @@ jobs:
         uses: ./.github/actions/install-bun-dependencies
 
       - name: Test affected workspaces
-        run: bun run test:changed --base "${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before || 'origin/dev' }}"
+        run: bun run test:changed --skip-quality --base "${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before || 'origin/dev' }}"
 
       - name: Upload Turbo run summaries
         if: always()
