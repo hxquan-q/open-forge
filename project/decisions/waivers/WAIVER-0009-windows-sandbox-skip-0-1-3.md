@@ -1,7 +1,7 @@
 ---
 id: WAIVER-0009
 rule: docs/dev/agent-rules/delivery.md 的发布合同（Windows 沙盒制品受控清单）
-status: active
+status: resolved
 owner: desktop-release
 reason: packages/runtime-core/sandbox/bin 没有受控构建的三个 exe，清单 sourceCommit 与 SHA 均为 null；用户于 2026-10-26 明确选择本次跳过 Windows 沙盒
 risk: Windows 产物不携带内置沙盒（sandbox.status=unavailable），无法隔离不可信命令
@@ -25,4 +25,4 @@ expires: 2026-11-30
 
 ## 结果
 
-待 0.1.3 发布后回填实际 workflow 运行、制品与残余风险。
+2026-11-30：固定受控 release 供应链已恢复，三个 exe 的来源提交与 SHA-256 已钉入清单，本豁免事由已消除。
