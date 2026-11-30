@@ -44,6 +44,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0574` | `verifying` | — | [扫描基线冷热拆分](TASK-0574-scan-cold-hot-baseline.md)：区分首轮冷缓存与后续热缓存性能样本。 |
 | `TASK-0577` | `verifying` | — | [侧栏拖拽手柄双击恢复默认宽度](TASK-0577-resize-handle-reset.md)：提供低学习成本的面板宽度恢复路径。 |
 | `TASK-0578` | `verifying` | — | [会话历史基准趋势比较](TASK-0578-session-history-trend.md)：用基线对比输出机器可读改进/回归 verdict。 |
+| `TASK-0579` | `verifying` | — | [Markdown 渲染基准趋势比较](TASK-0579-markdown-render-trend.md)：用同场景基线对比输出机器可读改进/回归 verdict。 |
 | `TASK-0565` | `verifying` | — | [项目侧栏添加入口文案修正](TASK-0565-add-project-entry-copy.md)：入口按钮改为“添加项目”，菜单内“新建项目”保持不动。 |
 | `TASK-0563` | `verifying` | — | [Release 沙盒豁免变量收口](TASK-0563-release-sandbox-warning.md)：移除过期一次性豁免对正式发布的降级和误导文案。 |
 | `TASK-0562` | `verifying` | — | [Release 文档硬化](TASK-0562-release-doc-hardening.md)：修正发布凭据边界、动态平台数量与任务登记。 |

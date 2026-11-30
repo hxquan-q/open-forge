@@ -98,6 +98,12 @@ describe("session history benchmark comparison", () => {
 		expect(() => compareSessionHistoryReports(left, right)).toThrow("fixture.fileSizeBytes");
 	});
 
+	it("rejects zero current session timings as invalid measurements", () => {
+		expect(() => compareSessionHistoryReports(report(), report({ incrementalReadMedianMs: 0 }))).toThrow(
+			"incrementalReadMedianMs current",
+		);
+	});
+
 	it("rejects reports with missing required metrics", () => {
 		const incomplete = report();
 		delete incomplete.metrics.incrementalSpeedup;
@@ -112,6 +118,10 @@ describe("session history benchmark comparison", () => {
 			const script = join(checkout, "session-history-compare.mjs");
 			copyFileSync(fileURLToPath(new URL("./session-history-compare.mjs", import.meta.url)), script);
 			copyFileSync(fileURLToPath(new URL("./direct-run.mjs", import.meta.url)), join(checkout, "direct-run.mjs"));
+			copyFileSync(
+				fileURLToPath(new URL("./benchmark-compare.mjs", import.meta.url)),
+				join(checkout, "benchmark-compare.mjs"),
+			);
 			const baselinePath = join(root, "baseline.json");
 			const currentPath = join(root, "current.json");
 			writeFileSync(baselinePath, JSON.stringify(report()));

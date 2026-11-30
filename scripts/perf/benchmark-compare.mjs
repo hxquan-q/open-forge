@@ -1,0 +1,119 @@
+// Copyright The Open Forge contributors.
+/** benchmark 趋势比较共享 helper；只承载当前 compare CLI 共同需要的参数、数值与 JSON 报告逻辑。 */
+import { readFile, writeFile } from "node:fs/promises";
+
+export function finiteNumber(value, label) {
+	if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${label} must be a finite number`);
+	return value;
+}
+
+export function positiveNumber(value, label) {
+	const number = finiteNumber(value, label);
+	if (number <= 0) throw new Error(`${label} must be positive`);
+	return number;
+}
+
+export function nonNegativeNumber(value, label) {
+	const number = finiteNumber(value, label);
+	if (number < 0) throw new Error(`${label} must be non-negative`);
+	return number;
+}
+
+export function parseCompareArgs(argv, { defaultToleranceRatio = 0.1 } = {}) {
+	const options = {
+		baseline: null,
+		current: null,
+		toleranceRatio: positiveNumber(defaultToleranceRatio, "defaultToleranceRatio"),
+		out: null,
+		reportOnly: false,
+		help: false,
+	};
+	for (let index = 0; index < argv.length; index += 1) {
+		const arg = argv[index];
+		if (arg === "--help") {
+			options.help = true;
+			continue;
+		}
+		if (arg === "--report-only") {
+			options.reportOnly = true;
+			continue;
+		}
+		const equalsIndex = arg.indexOf("=");
+		const [flag, inline] =
+			equalsIndex === -1 ? [arg, undefined] : [arg.slice(0, equalsIndex), arg.slice(equalsIndex + 1)];
+		const readValue = () => {
+			if (inline !== undefined) {
+				if (inline.length === 0) throw new Error(`${flag} requires a value`);
+				return inline;
+			}
+			index += 1;
+			if (index >= argv.length || argv[index].startsWith("--")) throw new Error(`${flag} requires a value`);
+			return argv[index];
+		};
+		if (flag === "--baseline" || flag === "--current" || flag === "--out") {
+			options[flag.slice(2)] = readValue();
+			continue;
+		}
+		if (flag === "--tolerance") {
+			const value = Number(readValue());
+			if (!Number.isFinite(value) || value <= 0) throw new Error("--tolerance must be a positive finite number");
+			options.toleranceRatio = value;
+			continue;
+		}
+		throw new Error(`unknown argument: ${arg}`);
+	}
+	if (!options.help) {
+		if (!options.baseline) throw new Error("--baseline is required");
+		if (!options.current) throw new Error("--current is required");
+	}
+	return options;
+}
+
+export function evaluateMetric({ name, baseline, current, direction, toleranceRatio, allowZeroCurrent = false }) {
+	const base = positiveNumber(baseline, `${name} baseline`);
+	const now = allowZeroCurrent
+		? nonNegativeNumber(current, `${name} current`)
+		: positiveNumber(current, `${name} current`);
+	const tolerance = nonNegativeNumber(toleranceRatio, "toleranceRatio");
+	const ratio = (now - base) / base;
+	const effectiveTolerance = tolerance === 0 ? 0 : tolerance + Number.EPSILON * 4;
+	let status = "stable";
+	if (direction === "lower") {
+		if (ratio > effectiveTolerance) status = "regression";
+		else if (ratio < -effectiveTolerance) status = "improved";
+	} else if (direction === "higher") {
+		if (ratio < -effectiveTolerance) status = "regression";
+		else if (ratio > effectiveTolerance) status = "improved";
+	} else {
+		throw new Error(`${name} direction must be lower or higher`);
+	}
+	return {
+		name,
+		baseline: base,
+		current: now,
+		direction,
+		toleranceRatio: tolerance,
+		delta: now - base,
+		ratio,
+		status,
+	};
+}
+
+export function verdictFromStatuses(statuses) {
+	if (statuses.includes("regression")) return "regression";
+	if (statuses.includes("improved")) return "improved";
+	return "stable";
+}
+
+export async function readJsonReport(path, label) {
+	try {
+		return JSON.parse(await readFile(path, "utf8"));
+	} catch (error) {
+		const detail = error instanceof Error ? error.message : String(error);
+		throw new Error(`failed to read ${label} report ${path}: ${detail}`);
+	}
+}
+
+export async function writeJsonReport(path, result) {
+	await writeFile(path, `${JSON.stringify(result, null, 2)}\n`, "utf8");
+}
