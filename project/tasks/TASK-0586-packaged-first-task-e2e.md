@@ -1,7 +1,7 @@
 ---
 id: TASK-0586
 type: task
-status: in_progress
+status: verifying
 priority: P1
 owner: apps/desktop
 requirement: []
