@@ -196,7 +196,7 @@ function toStringRecord(env: NodeJS.ProcessEnv): Record<string, string> {
 const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 	create(taskId) {
 		const path = join(tmpdir(), `vetta-remote-task-${taskId}-${randomBytes(4).toString("hex")}.log`);
-		const stream = createWriteStream(path);
+		const stream = createWriteStream(path, { mode: 0o600 });
 		return {
 			path,
 			append: (text) => stream.write(text),

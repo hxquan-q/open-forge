@@ -1,5 +1,5 @@
 // Modified by The Open Forge contributors.
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -157,12 +157,14 @@ describe.runIf(posix)("processes a command leaves running", () => {
 		const daemon = adopted(first, await runForeground(first, command));
 		const processGroupId = daemon.processGroupId ?? 0;
 		await until(() => first.get(daemon.id)?.tail.includes("restored-output") === true);
+		expect(statSync(daemon.outputFile).mode & 0o777).toBe(0o600);
 
 		await first.shutdown();
 		expect(isProcessGroupAlive(processGroupId)).toBe(true);
 		expect(JSON.parse(readFileSync(filePath, "utf8")).entries).toMatchObject([
 			{ sessionId: "session-a", taskId: daemon.id, processGroupId, command },
 		]);
+		expect(statSync(filePath).mode & 0o777).toBe(0o600);
 
 		const otherSession = createService(createNodeDetachedProcessRegistry({ filePath, sessionId: "session-b" }));
 		const second = createService(registry);

@@ -63,7 +63,7 @@ function readEntries(filePath: string): StoredDetachedProcess[] {
 function writeEntries(filePath: string, entries: readonly StoredDetachedProcess[]): void {
 	mkdirSync(dirname(filePath), { recursive: true });
 	const temporaryPath = `${filePath}.${process.pid}.tmp`;
-	writeFileSync(temporaryPath, `${JSON.stringify({ version: FILE_VERSION, entries }, null, 2)}\n`);
+	writeFileSync(temporaryPath, `${JSON.stringify({ version: FILE_VERSION, entries }, null, 2)}\n`, { mode: 0o600 });
 	renameSync(temporaryPath, filePath);
 }
 
