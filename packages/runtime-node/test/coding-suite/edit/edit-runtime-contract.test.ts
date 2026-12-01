@@ -133,6 +133,13 @@ describe("runtime edit tool", () => {
 			newText: "say('bye')",
 			expected: "const before = ‘untouched—value’;\r\nsay('bye')  \nconst after = “unchanged—text”;\r\n",
 		},
+		{
+			label: "mixed-line-endings-crlf-match",
+			initial: "first\r\nsecond\nthird\r\n",
+			oldText: "first\nsecond",
+			newText: "changed",
+			expected: "changed\nthird\r\n",
+		},
 	])("preserves exact-text behavior for $label", compareExactEdit);
 
 	it.each([
