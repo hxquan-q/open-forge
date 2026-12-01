@@ -6,7 +6,7 @@ priority: P2
 owner: apps/desktop
 requirement: []
 source: upstream-follow-up
-related_requirement: [REQ-0028]
+related_requirement: [REQ-0008]
 related_plan: []
 related_tasks: []
 related_issues: []
