@@ -54,6 +54,8 @@ export interface BackgroundCommandOutput {
 	readonly path: string;
 	append(text: string): void;
 	read(offset: number): string;
+	/** Current byte size when the backing store can report it cheaply. */
+	size?(): number;
 	close(): void | Promise<void>;
 }
 

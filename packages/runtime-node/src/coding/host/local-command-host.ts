@@ -1,7 +1,7 @@
 // Modified by The Open Forge contributors.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, createWriteStream, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, createWriteStream, existsSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ForegroundCommandOperations } from "@vetta/runtime-tools";
@@ -290,6 +290,7 @@ const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 			path,
 			append: (text) => stream.write(text),
 			read: (offset) => readFileSync(path).subarray(offset).toString("utf-8"),
+			size: () => statSync(path).size,
 			close: () =>
 				new Promise<void>((resolve) => {
 					if (stream.closed) {
@@ -313,6 +314,7 @@ const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 				}
 			},
 			read: (offset) => readFileSync(path).subarray(offset).toString("utf-8"),
+			size: () => statSync(path).size,
 			close: () => {},
 		};
 	},

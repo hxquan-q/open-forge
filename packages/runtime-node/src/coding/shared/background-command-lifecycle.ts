@@ -174,7 +174,12 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		id: string,
 		group: DetachedProcessGroup,
 		source: Pick<DetachedProcessRecord, "command" | "cwd" | "toolCallId">,
-		options: { readonly output: BackgroundCommandOutput; readonly notify: boolean; readonly initialOutput?: string },
+		options: {
+			readonly output: BackgroundCommandOutput;
+			readonly notify: boolean;
+			readonly initialOutput?: string;
+			readonly initialBytes?: number;
+		},
 	): BackgroundCommandTask => {
 		const task: BackgroundCommandTask = {
 			snapshot: {
@@ -193,7 +198,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 			process: group,
 			output: options.output,
 			readOffset: 0,
-			writtenBytes: Buffer.byteLength(options.initialOutput ?? "", "utf-8"),
+			writtenBytes: options.initialBytes ?? Buffer.byteLength(options.initialOutput ?? "", "utf-8"),
 			ended: false,
 			notified: false,
 			// Groups resumed after a restart end without telling a model that never saw them start.
@@ -258,14 +263,23 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 				const openedOutput = host.outputStore.open?.(record.outputFile);
 				const output = openedOutput ?? host.outputStore.create(record.taskId);
 				let initialOutput = "";
+				let initialBytes: number | undefined;
 				if (openedOutput) {
 					try {
-						initialOutput = output.read(0);
+						const byteCount = output.size?.();
+						const offset = byteCount === undefined ? 0 : Math.max(0, byteCount - TAIL_MAX_CHARS * 4);
+						initialOutput = output.read(offset).slice(-TAIL_MAX_CHARS);
+						initialBytes = byteCount;
 					} catch {
 						initialOutput = "";
 					}
 				}
-				trackDetachedGroup(record.taskId, group, record, { output, notify: false, initialOutput });
+				trackDetachedGroup(record.taskId, group, record, {
+					output,
+					notify: false,
+					initialOutput,
+					...(initialBytes === undefined ? {} : { initialBytes }),
+				});
 			}),
 		);
 	};
