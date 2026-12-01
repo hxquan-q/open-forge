@@ -17,6 +17,7 @@ import { isDirectRun } from "./direct-run.mjs";
 import { median } from "./terminal-output.bench.mjs";
 
 const desktopRequire = createRequire(new URL("../../apps/desktop/package.json", import.meta.url));
+const SENTINEL_SCAN_TAIL_LENGTH = 128 * 1024;
 
 export function parseArgs(argv) {
 	const options = { chunks: 32_768, chunkLength: 64, repeats: 1, out: null, holdout: false, help: false };
@@ -233,6 +234,7 @@ async function measurePtyFlood(TerminalSession, pty, fixture, childScriptPath) {
 		const session = new TerminalSession({ id: "pty-flood-bench", backend, backendKind: "local" });
 		const scanner = createSentinelScanner(fixture.sentinel);
 		const outputParts = [];
+		let outputTail = "";
 		let dataEvents = 0;
 		let dataBytes = 0;
 		let maxDataEventLength = 0;
@@ -244,6 +246,7 @@ async function measurePtyFlood(TerminalSession, pty, fixture, childScriptPath) {
 				dataBytes += event.data.length;
 				maxDataEventLength = Math.max(maxDataEventLength, event.data.length);
 				outputParts.push(event.data);
+				outputTail = (outputTail + event.data).slice(-SENTINEL_SCAN_TAIL_LENGTH);
 				scanner.push(event.data);
 			}
 			if (event.kind === "exit") exit = event;
@@ -256,7 +259,7 @@ async function measurePtyFlood(TerminalSession, pty, fixture, childScriptPath) {
 			const now = performance.now();
 			if (now - lastNormalizedScanAt < 5) return false;
 			lastNormalizedScanAt = now;
-			normalizedSentinelFound = normalizeTerminalPayload(outputParts.join("")).includes(fixture.sentinel);
+			normalizedSentinelFound = normalizeTerminalPayload(outputTail).includes(fixture.sentinel);
 			return normalizedSentinelFound;
 		};
 		await waitFor(() => exit !== undefined && outputIncludesSentinel(), "pty flood drain");
@@ -301,6 +304,11 @@ export function assertBenchmarkSample(sample, fixture, expectedFullOutput) {
 		payload,
 		expectedFullOutput,
 		"normalized session payload must exactly match the deterministic flood oracle",
+	);
+	assert.equal(
+		normalizedOutput.slice(sentinelIndex + fixture.sentinel.length),
+		"",
+		"no extra printable output may be delivered after the completion sentinel",
 	);
 	assert.equal(
 		createHash("sha256").update(payload).digest("hex"),

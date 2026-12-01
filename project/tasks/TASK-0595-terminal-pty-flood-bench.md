@@ -23,6 +23,8 @@ read_paths:
 write_paths:
   - scripts/perf/terminal-pty-flood.bench.mjs
   - scripts/perf/terminal-pty-flood.bench.test.mjs
+  - package.json
+  - bun.lock
   - scripts/perf/README.md
   - .github/release-notes/fragments/v0.1.6/task-0595-terminal-pty-flood-bench.md
   - project/tasks/TASK-0595-terminal-pty-flood-bench.md
@@ -42,7 +44,7 @@ updated: 2026-12-01
 
 - 来源与目标：pi-desktop managed-process flood 用真实进程输出验证 containment、内存与事件循环余量；Open Forge 目前只有 ring buffer 与 fake backend fanout 基准，未覆盖真实 PTY 边界的 chunk 到达形状。
 - 输入 → 输出：真实 node-pty 子进程同步写确定性小块洪水 → raw PTY 事件数、TerminalSession data 事件数、字节 hash、退出状态、replay 尾部 oracle、事件循环心跳延迟与 drain 耗时报告。
-- 做 / 不做：只新增 perf harness 与测试；不改生产实现、不经 shell、不启动 Electron、不引入依赖。用 `process.execPath` 直接作为被测子进程，避免 shell 引号/平台差异。
+- 做 / 不做：只新增 perf harness 与测试；不改生产实现、不经 shell、不启动 Electron；为可靠解析终端控制序列，引入仓库已使用同一大版本的成熟 MIT devDependency `strip-ansi`。用 `process.execPath` 直接作为被测子进程，避免 shell 引号/平台差异。
 - Given / When / Then：给定真实 PTY 输出洪水 → benchmark → fixture payload 规范化终端控制序列后必须精确到达一次，输出必须先于退出事件送达，进程 exitCode 为 0；任一失败非零退出。
 - 验证：参数/小夹具测试、真实 macOS PTY CLI、影响面与完整 check。
 

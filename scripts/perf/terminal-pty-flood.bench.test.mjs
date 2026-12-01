@@ -63,6 +63,9 @@ describe("terminal real PTY flood benchmark harness", () => {
 		expect(() => assertBenchmarkSample({ ...valid, output: "aaaabb__DONE__" }, fixture, "aabb")).toThrow(
 			"normalized session payload",
 		);
+		expect(() => assertBenchmarkSample({ ...valid, output: "aabb__DONE__aabb__DONE__" }, fixture, "aabb")).toThrow(
+			"after the completion sentinel",
+		);
 		expect(() => assertBenchmarkSample({ ...valid, dataAfterExit: true }, fixture, "aabb")).toThrow(
 			"before the session exit event",
 		);
