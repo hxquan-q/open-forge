@@ -130,6 +130,10 @@ class ModelRuntimeImplementation implements CodingAgentModelRuntime {
 		return new Set([...this.remoteModelKeys].map((key) => key.split("/")[0] as string));
 	}
 
+	getCustomProviders(): Set<string> {
+		return new Set(this.customProviderNames);
+	}
+
 	async getApiKey(model: Model<Api>): Promise<string | undefined> {
 		const token = this.readServerToken();
 		await this.ensureRemoteLoaded(token);

@@ -66,6 +66,7 @@ export interface CodingAgentModelCatalogView {
 	find(provider: string, modelId: string): Model<Api> | undefined;
 	isRemote(model: Model<Api>): boolean;
 	getRemoteProviders(): Set<string>;
+	getCustomProviders(): Set<string>;
 }
 
 export interface CodingAgentModelRuntime extends CodingAgentModelCatalogView {

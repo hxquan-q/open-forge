@@ -27,6 +27,7 @@ import {
 	createCliSessionAssembly,
 } from "./cli-session-assembly.js";
 import { createRpcRuntimeCapabilities } from "./rpc-runtime-capabilities.js";
+import { injectRuntimeApiKeyArgument } from "./runtime-api-key.js";
 import type {
 	CreateImRuntimeHostOptions,
 	PrepareRuntimeHostOptions,
@@ -166,6 +167,13 @@ async function prepareRuntimeHost(
 		sessionId = migration.targetSessionId;
 	}
 
+	injectRuntimeApiKeyArgument({
+		parsed,
+		models: bootstrap.modelRegistry.getAll(),
+		defaultProvider: bootstrap.settingsManager.getDefaultProvider(),
+		customProviders: [...bootstrap.modelRegistry.getCustomProviders()],
+		authStorage: bootstrap.authStorage,
+	});
 	const initial = await resolveCodingAgentInitialModel(bootstrap);
 	if (initial.warning) console.warn(initial.warning);
 	if (initial.error) throw new Error(initial.error);
