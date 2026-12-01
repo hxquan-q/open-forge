@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { readAgentsGuideRevision, renderAgentsGuide } from "./agents-template.js";
@@ -293,7 +294,7 @@ export function initHubRepository(input: InitHubInput): InitHubResult {
 	}
 	if (repository.protocol !== "https:") throw new Error("Repository URL must use https://");
 	if (!APP_VERSION_PATTERN.test(input.minAppVersion)) {
-		throw new Error(`Invalid --min-app-version ${JSON.stringify(input.minAppVersion)}: expected a version like 0.55.0`);
+		throw new Error(`Invalid --min-app-version ${JSON.stringify(input.minAppVersion)}: expected a version like 0.1.3`);
 	}
 
 	const root = resolve(input.targetDir);

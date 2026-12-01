@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -88,7 +89,7 @@ Examples:
   npx @vetta-org/plugin-cli reload demo
   npx @vetta-org/plugin-cli docs
   npx @vetta-org/plugin-cli init --id my-plugin --name "My Plugin"
-  npx @vetta-org/plugin-cli init hub --name my-market --repository https://github.com/me/my-market --min-app-version 0.55.0
+  npx @vetta-org/plugin-cli init hub --name my-market --repository https://github.com/me/my-market --min-app-version 0.1.3
   npx @vetta-org/plugin-cli watch          # 让宿主改从工程目录加载，改完即生效
   npx @vetta-org/plugin-cli uninstall      # 卸载当前插件工程对应的插件
   npx @vetta-org/plugin-cli sync           # 在市场仓库根对账 .vetta/marketplace.json
