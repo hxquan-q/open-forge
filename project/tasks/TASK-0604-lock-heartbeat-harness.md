@@ -1,7 +1,7 @@
 ---
 id: TASK-0604
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: packages/runtime-node
 requirement: []
@@ -47,7 +47,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：拆掉原 15ms/50ms 心跳+竞争耦合用例；新增人工老化后心跳刷新 mtime 的宽限等待断言，并单独覆盖过期残留锁回收。定向 7/7；同一用例重复 12 轮通过；`test:impact` 7/7；`test:changed` 通过；完整 `bun run check` 通过。
 - 评审与集成：待 PR Review。
-- 未运行与风险：待记录。
+- 未运行与风险：未改生产锁实现；该切片降低测试调度敏感性，但不证明进程崩溃跨机器锁语义变化。
 - 发布：未授权。
