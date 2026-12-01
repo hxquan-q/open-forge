@@ -17,7 +17,6 @@ import type { PathLiteralCorrection } from "./quoted-path-correction.js";
 import { DEFAULT_MAX_BYTES, formatSize, type TruncationResult, truncateTail } from "./truncation.js";
 
 export interface BackgroundCommandExecutorOptions extends CommandExecutionContextOptions {
-	readonly foregroundExecutor: CommandToolExecutor;
 	readonly backgroundService: BackgroundCommandService;
 	readonly blockUntilSec?: number;
 	readonly protectedDirectories?: readonly string[];
@@ -35,10 +34,6 @@ export function createBackgroundCommandToolExecutor(options: BackgroundCommandEx
 	const blockUntilSec = options.blockUntilSec ?? DEFAULT_COMMAND_BLOCK_UNTIL_SEC;
 	return {
 		async execute(request) {
-			if (!request.input.run_in_background && request.input.timeout !== undefined) {
-				return options.foregroundExecutor.execute(request);
-			}
-
 			const { spawnContext, pathCorrections } = resolveCommandExecutionContext(
 				request.input.command,
 				request.cwd,
@@ -85,18 +80,51 @@ export function createBackgroundCommandToolExecutor(options: BackgroundCommandEx
 				request.onUpdate,
 			);
 
+			const hardTimeoutSec =
+				request.input.timeout !== undefined && request.input.timeout > 0 ? request.input.timeout : undefined;
+			const hasExplicitTimeout = request.input.timeout !== undefined;
+			const waitForEnd = options.backgroundService.wait(task.id, {
+				...(hasExplicitTimeout ? {} : { maxMs: blockUntilSec * 1000 }),
+				signal: request.signal,
+			});
+			let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+
 			try {
-				const { stillRunning, snapshot } = await options.backgroundService.wait(task.id, {
-					maxMs: blockUntilSec * 1000,
-					signal: request.signal,
-				});
+				let waitResult: { readonly stillRunning: boolean; readonly snapshot: BackgroundCommandSnapshot };
+				let timedOut = false;
+				if (hardTimeoutSec === undefined) {
+					waitResult = await waitForEnd;
+				} else {
+					const raced = await Promise.race([
+						waitForEnd.then((value) => ({ type: "ended" as const, value })),
+						new Promise<{ readonly type: "timeout" }>((resolve) => {
+							timeoutHandle = setTimeout(() => resolve({ type: "timeout" }), hardTimeoutSec * 1000);
+						}),
+					]);
+					if (raced.type === "timeout") {
+						timedOut = true;
+						options.backgroundService.stop(task.id);
+						waitResult = await waitForEnd;
+					} else {
+						waitResult = raced.value;
+					}
+				}
+
 				const protectedChanges = detectDirectoryChanges(
 					protectedSnapshot,
 					snapshotDirectories(protectedDirectories),
 					protectedDirectories,
 				);
+				const snapshot = waitResult.snapshot;
+				if (timedOut && hardTimeoutSec !== undefined) {
+					throw createHardTimeoutError(
+						options.backgroundService.readOutput(snapshot.id, { fromStart: true, advanceCursor: false }),
+						hardTimeoutSec,
+						pathCorrections,
+					);
+				}
 
-				if (stillRunning) {
+				if (waitResult.stillRunning) {
 					return createAutoPromotedResult(
 						request.input.command,
 						blockUntilSec,
@@ -112,6 +140,7 @@ export function createBackgroundCommandToolExecutor(options: BackgroundCommandEx
 				});
 				return createCompletedBackgroundResult(fullOutput, snapshot, pathCorrections, protectedChanges);
 			} finally {
+				if (timeoutHandle) clearTimeout(timeoutHandle);
 				unsubscribe();
 			}
 		},
@@ -137,6 +166,17 @@ function subscribeToTaskUpdates(
 			} satisfies BackgroundCommandToolDetails,
 		});
 	});
+}
+
+function createHardTimeoutError(
+	fullOutput: string,
+	timeoutSec: number,
+	pathCorrections: readonly PathLiteralCorrection[],
+): Error {
+	const truncation = truncateTail(fullOutput);
+	let output = prependPathCorrectionNotes(truncation.content, pathCorrections);
+	if (output) output += "\n\n";
+	return new Error(`${output}Command timed out after ${timeoutSec} seconds`);
 }
 
 function createAutoPromotedResult(

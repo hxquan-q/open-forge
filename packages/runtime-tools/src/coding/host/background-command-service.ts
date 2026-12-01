@@ -53,9 +53,10 @@ export interface BackgroundCommandService {
 	spawn(options: SpawnBackgroundCommandOptions): BackgroundCommandSnapshot;
 	subscribe(listener: (event: BackgroundCommandEvent) => void): () => void;
 	subscribeNotifications(listener: (task: BackgroundCommandSnapshot) => void): () => void;
+	/** Waits for task end; with `maxMs`, resolves early with `stillRunning: true` instead. */
 	wait(
 		taskId: string,
-		options: { readonly maxMs: number; readonly signal?: AbortSignal },
+		options: { readonly maxMs?: number; readonly signal?: AbortSignal },
 	): Promise<{ readonly stillRunning: boolean; readonly snapshot: BackgroundCommandSnapshot }>;
 	get(taskId: string): BackgroundCommandSnapshot | undefined;
 	list(): readonly BackgroundCommandSnapshot[];

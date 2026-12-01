@@ -359,10 +359,10 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 
 			return new Promise((resolve, reject) => {
 				let settled = false;
-				let timer: ReturnType<typeof setTimeout>;
+				let timer: ReturnType<typeof setTimeout> | undefined;
 				const cleanup = (): void => {
 					options.signal?.removeEventListener("abort", onAbort);
-					clearTimeout(timer);
+					if (timer) clearTimeout(timer);
 					const index = task.waiters.indexOf(onEnd);
 					if (index >= 0) task.waiters.splice(index, 1);
 				};
@@ -382,7 +382,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 					reject(new Error("aborted"));
 				};
 
-				timer = setTimeout(() => settle(true), Math.max(0, options.maxMs));
+				if (options.maxMs !== undefined) timer = setTimeout(() => settle(true), Math.max(0, options.maxMs));
 				task.waiters.push(onEnd);
 				options.signal?.addEventListener("abort", onAbort, { once: true });
 				if (task.finalized) settle(false);
