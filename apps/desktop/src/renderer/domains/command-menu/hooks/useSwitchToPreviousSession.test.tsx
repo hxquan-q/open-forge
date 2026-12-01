@@ -7,6 +7,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 
 import {
+	activeSessionAtom,
+	type ActiveSession,
 	projectsAtom,
 	recordRecentSessionVisitAtom,
 	recentSessionVisitsAtom,
@@ -28,12 +30,19 @@ function session(path: string): SessionInfo {
  */
 function render() {
 	const state = { current: null as string | null };
-	const onOpenSession = async (_cwd: string, sessionPath?: string) => {
+	const onOpenSession = async (cwd: string, sessionPath?: string) => {
 		state.current = sessionPath ?? null;
-		if (sessionPath) store.set(recordRecentSessionVisitAtom, sessionPath);
+		if (sessionPath) {
+			store.set(activeSessionAtom, { runtimeId: sessionPath, sessionPath, cwd } as ActiveSession);
+			store.set(recordRecentSessionVisitAtom, sessionPath, cwd);
+		}
 	};
 	const { result } = renderHook(() => useSwitchToPreviousSession({ onOpenSession }));
 	const press = (currentPath: string | null = state.current) => {
+		store.set(
+			activeSessionAtom,
+			currentPath ? ({ runtimeId: currentPath, sessionPath: currentPath, cwd: PROJECT } as ActiveSession) : null,
+		);
 		let switched = false;
 		act(() => {
 			switched = result.current(currentPath);
@@ -47,9 +56,9 @@ beforeEach(() => {
 	store.set(projectsAtom, [{ cwd: PROJECT, name: "proj", sessionCount: 3, type: "normal" }]);
 	store.set(sessionsMapAtom, new Map([[PROJECT, [session("/s/a"), session("/s/b"), session("/s/c")]]]));
 	store.set(recentSessionVisitsAtom, []);
-	store.set(recordRecentSessionVisitAtom, "/s/c");
-	store.set(recordRecentSessionVisitAtom, "/s/b");
-	store.set(recordRecentSessionVisitAtom, "/s/a");
+	store.set(recordRecentSessionVisitAtom, "/s/c", PROJECT);
+	store.set(recordRecentSessionVisitAtom, "/s/b", PROJECT);
+	store.set(recordRecentSessionVisitAtom, "/s/a", PROJECT);
 });
 
 it("pressing Ctrl+Tab goes to the previous session and pressing again comes back", () => {
@@ -77,29 +86,55 @@ it("does nothing when there is no other session", () => {
 	expect(state.current).toBe("/s/a");
 });
 
-it("falls back to an exact search for recent sessions not loaded after restart", () => {
+it("falls back to the recorded project for recent sessions not loaded after restart", async () => {
 	store.set(sessionsMapAtom, new Map([[PROJECT, [session("/s/c")]]]));
-	const result: DesktopSessionSearchResult = {
-		session: {
-			...session("/s/a"),
-			access: { readHistory: true, resume: true, rename: true, delete: true },
-		},
-		sourceCwd: PROJECT,
-		sourceKind: "project",
-		match: { field: "title", snippet: "/s/a" },
-	};
-	const searchSessions = vi.fn((_request: unknown, onEvent: (event: { results?: DesktopSessionSearchResult[]; done?: boolean }) => void) => {
-		onEvent({ results: [result], done: true });
-		return vi.fn();
-	});
+	const listSessions = vi.fn(async () => [session("/s/a")]);
 	Object.defineProperty(window, "vetta", {
 		configurable: true,
-		value: { session: { searchSessions } },
+		value: { session: { listSessions } },
 	});
 	const { state, press } = render();
 	state.current = "/s/b";
 
 	expect(press()).toBe(true);
-	expect(searchSessions.mock.calls[0]?.[0]).toMatchObject({ activePaths: ["/s/a"] });
+	await act(async () => {
+		await Promise.resolve();
+		await Promise.resolve();
+	});
+	expect(listSessions.mock.calls[0]?.[0]).toBe(PROJECT);
+	expect(state.current).toBe("/s/a");
+});
+
+it("ignores a stale project reload after a newer shortcut press", async () => {
+	store.set(sessionsMapAtom, new Map());
+	let resolveFirst!: (sessions: ReturnType<typeof session>[]) => void;
+	let resolveSecond!: (sessions: ReturnType<typeof session>[]) => void;
+	const first = new Promise<ReturnType<typeof session>[]>((resolve) => {
+		resolveFirst = resolve;
+	});
+	const second = new Promise<ReturnType<typeof session>[]>((resolve) => {
+		resolveSecond = resolve;
+	});
+	const listSessions = vi.fn().mockImplementationOnce(() => first).mockImplementationOnce(() => second);
+	Object.defineProperty(window, "vetta", {
+		configurable: true,
+		value: { session: { listSessions } },
+	});
+	const { state, press } = render();
+	state.current = "/s/b";
+
+	expect(press()).toBe(true);
+	expect(press()).toBe(true);
+	resolveFirst([session("/s/a")]);
+	await act(async () => {
+		await first;
+		await Promise.resolve();
+	});
+	expect(state.current).toBe("/s/b");
+	resolveSecond([session("/s/a")]);
+	await act(async () => {
+		await second;
+		await Promise.resolve();
+	});
 	expect(state.current).toBe("/s/a");
 });

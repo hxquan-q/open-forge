@@ -205,7 +205,7 @@ export function useRootLayoutModel(): RootLayoutModel {
 	useEffect(() => {
 		const sessionPath = currentPath === "/" ? activeSession?.sessionPath || null : null;
 		void window.vetta.notification.setForegroundSession(sessionPath);
-		if (sessionPath) recordRecentSessionVisit(sessionPath);
+		if (sessionPath) recordRecentSessionVisit(sessionPath, activeSession?.cwd);
 	}, [currentPath, activeSession, recordRecentSessionVisit]);
 
 	// 点击系统通知 → 主进程已前台化窗口，这里把对应 session 打开并路由到聊天页。

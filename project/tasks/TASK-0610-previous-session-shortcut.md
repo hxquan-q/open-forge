@@ -23,6 +23,8 @@ read_paths:
   - apps/desktop/src/renderer/domains/command-menu/hooks/useCommandMenuModel.ts
 write_paths:
   - apps/desktop/src/shared/shortcuts.ts
+  - apps/desktop/src/renderer/domains/command-menu/lib/sidebar-sessions.ts
+  - apps/desktop/src/renderer/shared/store/recent-sessions-atoms.ts
   - apps/desktop/src/renderer/shared/store/atoms.ts
   - apps/desktop/src/renderer/shared/lib/platform.ts
   - apps/desktop/src/renderer/shared/lib/platform.test.ts
