@@ -176,13 +176,19 @@ describe("Vetta Desktop packaged host transport", () => {
 							events.push(JSON.stringify(event));
 						});
 						stage = "prompt";
-						await api.session.prompt(token, created.sessionId, {
+						const outcome = await api.session.prompt(token, created.sessionId, {
 							text: ${JSON.stringify(firstWritePrompt)},
 							modelKey: ${JSON.stringify(modelKey)},
 						});
+						if (outcome?.status !== "completed") {
+							throw new Error("prompt outcome was not completed: " + JSON.stringify(outcome));
+						}
 						stage = "await-completion-event";
 						const deadline = Date.now() + 20000;
-						while (!events.some((event) => event.includes(${JSON.stringify(firstWriteComplete)}))) {
+						const hasTerminalEvents = () =>
+							events.some((event) => event.includes(${JSON.stringify(firstWriteComplete)})) &&
+							events.some((event) => event.includes('"type":"session.lifecycle"') && event.includes('"phase":"agent_end"'));
+						while (!hasTerminalEvents()) {
 							if (Date.now() >= deadline) {
 								return { ok: false, stage, message: "timed out waiting for the completion event", events: events.slice(-8) };
 							}
