@@ -2,9 +2,10 @@
 import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { SshConnection, SshHelperClient } from "@vetta/ssh-transport";
 import { buildSshHelperForTests, createLoopbackSshConnection } from "@vetta/ssh-transport/testing";
 import { describe, expect, it, vi } from "vitest";
-import { createSshBackgroundCommandHost } from "./ssh-background-command-host.js";
+import { createSshBackgroundCommandHost, superviseThroughHelper } from "./ssh-background-command-host.js";
 
 const helperBinary = buildSshHelperForTests();
 
@@ -34,6 +35,42 @@ describe("远端后台任务：没有 helper 时绑在 SSH 通道上", () => {
 		stopped.process.stop();
 		await vi.waitFor(() => expect(stopped.onExit).toHaveBeenCalledWith(undefined), { timeout: 10_000 });
 		expect(stopped.onError).not.toHaveBeenCalled();
+	});
+});
+
+describe("远端后台任务：helper 启动竞态", () => {
+	it("拿到任务号后按 kill、remove 顺序清理提前停止的任务", async () => {
+		const calls: string[] = [];
+		let resolveSpawn: (value: { id: string; state: "live" }) => void = () => undefined;
+		const helper = {
+			isClosed: false,
+			call: (method: string) => {
+				calls.push(method);
+				if (method === "proc.spawn") {
+					return new Promise<{ id: string; state: "live" }>((resolve) => {
+						resolveSpawn = resolve;
+					});
+				}
+				return Promise.resolve({});
+			},
+		} as unknown as SshHelperClient;
+		const connection = { helper: async () => helper } as unknown as SshConnection;
+		let exited = false;
+		const process = superviseThroughHelper(connection, helper, {
+			command: "sleep 60",
+			cwd: "/tmp",
+			env: {},
+			onOutput: () => undefined,
+			onExit: () => {
+				exited = true;
+			},
+			onError: () => undefined,
+		});
+
+		process.stop();
+		expect(exited).toBe(true);
+		resolveSpawn({ id: "task-1", state: "live" });
+		await vi.waitFor(() => expect(calls).toEqual(["proc.spawn", "proc.kill", "proc.remove"]), { timeout: 1_000 });
 	});
 });
 
