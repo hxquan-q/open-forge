@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 // @vitest-environment jsdom
 
 import { createConversationAgentMessage } from "@shared/conversation";
@@ -79,6 +80,42 @@ describe("staged new-session send", () => {
 		expect(getDefaultStore().get(atoms.inputValueAtom)).toBe("inspect this");
 		expect(getDefaultStore().get(atoms.inputSegmentsAtom)).toEqual([{ kind: "text", text: "inspect this" }]);
 		expect(getDefaultStore().get(atoms.mentionedFilesAtom)).toEqual(staged.mentionedFiles);
+	});
+
+	it("keeps the switched-away session intact and writes the undispatched draft back to its original key", () => {
+		const store = getDefaultStore();
+		const staged = stageNewSessionSend(undefined, "interaction-1");
+		expect(staged).not.toBeNull();
+		if (!staged || !staged.draftKey) return;
+		const visibleHistory = createConversationAgentMessage({
+			id: "assistant-other",
+			text: "other session",
+			blocks: [],
+		});
+		store.set(atoms.activeInputDraftKeyAtom, "C:/sessions/other.jsonl");
+		store.set(atoms.inputValueAtom, "other draft");
+		store.set(atoms.chatMessagesAtom, [visibleHistory]);
+
+		restoreStagedNewSessionSend(staged);
+
+		expect(store.get(atoms.inputValueAtom)).toBe("other draft");
+		expect(store.get(atoms.chatMessagesAtom)).toEqual([visibleHistory]);
+		expect(store.get(atoms.sessionInputDraftMapAtom)[staged.draftKey]).toMatchObject({
+			text: "inspect this",
+			appshot: null,
+		});
+	});
+
+	it("does not overwrite newer input in the same new-session draft when creation fails", () => {
+		const store = getDefaultStore();
+		const staged = stageNewSessionSend(undefined, "interaction-1");
+		expect(staged).not.toBeNull();
+		if (!staged) return;
+		store.set(atoms.inputValueAtom, "newer draft");
+
+		restoreStagedNewSessionSend(staged);
+
+		expect(store.get(atoms.inputValueAtom)).toBe("newer draft");
 	});
 
 	it("appends an accepted pending-session send without replacing visible history", () => {

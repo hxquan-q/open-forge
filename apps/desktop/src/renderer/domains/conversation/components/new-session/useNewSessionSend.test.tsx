@@ -1,6 +1,8 @@
+// Modified by The Open Forge contributors.
 // @vitest-environment jsdom
 
 import { act, renderHook } from "@testing-library/react";
+import { getDefaultStore } from "jotai";
 import { createConversationUserMessage } from "@shared/conversation";
 import type { OpenSessionOptions, SessionExecutionMode, StagedSendInput } from "@shared/store/atoms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -146,6 +148,56 @@ describe("useNewSessionSend", () => {
 			opened.resolve(undefined);
 			await firstSend;
 		});
+	});
+
+	it("releases the global busy marker and restores the staged input when the open is silently superseded", async () => {
+		const { pendingSessionSendAtom } = await import("@shared/store/atoms");
+		const store = getDefaultStore();
+		store.set(pendingSessionSendAtom, null);
+		const openSession = vi.fn(async () => {});
+		const sendMessage = vi.fn(async () => ({ status: "sent" as const }));
+		const { result } = renderHook(() =>
+			useNewSessionSend({ cwd: "C:/workspace", executionMode: "sandbox", openSession, sendMessage }),
+		);
+
+		await act(async () => {
+			await result.current.send();
+		});
+
+		expect(sendMessage.mock.calls).toHaveLength(0);
+		expect(stagedSend.restore.mock.calls).toHaveLength(1);
+		expect(store.get(pendingSessionSendAtom)).toBeNull();
+	});
+
+	it("does not restore or re-clear after prompt dispatch has claimed the staged input", async () => {
+		const { pendingSessionSendAtom } = await import("@shared/store/atoms");
+		const store = getDefaultStore();
+		store.set(pendingSessionSendAtom, null);
+		const promptSending = deferred<{ status: "sent" }>();
+		const openSession = vi.fn(
+			(_cwd: string, _path?: string, _mode?: SessionExecutionMode, options?: OpenSessionOptions) => {
+				void options?.onPromptReady?.();
+				return Promise.resolve();
+			},
+		);
+		const sendMessage = vi.fn(() => promptSending.promise);
+		const { result } = renderHook(() =>
+			useNewSessionSend({ cwd: "C:/workspace", executionMode: "sandbox", openSession, sendMessage }),
+		);
+
+		await act(async () => {
+			await result.current.send();
+		});
+		expect(stagedSend.restore.mock.calls).toHaveLength(0);
+		expect(store.get(pendingSessionSendAtom)).not.toBeNull();
+
+		await act(async () => {
+			promptSending.resolve({ status: "sent" });
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(store.get(pendingSessionSendAtom)).toBeNull();
+		expect(stagedSend.restore.mock.calls).toHaveLength(0);
 	});
 
 	it("does not dispatch and releases the duplicate guard after a create failure", async () => {

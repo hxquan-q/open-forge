@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0609` | `verifying` | — | [新会话首发切走恢复](TASK-0609-new-session-send-recovery.md)：首发途中切走释放全局忙碌态并恢复原草稿。 |
 | `TASK-0608` | `verifying` | — | [Bun CI 依赖缓存损坏恢复](TASK-0608-bun-cache-recovery.md)：失败后清理缓存并强制完整重装。 |
 | `TASK-0607` | `verifying` | — | [启动器方向键边界 UX 修正](TASK-0607-command-menu-arrow-boundary.md)：到顶到底停住而不是回绕。 |
 | `TASK-0606` | `verifying` | — | [plugin-cli 市场最低版本示例修正](TASK-0606-plugin-cli-min-version.md)：停止使用上游 `0.55.0` 作为 Open Forge 示例版本。 |
