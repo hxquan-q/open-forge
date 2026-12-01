@@ -7,7 +7,6 @@ import {
 	createBashToolRegistration,
 	createEditToolRegistration,
 	createFindToolRegistration,
-	createForegroundCommandToolExecutor,
 	createGlobToolRegistration,
 	createGrepToolRegistration,
 	createLsToolRegistration,
@@ -24,7 +23,6 @@ import type { BackgroundCommandService, CodingToolRegistration } from "@vetta/ru
 import type { SshConnection } from "@vetta/ssh-transport";
 import { createRemoteFileToolRegistrations } from "./remote-file-tool-bridge.js";
 import { createSshBackgroundCommandHost } from "./ssh-background-command-host.js";
-import { createSshForegroundCommandOperations } from "./ssh-command-operations.js";
 import {
 	createSshEditOperations,
 	createSshLsOperations,
@@ -111,17 +109,11 @@ export function createSshCodingToolEnvironment(options: SshCodingToolEnvironment
 	// 本机环境变量不进远端。远端自己的 PATH 由登录 shell 提供。
 	const environment = () => ({});
 	const backgroundService = createBackgroundCommandService(createSshBackgroundCommandHost(connection));
-	const foregroundExecutor = createForegroundCommandToolExecutor({
-		operations: createSshForegroundCommandOperations(connection),
-		environment,
-		pathHost,
-		blockUntilSec: options.blockUntilSec,
-	});
 	const commandExecutor = createBackgroundCommandToolExecutor({
 		environment,
 		pathHost,
-		foregroundExecutor,
 		backgroundService,
+		...(options.blockUntilSec !== undefined ? { blockUntilSec: options.blockUntilSec } : {}),
 	});
 
 	return {
