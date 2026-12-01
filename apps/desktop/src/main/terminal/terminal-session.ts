@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { TerminalEvent } from "../../shared/terminal-ipc.js";
 import { OutputRingBuffer } from "./output-ring-buffer.js";
 import type { TerminalBackend } from "./terminal-backend.js";
@@ -7,6 +8,12 @@ const OUTPUT_BUFFER_LIMIT = 256 * 1024;
 
 /** 最近一次输出后多久算回到空闲。太短会让状态点在连续输出里闪烁。 */
 const BUSY_IDLE_DELAY_MS = 1500;
+
+/** 输出合批窗口：交互 echo 先立即发出，随后把洪水中的后续小块合并，降低 IPC 事件数。 */
+const OUTPUT_BATCH_WINDOW_MS = 8;
+
+/** 单个待发送批次的上限，避免极端洪水在窗口内积累无界字符串。 */
+const OUTPUT_BATCH_LENGTH_LIMIT = 64 * 1024;
 
 export type TerminalEventListener = (event: TerminalEvent) => void;
 
@@ -38,6 +45,10 @@ export class TerminalSession {
 
 	private busy = false;
 	private idleTimer: ReturnType<typeof setTimeout> | undefined;
+	private outputWindowTimer: ReturnType<typeof setTimeout> | undefined;
+	private outputWindowOpen = false;
+	private pendingOutput: string[] = [];
+	private pendingOutputLength = 0;
 	private exited: { exitCode: number | null; signal?: number } | undefined;
 	private disposed = false;
 
@@ -52,11 +63,13 @@ export class TerminalSession {
 			this.backend.onData((chunk) => {
 				this.buffer.push(chunk);
 				this.markBusy();
-				this.emit({ kind: "data", data: chunk });
+				this.emitOutput(chunk);
 			}),
 		);
 		this.disposers.push(
 			this.backend.onExit((event) => {
+				this.flushPendingOutput();
+				this.clearOutputWindow();
 				this.exited = event;
 				this.setBusy(false);
 				this.emit({ kind: "exit", exitCode: event.exitCode, signal: event.signal });
@@ -104,6 +117,7 @@ export class TerminalSession {
 		if (this.disposed) return;
 		this.disposed = true;
 		this.clearIdleTimer();
+		this.clearOutputWindow();
 		for (const dispose of this.disposers) dispose();
 		this.disposers.length = 0;
 		if (!this.exited) {
@@ -119,6 +133,38 @@ export class TerminalSession {
 
 	private emit(event: TerminalEvent): void {
 		for (const listener of [...this.listeners]) listener(event);
+	}
+
+	private emitOutput(chunk: string): void {
+		if (!this.outputWindowOpen) {
+			this.outputWindowOpen = true;
+			this.outputWindowTimer = this.setTimeoutFn(() => {
+				this.outputWindowTimer = undefined;
+				this.outputWindowOpen = false;
+				this.flushPendingOutput();
+			}, OUTPUT_BATCH_WINDOW_MS);
+			this.emit({ kind: "data", data: chunk });
+			return;
+		}
+		this.pendingOutput.push(chunk);
+		this.pendingOutputLength += chunk.length;
+		if (this.pendingOutputLength >= OUTPUT_BATCH_LENGTH_LIMIT) this.flushPendingOutput();
+	}
+
+	private flushPendingOutput(): void {
+		if (this.pendingOutputLength === 0) return;
+		const data = this.pendingOutput.join("");
+		this.pendingOutput = [];
+		this.pendingOutputLength = 0;
+		this.emit({ kind: "data", data });
+	}
+
+	private clearOutputWindow(): void {
+		if (this.outputWindowTimer !== undefined) this.clearTimeoutFn(this.outputWindowTimer);
+		this.outputWindowTimer = undefined;
+		this.outputWindowOpen = false;
+		this.pendingOutput = [];
+		this.pendingOutputLength = 0;
 	}
 
 	private markBusy(): void {
