@@ -31,6 +31,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
 | `TASK-0586` | `verifying` | — | [Desktop 记忆模式控件不可点击布局修复](TASK-0586-desktop-memory-mode-layout.md)：让记忆页根节点占满内容区，恢复模式切换点击。 |
+| `TASK-0585` | `verifying` | — | [Packaged Desktop Host MessagePort E2E 覆盖](TASK-0585-packaged-host-port-e2e.md)：真实 packaged renderer 验证 Host 端口握手到达协议层。 |
 | `TASK-0584` | `in_progress` | — | [Desktop 启动 safeStorage 阻塞修复](TASK-0584-startup-safe-storage-block.md)：空模型配置不再无谓触发 macOS 钥匙串授权。 |
 | `TASK-0583` | `verifying` | — | [Desktop baseline 隐藏窗口绘制信号识别](TASK-0583-desktop-baseline-hidden-paint.md)：识别 hidden-skipped renderer 日志，恢复准确启动测量。 |
 | `TASK-0582` | `verifying` | — | [Desktop 启动与内存趋势比较](TASK-0582-desktop-resource-trend.md)：比较同机同负载启动耗时与内存 p50 并输出机器可读 verdict。 |
