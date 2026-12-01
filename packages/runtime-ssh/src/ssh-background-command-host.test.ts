@@ -59,6 +59,22 @@ describe.skipIf(!helperBinary)("远端后台任务：由 helper 托管", () => {
 		expect(task.onError).not.toHaveBeenCalled();
 	});
 
+	it("启动结果尚未返回时停止，仍会在拿到任务号后终止远端进程", async () => {
+		const connection = connect();
+		const task = start(connection, "echo up; sleep 60");
+		task.process.stop();
+
+		await vi.waitFor(() => expect(task.onExit).toHaveBeenCalledWith(undefined), { timeout: 15_000 });
+		const helper = await connection.helper();
+		await vi.waitFor(
+			async () => {
+				const { tasks } = (await helper?.call<{ tasks: { state: string }[] }>("proc.list")) ?? { tasks: [] };
+				expect(tasks.filter((item) => item.state === "live")).toEqual([]);
+			},
+			{ timeout: 15_000 },
+		);
+	});
+
 	it("停止会结束远端的整棵进程树", async () => {
 		const connection = connect();
 		const task = start(connection, "echo up; sleep 60");
