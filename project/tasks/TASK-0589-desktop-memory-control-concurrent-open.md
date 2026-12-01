@@ -1,5 +1,5 @@
 ---
-id: TASK-0588
+id: TASK-0589
 type: task
 status: verifying
 priority: P2
@@ -28,7 +28,7 @@ write_paths:
   - packages/runtime-node/src/memory/worker/memory-worker.ts
   - packages/runtime-node/test/memory/worker-lifecycle.test.ts
   - .github/release-notes/fragments/v0.1.6/
-  - project/tasks/TASK-0588-desktop-memory-control-concurrent-open.md
+  - project/tasks/TASK-0589-desktop-memory-control-concurrent-open.md
   - project/tasks/README.md
   - project/bugs/BUG-0221-desktop-memory-list-database-locked.md
   - project/bugs/README.md

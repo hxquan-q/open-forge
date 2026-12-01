@@ -9,7 +9,7 @@ plan:
 source: user-request
 related_requirement: []
 related_plan: []
-related_tasks: [TASK-0588]
+related_tasks: [TASK-0589]
 related_issues: []
 created: 2026-12-01
 updated: 2026-12-01
