@@ -152,13 +152,15 @@ describe.runIf(posix)("processes a command leaves running", () => {
 	it("leaves adopted processes running when the session ends and shows them again in the next one", async () => {
 		const { filePath, registry } = createRegistry();
 		const first = createService(registry);
-		const daemon = adopted(first, await runForeground(first, "nohup sleep 30 > /dev/null 2>&1 &"));
+		const command = "(sleep 0.25; echo restored-output; sleep 30) &";
+		const daemon = adopted(first, await runForeground(first, command));
 		const processGroupId = daemon.processGroupId ?? 0;
+		await until(() => first.get(daemon.id)?.tail.includes("restored-output") === true);
 
 		await first.shutdown();
 		expect(isProcessGroupAlive(processGroupId)).toBe(true);
 		expect(JSON.parse(readFileSync(filePath, "utf8")).entries).toMatchObject([
-			{ sessionId: "session-a", processGroupId, command: "nohup sleep 30 > /dev/null 2>&1 &" },
+			{ sessionId: "session-a", taskId: daemon.id, processGroupId, command },
 		]);
 
 		const otherSession = createService(createNodeDetachedProcessRegistry({ filePath, sessionId: "session-b" }));
@@ -167,7 +169,15 @@ describe.runIf(posix)("processes a command leaves running", () => {
 
 		expect(otherSession.list()).toEqual([]);
 		const resumed = second.list()[0];
-		expect(resumed).toMatchObject({ kind: "detached-process", status: "running", processGroupId });
+		expect(resumed).toMatchObject({
+			id: daemon.id,
+			kind: "detached-process",
+			status: "running",
+			processGroupId,
+			tail: expect.stringContaining("restored-output"),
+		});
+		expect(second.readOutput(daemon.id, { fromStart: false, advanceCursor: true })).toContain("restored-output");
+		expect(second.readOutput(daemon.id, { fromStart: false, advanceCursor: true })).toBe("");
 
 		second.stop(resumed?.id ?? "", "caller");
 		await until(() => second.get(resumed?.id ?? "")?.status === "killed");
@@ -178,6 +188,7 @@ describe.runIf(posix)("processes a command leaves running", () => {
 	it("forgets recorded groups that ended while the host was away", async () => {
 		const { registry } = createRegistry();
 		registry.record({
+			taskId: "b9",
 			processGroupId: 2_147_483_000,
 			adoptedAt: Date.now(),
 			command: "gone",

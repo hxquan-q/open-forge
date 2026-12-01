@@ -61,6 +61,8 @@ export interface BackgroundCommandOutputStore {
 
 /** What survives a host restart about one adopted process group. */
 export interface DetachedProcessRecord {
+	/** Stable background task id, preserved so a restored session cannot reuse it for another task. */
+	readonly taskId: string;
 	readonly processGroupId: number;
 	readonly adoptedAt: number;
 	readonly command: string;

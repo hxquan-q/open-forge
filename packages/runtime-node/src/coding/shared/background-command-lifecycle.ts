@@ -44,7 +44,25 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 	const registry = host.detachedProcessRegistry;
 	let counter = 0;
 	let disposed = false;
-	const nextTaskId = (): string => `b${++counter}`;
+	const reservedTaskIds = new Set<string>();
+	const readDetachedRecords = (): readonly DetachedProcessRecord[] => {
+		if (!registry) return [];
+		try {
+			return registry.list();
+		} catch (error) {
+			console.warn("Failed to read detached process groups.", error);
+			return [];
+		}
+	};
+	const initialDetachedRecords = readDetachedRecords();
+	for (const record of initialDetachedRecords) reservedTaskIds.add(record.taskId);
+	const nextTaskId = (): string => {
+		let id: string;
+		do {
+			id = `b${++counter}`;
+		} while (tasks.has(id) || reservedTaskIds.has(id));
+		return id;
+	};
 
 	const notifyObservers = <T>(observers: Array<(value: T) => void>, value: T): void => {
 		for (const observer of observers) {
@@ -156,7 +174,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		id: string,
 		group: DetachedProcessGroup,
 		source: Pick<DetachedProcessRecord, "command" | "cwd" | "toolCallId">,
-		options: { readonly output: BackgroundCommandOutput; readonly notify: boolean },
+		options: { readonly output: BackgroundCommandOutput; readonly notify: boolean; readonly initialOutput?: string },
 	): BackgroundCommandTask => {
 		const task: BackgroundCommandTask = {
 			snapshot: {
@@ -168,14 +186,14 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 				exitCode: undefined,
 				startedAt: group.adoptedAt,
 				toolCallId: source.toolCallId,
-				tail: "",
+				tail: (options.initialOutput ?? "").slice(-TAIL_MAX_CHARS),
 				kind: "detached-process",
 				processGroupId: group.processGroupId,
 			},
 			process: group,
 			output: options.output,
 			readOffset: 0,
-			writtenBytes: 0,
+			writtenBytes: Buffer.byteLength(options.initialOutput ?? "", "utf-8"),
 			ended: false,
 			notified: false,
 			// Groups resumed after a restart end without telling a model that never saw them start.
@@ -205,6 +223,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		origin.snapshot = { ...origin.snapshot, detachedTaskId: adopted.snapshot.id };
 		try {
 			registry?.record({
+				taskId: adopted.snapshot.id,
 				processGroupId: group.processGroupId,
 				adoptedAt: group.adoptedAt,
 				command: origin.snapshot.command,
@@ -217,16 +236,9 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		}
 	};
 
-	const resumeDetachedGroups = async (): Promise<void> => {
+	const resumeDetachedGroups = async (records: readonly DetachedProcessRecord[]): Promise<void> => {
 		const reattach = host.processOperations.reattach;
 		if (!registry || !reattach) return;
-		let records: readonly DetachedProcessRecord[];
-		try {
-			records = registry.list();
-		} catch (error) {
-			console.warn("Failed to read detached process groups.", error);
-			return;
-		}
 		await Promise.all(
 			records.map(async (record) => {
 				let group: DetachedProcessGroup | undefined;
@@ -239,13 +251,21 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 					forgetDetachedGroup(record.processGroupId);
 					return;
 				}
-				if (disposed) {
+				if (disposed || tasks.has(record.taskId)) {
 					group.release();
 					return;
 				}
-				const id = nextTaskId();
-				const output = host.outputStore.open?.(record.outputFile) ?? host.outputStore.create(id);
-				trackDetachedGroup(id, group, record, { output, notify: false });
+				const openedOutput = host.outputStore.open?.(record.outputFile);
+				const output = openedOutput ?? host.outputStore.create(record.taskId);
+				let initialOutput = "";
+				if (openedOutput) {
+					try {
+						initialOutput = output.read(0);
+					} catch {
+						initialOutput = "";
+					}
+				}
+				trackDetachedGroup(record.taskId, group, record, { output, notify: false, initialOutput });
 			}),
 		);
 	};
@@ -258,7 +278,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		return true;
 	};
 
-	void resumeDetachedGroups();
+	void resumeDetachedGroups(initialDetachedRecords);
 
 	return {
 		spawn(options: SpawnBackgroundCommandOptions): BackgroundCommandSnapshot {

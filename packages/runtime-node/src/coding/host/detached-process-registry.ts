@@ -71,6 +71,7 @@ function isStoredDetachedProcess(value: unknown): value is StoredDetachedProcess
 	return (
 		isRecord(value) &&
 		typeof value.sessionId === "string" &&
+		typeof value.taskId === "string" &&
 		Number.isInteger(value.processGroupId) &&
 		typeof value.adoptedAt === "number" &&
 		typeof value.command === "string" &&
