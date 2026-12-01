@@ -6,8 +6,14 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 
-import { projectsAtom, type SessionInfo, sessionsMapAtom } from "@shared/store/atoms";
-import { recordRecentSessionVisitAtom, recentSessionVisitsAtom } from "@shared/store/recent-sessions-atoms";
+import {
+	projectsAtom,
+	recordRecentSessionVisitAtom,
+	recentSessionVisitsAtom,
+	type SessionInfo,
+	sessionsMapAtom,
+} from "@shared/store/atoms";
+import type { DesktopSessionSearchResult } from "@/shared/session-search";
 import { useSwitchToPreviousSession } from "./useSwitchToPreviousSession";
 
 const store = getDefaultStore();
@@ -68,5 +74,32 @@ it("does nothing when there is no other session", () => {
 	const { state, press } = render();
 	state.current = "/s/a";
 	expect(press()).toBe(false);
+	expect(state.current).toBe("/s/a");
+});
+
+it("falls back to an exact search for recent sessions not loaded after restart", () => {
+	store.set(sessionsMapAtom, new Map());
+	const result: DesktopSessionSearchResult = {
+		session: {
+			...session("/s/a"),
+			access: { readHistory: true, resume: true, rename: true, delete: true },
+		},
+		sourceCwd: PROJECT,
+		sourceKind: "project",
+		match: { field: "title", snippet: "/s/a" },
+	};
+	const searchSessions = vi.fn((_request: unknown, onEvent: (event: { results?: DesktopSessionSearchResult[]; done?: boolean }) => void) => {
+		onEvent({ results: [result], done: true });
+		return vi.fn();
+	});
+	Object.defineProperty(window, "vetta", {
+		configurable: true,
+		value: { session: { searchSessions } },
+	});
+	const { state, press } = render();
+	state.current = "/s/b";
+
+	expect(press()).toBe(true);
+	expect(searchSessions.mock.calls[0]?.[0]).toMatchObject({ activePaths: ["/s/a", "/s/c"] });
 	expect(state.current).toBe("/s/a");
 });
