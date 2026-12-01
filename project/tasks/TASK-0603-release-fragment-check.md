@@ -50,7 +50,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：`release-notes.mjs --check` 现在扫描所有版本碎片目录，当前版本之外仅做格式校验；补充未来版本非法/合法碎片单测，更新 README 与 v0.1.6 暂存碎片。`release-notes.test.mjs` 27/27；真实仓库 `--check` 通过；`check:quick` 通过；`test:impact` 997/997；`test:changed` 通过；完整 `bun run check` 通过。
-- 评审与集成：待 PR Review。
+- 实际修改与验证：`release-notes.mjs --check` 现在扫描所有版本碎片目录，当前版本之外仅做格式校验；补充未来版本非法/合法碎片单测，更新 README 与 v0.1.6 暂存碎片。`release-notes.test.mjs` 27/27；真实仓库 `--check` 通过；`check:quick` 通过；Review 修复后 `test:impact` 997/997、`test:changed` 与完整 `bun run check` 均通过。
+- 评审与集成：首轮 Review 两项发现已修复并完成 triage；待新一轮 Review/CI。
 - 未运行与风险：未做版本 bump、未汇编 v0.1.6、未发布；未来版本碎片只校验格式，是否进入正文仍由版本切换时的既有汇编流程决定。
 - 发布：未授权。
