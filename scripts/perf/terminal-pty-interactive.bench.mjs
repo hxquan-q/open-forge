@@ -216,10 +216,13 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 		let tokenEventIndex = -1;
 		let tokenAtMs = 0;
 		let tailEventIndex = -1;
+		let tailAtMs = 0;
 		let exitEventIndex = -1;
+		let exitAtMs = 0;
 		let exitCode = null;
 		let dataEvents = 0;
 		let commandStartedAtMs = 0;
+		let tailExitStartedAtMs = 0;
 		session.subscribe((event) => {
 			events.push(event.kind);
 			if (event.kind === "data") {
@@ -229,12 +232,15 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 					tokenEventIndex = events.length - 1;
 					tokenAtMs = performance.now() - commandStartedAtMs;
 				}
-				if (tailEventIndex === -1 && normalizedTokenCount(output, tailToken) > 0)
+				if (tailEventIndex === -1 && normalizedTokenCount(output, tailToken) > 0) {
 					tailEventIndex = events.length - 1;
+					tailAtMs = performance.now() - tailExitStartedAtMs;
+				}
 				return;
 			}
 			if (event.kind === "exit") {
 				exitEventIndex = events.length - 1;
+				exitAtMs = performance.now() - tailExitStartedAtMs;
 				exitCode = event.exitCode;
 			}
 		});
@@ -248,16 +254,18 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 		commandStartedAtMs = performance.now();
 		session.write(plan.commandInput);
 		await waitFor(() => tokenEventIndex !== -1, "interactive shell token");
-		const exitStartedAt = performance.now();
+		tailExitStartedAtMs = performance.now();
 		session.write(plan.tailInput);
 		session.write(plan.exitInput);
 		await waitFor(() => exitEventIndex !== -1, "interactive shell exit");
-		const exitMs = performance.now() - exitStartedAt;
+		const tailExitMs = exitAtMs;
+		const postTailExitMs = exitAtMs - tailAtMs;
 		const heartbeatMetrics = heartbeat.stop();
 		return {
 			output,
 			tokenAtMs,
-			exitMs,
+			tailExitMs,
+			postTailExitMs,
 			dataEvents,
 			rawDataEvents: raw.dataEvents,
 			tokenEventIndex,
@@ -288,7 +296,8 @@ export async function runBenchmark(options) {
 	const ptyModule = loadNodePty();
 	const terminalEnvironment = benchmarkTerminalEnvironment(createTerminalEnvironment);
 	const tokenTimes = [];
-	const exitTimes = [];
+	const tailExitTimes = [];
+	const postTailExitTimes = [];
 	const dataEventCounts = [];
 	const rawDataEventCounts = [];
 	const heartbeatMedians = [];
@@ -312,7 +321,8 @@ export async function runBenchmark(options) {
 		);
 		assert.equal(sample.exitCode, 0, "interactive shell must exit successfully");
 		tokenTimes.push(sample.tokenAtMs);
-		exitTimes.push(sample.exitMs);
+		tailExitTimes.push(sample.tailExitMs);
+		postTailExitTimes.push(sample.postTailExitMs);
 		dataEventCounts.push(sample.dataEvents);
 		rawDataEventCounts.push(sample.rawDataEvents);
 		heartbeatMedians.push(sample.heartbeatDelayMedianMs);
@@ -350,7 +360,8 @@ export async function runBenchmark(options) {
 		},
 		metrics: {
 			startupTokenMedianMs: median(tokenTimes),
-			exitMedianMs: median(exitTimes),
+			tailExitMedianMs: median(tailExitTimes),
+			postTailExitMedianMs: median(postTailExitTimes),
 			dataEventCountMedian: median(dataEventCounts),
 			rawDataEventCountMedian: median(rawDataEventCounts),
 			heartbeatDelayMedianMs: median(heartbeatMedians),
