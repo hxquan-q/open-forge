@@ -140,6 +140,18 @@ node scripts/perf/terminal-session-fanout.bench.mjs --holdout
 
 核心结果：`emitMedianMs`、`drainMedianMs`、`dataEventCountMedian`、`fanoutCompressionRatio` 与 `maxDataEventLength`；正确性要求所有字节恰好到达一次、顺序 hash 匹配、事件压缩至少 20x、退出前 pending tail 先 flush。`--holdout` 只改变块数与块长，用于避免按固定夹具调参。
 
+
+## Terminal 真实 PTY 输出洪水基准
+
+`terminal-pty-flood.bench.mjs` 用 `node-pty` 直接 spawn 当前 Node 可执行文件（不经过 shell）同步写入确定性小块洪水，测量真实 PTY raw 事件数、`TerminalSession` 合批后事件数、字节顺序 hash、replay 精确后缀、退出码与事件循环心跳。它覆盖真实 PTY 边界，但不覆盖交互 shell、renderer IPC 或 xterm 渲染。
+
+```sh
+node scripts/perf/terminal-pty-flood.bench.mjs --out /tmp/terminal-pty-flood.json
+node scripts/perf/terminal-pty-flood.bench.mjs --holdout
+```
+
+核心结果：`drainMedianMs`、`rawPtyDataEventCountMedian`、`sessionDataEventCountMedian`、`sessionVsRawEventRatio`、`writeToSessionCompressionRatio`、`heartbeatDelayMedianMs/MaxMs`。正确性要求子进程 exitCode 为 0、raw/session 字节完整、session hash 与输入一致、session 事件数不超过 raw PTY 事件数、replay 是完整输出的精确后缀且不超过 ring buffer 上限。`--holdout` 改变块数与块长，用于避免按固定夹具调参。
+
 ## 会话历史增量读取基准
 
 `session-history.bench.mjs` 借鉴 pi-desktop `bench-sessions` 的大会话测量方式，针对 Open Forge native conversation 目录索引、整份解析、缓存命中与 append-only 增量读取输出机器可读 `METRIC` JSON。夹具生成和正确性 oracle 不计入计时；`--holdout` 只改变尺寸与载荷，用于避免按固定夹具调参。
