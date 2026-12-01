@@ -1,7 +1,7 @@
 ---
 id: TASK-0611
 type: task
-status: in_progress
+status: verifying
 priority: P1
 owner: packages/runtime-node
 requirement: []
@@ -69,7 +69,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：实施中。
-- 评审与集成：未开始。
-- 未运行与风险：尚未运行验证。
+- 实际修改与验证：适配上游进程组收编方案：本地 POSIX 命令退出后仍存活的进程组会登记为 `detached-process` 后台任务，支持输出跟踪、停止、持久化恢复和重启后重接管；Desktop 活动面板显示「后台进程」徽标，模型通知避免虚构退出码。保留本分支输出冲刷语义， detached 探测从 shell `exit` 即时启动，短生命周期后台进程不会被 1 秒 flush fallback 吞掉；shutdown/dispose 释放观察时关闭输出流，避免泄漏。定向 detached 9/9、生命周期 8/8、后台命令相关 21/21、Desktop 映射 7/7、theme-ui 299/299、coding-agent 通知 4/4 通过；`test:impact`、`test:changed` 与完整 `bun run check` 均通过。
+- 评审与集成：等待 PR CI 与 Review。
+- 未运行与风险：未做真实 Desktop GUI 验证；Windows 无进程组语义、SSH/沙箱路径按 ADR 不收编，`setsid`/二次 fork 换组进程仍是已知缺口。
 - 发布：未授权。
