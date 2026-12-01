@@ -15,6 +15,8 @@ import {
 	clearCurrentSessionInputDraft,
 	inputSegmentsAtom,
 	inputValueAtom,
+	isSessionInputDraftEmpty,
+	loadSessionInputDraft,
 	mentionedFilesAtom,
 	persistCurrentSessionInputDraft,
 	persistSessionInputDraft,
@@ -165,11 +167,15 @@ export function restoreStagedNewSessionSend(staged: StagedSendInput): void {
 	// 未派发内容写回原新会话 key，回到该新会话页时恢复。
 	if (store.get(activeInputDraftKeyAtom) !== staged.draftKey) {
 		if (!staged.hasOverride && staged.draftKey) {
-			persistSessionInputDraft(staged.draftKey, {
-				text: staged.rawText,
-				segments: staged.inputSegments.slice(),
-				appshot: staged.appshot,
-			});
+			// 创建等待期间用户可能已经在原新会话页继续输入；切换作用域会保存那份更新草稿。
+			// 较晚的用户输入优先，未被替换时首发恢复只填补仍为空的草稿。
+			if (isSessionInputDraftEmpty(loadSessionInputDraft(staged.draftKey))) {
+				persistSessionInputDraft(staged.draftKey, {
+					text: staged.rawText,
+					segments: staged.inputSegments.slice(),
+					appshot: staged.appshot,
+				});
+			}
 		}
 		return;
 	}

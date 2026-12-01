@@ -106,6 +106,21 @@ describe("staged new-session send", () => {
 		});
 	});
 
+	it("does not overwrite a newer draft saved in the original new-session key after switching away", () => {
+		const store = getDefaultStore();
+		const staged = stageNewSessionSend(undefined, "interaction-1");
+		expect(staged).not.toBeNull();
+		if (!staged || !staged.draftKey) return;
+		store.set(atoms.sessionInputDraftMapAtom, {
+			[staged.draftKey]: { text: "typed after send", segments: [], appshot: null },
+		});
+		store.set(atoms.activeInputDraftKeyAtom, "C:/sessions/other.jsonl");
+
+		restoreStagedNewSessionSend(staged);
+
+		expect(store.get(atoms.sessionInputDraftMapAtom)[staged.draftKey]?.text).toBe("typed after send");
+	});
+
 	it("does not overwrite newer input in the same new-session draft when creation fails", () => {
 		const store = getDefaultStore();
 		const staged = stageNewSessionSend(undefined, "interaction-1");
