@@ -67,6 +67,28 @@ describe("memory worker 引用计数与资源生命周期", () => {
 		});
 	});
 
+	it("并发首次获取共享同一次打开，不触发 database is locked", async () => {
+		const [leaseA, leaseB] = await Promise.all([
+			acquireMemoryStoreLease({
+				databasePath,
+				allowedScopes: [FIXTURE_USER_SCOPE],
+				owner: "owner-a",
+			}),
+			acquireMemoryStoreLease({
+				databasePath,
+				allowedScopes: [FIXTURE_USER_SCOPE],
+				owner: "owner-b",
+			}),
+		]);
+		try {
+			await expect(leaseA.store.read(FIXTURE_USER_SCOPE, { asOf: "2030-01-01T00:00:00Z" })).resolves.toEqual([]);
+			await expect(leaseB.store.read(FIXTURE_USER_SCOPE, { asOf: "2030-01-01T00:00:00Z" })).resolves.toEqual([]);
+		} finally {
+			await leaseA.release();
+			await leaseB.release();
+		}
+	});
+
 	it("同一 owner 重复释放幂等；重复计数正确递减", async () => {
 		const lease1 = await acquireMemoryStoreLease({
 			databasePath,
