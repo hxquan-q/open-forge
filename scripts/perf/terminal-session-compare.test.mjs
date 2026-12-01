@@ -104,6 +104,24 @@ describe("terminal session benchmark comparison", () => {
 		expect(result.verdict).toBe("improved");
 	});
 
+	it("ignores raw PTY chunk-shape noise when session batching is unchanged", () => {
+		const result = compareTerminalSessionReports(
+			ptyReport(),
+			ptyReport({ rawPtyDataEventCountMedian: 450, sessionVsRawEventRatio: 0.0134 }),
+			{ toleranceRatio: 0.25 },
+		);
+		expect(result.verdict).toBe("stable");
+		expect(result.metrics.writeToSessionCompressionRatio.status).toBe("stable");
+	});
+
+	it("marks lower write-to-session compression as regression", () => {
+		const result = compareTerminalSessionReports(ptyReport(), ptyReport({ writeToSessionCompressionRatio: 1400 }), {
+			toleranceRatio: 0.25,
+		});
+		expect(result.metrics.writeToSessionCompressionRatio.status).toBe("regression");
+		expect(result.verdict).toBe("regression");
+	});
+
 	it("keeps movement inside tolerance stable", () => {
 		const result = compareTerminalSessionReports(
 			fanoutReport(),

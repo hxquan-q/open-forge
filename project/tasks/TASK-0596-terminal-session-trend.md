@@ -44,7 +44,7 @@ updated: 2026-12-01
 - 来源与目标：rust-anything 要求性能优化由可比较基线驱动；TASK-0594/0595 已分别建立 TerminalSession fanout 与真实 PTY 输出洪水报告，但二者仍只能人工阅读单次裸指标，无法机器可读地判断同机同夹具趋势。
 - 输入 → 输出：两份同机、同运行时、同夹具的 fanout 或真实 PTY benchmark JSON → stable/improved/regression verdict、逐项 delta 与 report-only 门禁模式；混合报告类型、环境或负载不一致直接拒绝。
 - 做 / 不做：只新增 perf compare harness、测试与文档；不改生产实现、不启动 Electron、不引入依赖。
-- Given / When / Then：给定 fanout emit/drain/event count 或真实 PTY drain/session event/事件比例超过容差恶化 → compare → 输出 regression 且默认非零退出；`--report-only` 只写报告。
+- Given / When / Then：给定 fanout emit/drain/event count 或真实 PTY drain/session event/compression ratio超过容差恶化 → compare → 输出 regression 且默认非零退出；`--report-only` 只写报告。
 - 保留：不把 raw PTY 分块数当生产实现好坏指标；不把单次亚毫秒噪声当精确回归；环境、运行时与 fixture shape 不同则拒绝比较。
 - 验证：compare 单测覆盖参数、正反向 verdict、类型/环境/夹具不匹配、CLI 特殊路径与 report-only；真实 fanout/PTY 双报告 CLI、影响面与完整 check。
 
