@@ -158,19 +158,26 @@ it("suppresses the marker animation on typing but not on arrow navigation", asyn
 	expect(result.current.suppressSelectionAnimation).toBe(true);
 });
 
-it("stops at both ends of the flattened row order instead of wrapping around", () => {
+it("stops at both ends of the flattened row order instead of wrapping around", async () => {
 	const { result } = render();
 	act(() => result.current.onQueryChange("alp"));
+	await waitFor(() => expect(result.current.groups.length).toBeGreaterThan(0));
 
-	const first = result.current.selectedId;
+	const selectableRowIds = result.current.groups.flatMap((group) =>
+		group.items.filter((item) => !item.disabled).map((item) => item.id),
+	);
+	expect(selectableRowIds.length).toBeGreaterThan(1);
+	const first = selectableRowIds[0];
+	const expectedLast = selectableRowIds[selectableRowIds.length - 1];
+	expect(result.current.selectedId).toBe(first);
+
 	press("arrowup");
 	expect(result.current.selectedId).toBe(first);
 
-	for (let i = 0; i < 50; i += 1) press("arrowdown");
-	const last = result.current.selectedId;
-	expect(last).not.toBe(first);
+	for (let i = 0; i < selectableRowIds.length + 5; i += 1) press("arrowdown");
+	expect(result.current.selectedId).toBe(expectedLast);
 	press("arrowdown");
-	expect(result.current.selectedId).toBe(last);
+	expect(result.current.selectedId).toBe(expectedLast);
 });
 
 it("opens a project on its latest session rather than the project overview", async () => {
