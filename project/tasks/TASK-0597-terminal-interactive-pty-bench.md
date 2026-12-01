@@ -51,5 +51,5 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：新增 `terminal-pty-interactive.bench.mjs`，用生产 shell 解析与终端环境构造函数启动真实交互 shell（额外剔除明显凭据变量），经 `TerminalSession` 写入按 POSIX/fish/PowerShell/cmd 分族的变量拼接命令与 `exit`，验证完整 token 恰好一次、输出先于退出、exitCode 为 0，并报告一次性 HOME 中启动后 token 端到端延迟、退出收尾延迟、raw/session 事件数与心跳；导出 flood benchmark 的 node-pty helper 复用，不新增依赖。真实 macOS `/bin/zsh -l` 3 轮 verdict ok，startupToken median 20.62ms、exit median 3.33ms、session events 5、raw events 49、heartbeat max 1.55ms；holdout 1 轮通过；`SHELL=/bin/tcsh` 1 轮也验证 token/tail/exitCode 全通过。定向 13/13、影响面 988/988、quick gate 与完整 `bun run check` 通过。
+- 实际修改与验证：新增 `terminal-pty-interactive.bench.mjs`，用生产 shell 解析与终端环境构造函数启动真实交互 shell（额外剔除明显凭据变量），经 `TerminalSession` 写入按 POSIX/fish/PowerShell/cmd 分族的变量拼接命令与 `exit`，验证完整 token 恰好一次、输出先于退出、exitCode 为 0，并报告一次性 HOME 中启动后 token 端到端延迟、退出收尾延迟、raw/session 事件数与心跳；导出 flood benchmark 的 node-pty helper 复用，不新增依赖。真实 macOS `/bin/zsh -l` 3 轮 verdict ok，startupToken median 22.07ms、tail+exit median 1.44ms、post-tail exit median 0.008ms、session events 5、raw events 51、heartbeat max 1.43ms；holdout 1 轮通过；`SHELL=/bin/tcsh` 1 轮也验证 token/tail/exitCode 全通过。定向 13/13、影响面 988/988、quick gate 与完整 `bun run check` 通过。
 - 发布：未授权。
