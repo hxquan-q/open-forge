@@ -86,6 +86,8 @@ function assertReport(report, label) {
 
 function assertFixtureShape(report, label, kind) {
 	if (kind === "pty-interactive") {
+		if (!/^[a-f0-9]{64}$/.test(report.tools.shellSha256 || ""))
+			throw new Error(`${label}.tools.shellSha256 must be a SHA-256 hex digest`);
 		for (const key of ["shell", "shellFamily", "home"])
 			nonEmptyString(report.fixture[key], `${label}.fixture.${key}`);
 		for (const key of ["cols", "rows", "tokenLength", "tailTokenLength", "rounds"])

@@ -5,6 +5,8 @@
  * 正确性 oracle 不计入计时。
  */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { cpus, release, tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
@@ -25,6 +27,10 @@ const HOLDOUT_TOKEN = "OPENFORGE_INTERACTIVE_HOLDOUT_SENTINEL";
 const TOKEN_SUFFIX = "_SENTINEL";
 const PTY_COLS = 120;
 const PTY_ROWS = 30;
+
+export function shellFileSha256(file) {
+	return createHash("sha256").update(readFileSync(file)).digest("hex");
+}
 
 export function parseArgs(argv) {
 	const options = { rounds: 3, out: null, holdout: false, help: false };
@@ -345,7 +351,11 @@ export async function runBenchmark(options) {
 			logicalCpuCount: cpus().length,
 			totalMemoryBytes: totalmem(),
 		},
-		tools: { runtime: `node ${process.version}`, nodePty: `@lydell/node-pty ${nodePtyVersion()}` },
+		tools: {
+			runtime: `node ${process.version}`,
+			nodePty: `@lydell/node-pty ${nodePtyVersion()}`,
+			shellSha256: shellFileSha256(shell.file),
+		},
 		fixture: {
 			shell: shell.file,
 			shellFamily: family,

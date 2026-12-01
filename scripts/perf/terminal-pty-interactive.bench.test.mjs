@@ -1,4 +1,5 @@
 // Copyright The Open Forge contributors.
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
 	benchmarkTerminalEnvironment,
@@ -8,6 +9,7 @@ import {
 	normalizedTokenCount,
 	parseArgs,
 	shellFamily,
+	shellFileSha256,
 	summarizeInteractiveMetrics,
 } from "./terminal-pty-interactive.bench.mjs";
 
@@ -78,6 +80,10 @@ describe("terminal-pty-interactive benchmark", () => {
 			SSH_AUTH_SOCK: "/tmp/agent.sock",
 		}));
 		expect(environment).toEqual({ PATH: "/bin", HOME: "/tmp/home" });
+	});
+
+	it("hashes the selected shell binary for comparable workload identity", () => {
+		expect(shellFileSha256(fileURLToPath(import.meta.url))).toMatch(/^[a-f0-9]{64}$/);
 	});
 
 	it("keeps startup, tail and post-tail exit metrics distinct", () => {

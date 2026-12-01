@@ -49,7 +49,7 @@ function fanoutReport(metrics = {}, options = {}) {
 
 function ptyReport(metrics = {}, options = {}) {
 	const { tools = {}, ...rest } = options;
-	options = { ...rest, tools: { nodePty: "@lydell/node-pty 1.0.2", ...tools } };
+	options = { ...rest, tools: { nodePty: "@lydell/node-pty 1.0.2", shellSha256: "a".repeat(64), ...tools } };
 	return report(
 		{
 			drainMedianMs: 100,
@@ -79,7 +79,7 @@ function interactiveReport(metrics = {}, options = {}) {
 			heartbeatDelayMaxMs: 2,
 			...metrics,
 		},
-		{ ...rest, tools: { nodePty: "@lydell/node-pty 1.0.2", ...tools } },
+		{ ...rest, tools: { nodePty: "@lydell/node-pty 1.0.2", shellSha256: "a".repeat(64), ...tools } },
 	);
 	result.fixture = {
 		shell: "/bin/zsh",
@@ -219,6 +219,11 @@ describe("terminal session benchmark comparison", () => {
 		expect(() =>
 			compareTerminalSessionReports(interactiveReport(), interactiveReport({}, { fixture: { rounds: 1 } })),
 		).toThrow("fixture.rounds");
+	});
+
+	it("rejects interactive reports without a shell binary digest", () => {
+		const missing = interactiveReport({}, { tools: { shellSha256: undefined } });
+		expect(() => compareTerminalSessionReports(interactiveReport(), missing)).toThrow("tools.shellSha256");
 	});
 
 	it("rejects malformed interactive fixtures and missing interactive metrics", () => {

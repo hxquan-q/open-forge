@@ -161,7 +161,7 @@ node scripts/perf/terminal-pty-interactive.bench.mjs --out /tmp/terminal-pty-int
 node scripts/perf/terminal-pty-interactive.bench.mjs --holdout
 ```
 
-`terminal-session-compare.mjs` 比较两份 fanout、真实 PTY 洪水或交互 shell PTY 报告，要求报告类型、机器、运行时/工具版本与夹具形状一致；fanout 比较 `emitMedianMs`、`drainMedianMs`、`dataEventCountMedian`，真实 PTY 洪水比较 `drainMedianMs`、`sessionDataEventCountMedian`，交互 shell 比较 `startupTokenMedianMs`、`tailExitMedianMs`、`dataEventCountMedian`，输出 `stable` / `improved` / `regression`。默认容差 25%，回归默认非零退出，`--report-only` 只生成报告；raw PTY 分块数、post-tail exit 亚毫秒噪声和 heartbeat 偶发值只作上下文，不作为 verdict 指标。
+`terminal-session-compare.mjs` 比较两份 fanout、真实 PTY 洪水或交互 shell PTY 报告，要求报告类型、机器、运行时/工具版本（交互报告含 shell 二进制 SHA-256）与夹具形状一致；fanout 比较 `emitMedianMs`、`drainMedianMs`、`dataEventCountMedian`，真实 PTY 洪水比较 `drainMedianMs`、`sessionDataEventCountMedian`，交互 shell 比较 `startupTokenMedianMs`、`tailExitMedianMs`、`dataEventCountMedian`，输出 `stable` / `improved` / `regression`。默认容差 25%，回归默认非零退出，`--report-only` 只生成报告；raw PTY 分块数、post-tail exit 亚毫秒噪声和 heartbeat 偶发值只作上下文，不作为 verdict 指标。
 
 ```sh
 node scripts/perf/terminal-session-compare.mjs   --baseline /tmp/terminal-fanout-base.json --current /tmp/terminal-fanout-current.json   --out /tmp/terminal-session-compare.json
