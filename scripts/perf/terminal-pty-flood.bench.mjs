@@ -18,6 +18,7 @@ import { median } from "./terminal-output.bench.mjs";
 
 const desktopRequire = createRequire(new URL("../../apps/desktop/package.json", import.meta.url));
 const SENTINEL_SCAN_TAIL_LENGTH = 128 * 1024;
+const PTY_COLS = 120;
 
 export function parseArgs(argv) {
 	const options = { chunks: 32_768, chunkLength: 64, repeats: 1, out: null, holdout: false, help: false };
