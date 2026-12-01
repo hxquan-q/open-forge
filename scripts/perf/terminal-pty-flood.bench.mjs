@@ -106,6 +106,14 @@ function loadNodePty() {
 	return desktopRequire("@lydell/node-pty");
 }
 
+function nodePtyVersion() {
+	const packageJson = desktopRequire("@lydell/node-pty/package.json");
+	if (typeof packageJson.version !== "string" || packageJson.version.length === 0) {
+		throw new Error("@lydell/node-pty package version is unavailable");
+	}
+	return packageJson.version;
+}
+
 function childEnvironment() {
 	const env = { PATH: process.env.PATH ?? "" };
 	for (const key of ["SYSTEMROOT", "SystemRoot", "WINDIR", "TEMP", "TMP"]) {
@@ -385,7 +393,7 @@ export async function runBenchmark(options) {
 			logicalCpuCount: cpus().length,
 			totalMemoryBytes: totalmem(),
 		},
-		tools: { runtime: `node ${process.version}`, nodePty: "loaded" },
+		tools: { runtime: `node ${process.version}`, nodePty: `@lydell/node-pty ${nodePtyVersion()}` },
 		fixture: {
 			chunks: options.chunks,
 			chunkLength: options.chunkLength,
