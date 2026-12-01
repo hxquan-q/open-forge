@@ -1,7 +1,7 @@
 ---
 id: TASK-0598
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: scripts/perf
 requirement: []
@@ -50,5 +50,5 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：扩展 `terminal-session-compare.mjs` 自动识别交互 shell PTY 报告，校验机器、运行时/PTY 版本与 shell/HOME/行列/参数/token/rounds/holdout 夹具形状后比较 `startupTokenMedianMs`、`tailExitMedianMs`、`dataEventCountMedian`；raw 分块、post-tail exit 亚毫秒噪声和 heartbeat 只保留在原始报告，不进入 verdict。新增 15 个定向测试覆盖 interactive 正反向 verdict、shell/args/rounds 不匹配、畸形 fixture、缺失指标以及既有 fanout/pty 行为。真实 macOS zsh 双报告 CLI verdict stable（startup 27.02→21.30ms、tail+exit 1.62→1.91ms、events 5→5，均在 25% 容差内）；人工 doubling tail+exit 验证 regression 默认非零退出、`--report-only` 为零。定向 15/15、影响面 993/993、quick gate 与完整 `bun run check` 通过。
 - 发布：未授权。
