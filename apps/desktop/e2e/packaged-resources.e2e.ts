@@ -146,11 +146,21 @@ describe("Vetta Desktop packaged host transport", () => {
 					let token;
 					let unsubscribe;
 					const api = window.vetta;
-					const cleanupSession = async () => {
-						if (typeof unsubscribe === "function") unsubscribe();
-						if (!created) return;
-						await api.session.dispose(token, created.sessionId).catch(() => {});
-						await api.session.delete(token, created.sessionPath).catch(() => {});
+					const cleanupSession = async (ignoreErrors) => {
+						const failures = [];
+						const capture = async (label, operation) => {
+							try {
+								await operation();
+							} catch (error) {
+								failures.push(label + ": " + errorMessage(error));
+							}
+						};
+						if (typeof unsubscribe === "function") await capture("unsubscribe", async () => unsubscribe());
+						if (created) {
+							await capture("dispose", () => api.session.dispose(token, created.sessionId));
+							await capture("delete", () => api.session.delete(token, created.sessionPath));
+						}
+						if (failures.length > 0 && !ignoreErrors) throw new Error("session cleanup failed: " + failures.join("; "));
 					};
 					try {
 						if (!api?.hostAccess?.claim || typeof api.session?.prompt !== "function") {
@@ -190,16 +200,16 @@ describe("Vetta Desktop packaged host transport", () => {
 							events.some((event) => event.includes('"type":"session.lifecycle"') && event.includes('"phase":"agent_end"'));
 						while (!hasTerminalEvents()) {
 							if (Date.now() >= deadline) {
-								return { ok: false, stage, message: "timed out waiting for the completion event", events: events.slice(-8) };
+								throw new Error("timed out waiting for the completion event; tail=" + events.slice(-8).join(" | "));
 							}
 							await new Promise((resolve) => setTimeout(resolve, 100));
 						}
 						stage = "cleanup";
-						await cleanupSession();
+						await cleanupSession(false);
 						created = undefined;
 						return { ok: true };
 					} catch (error) {
-						await cleanupSession();
+						await cleanupSession(true);
 						return { ok: false, stage, message: errorMessage(error) };
 					}
 				})()`);
