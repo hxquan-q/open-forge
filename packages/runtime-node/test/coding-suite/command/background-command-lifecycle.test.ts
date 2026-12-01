@@ -156,6 +156,7 @@ describe("background command lifecycle", () => {
 		service.dispose();
 		expect(service.get(disposed.id)).toMatchObject({ status: "killed", endedBy: "dispose" });
 		expect(outputStore.removed).toContain(`memory://${disposed.id}`);
+		expect(outputStore.removed).toContain(`memory://${stopped.id}`);
 		await expect(service.wait("missing", { maxMs: 1 })).rejects.toThrow('Background task "missing" not found.');
 	});
 

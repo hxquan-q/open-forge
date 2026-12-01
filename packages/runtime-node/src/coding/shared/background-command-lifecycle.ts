@@ -452,6 +452,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 			disposed = true;
 			discardFinalizedOutput = true;
 			for (const [id, task] of tasks) {
+				if (task.finalized) discardOutput(task);
 				if (task.ended) continue;
 				if (task.detachedGroup) void releaseDetachedTask(task);
 				else stop(id, "dispose");
