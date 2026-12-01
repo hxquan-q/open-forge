@@ -103,7 +103,9 @@ describe("Coding Agent bootstrap", () => {
 			configFileSource: { exists: () => false, read: () => "" },
 			builtInModels: [plainModel],
 		});
-		const availableSpy = vi.spyOn(modelRegistry, "getAvailable");
+		modelRegistry.getAvailable = () => {
+			throw new Error("explicit provider selection must not scan credentials");
+		};
 		const bootstrap = await createCodingAgentBootstrap({
 			args: ["--mode", "rpc", "--provider", "test", "--api-key", "cli-key"],
 			cwd: "/workspace",
@@ -117,7 +119,6 @@ describe("Coding Agent bootstrap", () => {
 		const initial = await resolveCodingAgentInitialModel(bootstrap);
 
 		expect(initial.model).toMatchObject({ provider: "test", id: "plain-model" });
-		expect(availableSpy).not.toHaveBeenCalled();
 	});
 });
 
