@@ -1,3 +1,4 @@
+// Copyright The Open Forge contributors.
 import type { ThinkingLevel } from "@vetta/agent-core";
 import { type Api, type Model, resolveModelThinkingLevel } from "@vetta/ai";
 import type { CodingAgentAuthRuntime } from "../auth/index.js";
