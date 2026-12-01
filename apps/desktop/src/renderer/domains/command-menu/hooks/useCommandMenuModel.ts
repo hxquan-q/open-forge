@@ -26,7 +26,6 @@ import type { CommandMenuGroupView, CommandMenuViewLabels } from "@vetta-org/the
 import { useAtom, useAtomValue, useStore } from "jotai";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { resolveDesktopSessionOpenTarget } from "@/shared/session-access";
 import type { DesktopSessionSearchResult } from "@/shared/session-search";
 import type { DesktopTeamSidebarConversation } from "@/shared/sidebar-conversation";
 import { prefetchCommandMenuAction } from "../../../root-layout/nav-route-prefetch";
@@ -36,6 +35,7 @@ import { rememberSpaceLocation, revealSpaceItem, spaceDisplayName } from "../../
 import { buildCommandMenuGroups, type CommandMenuGroupLabels } from "../lib/build-groups";
 import { pickLatestOpenableSession } from "../lib/latest-session";
 import { tokenizeCommandMenuQuery } from "../lib/match";
+import { openSessionResult } from "../lib/open-session-result";
 import { findSidebarSessions } from "../lib/sidebar-sessions";
 import {
 	buildInstalledAbilityEntries,
@@ -461,12 +461,7 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 			// 打开前先切到条目归属的空间：全局搜索跨所有空间，落点应带上下文。
 			// 团队会话不进空间（ADR-0156），commandSpaceItem 不映射，这里自然不切换。
 			const item = commandSpaceItem(action);
-			if (
-				item &&
-				(action.kind !== "openSession" ||
-					resolveDesktopSessionOpenTarget(action.result.session.access) !== "unavailable")
-			)
-				revealSpaceItem(store, item);
+			if (item && action.kind !== "openSession") revealSpaceItem(store, item);
 			switch (action.kind) {
 				case "openTeamSession": {
 					const { teamId, teamSessionId: sessionId } = action.session;
@@ -523,31 +518,8 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 						params: { pluginId: action.pluginId, viewId: action.viewId },
 					});
 					return true;
-				case "openSession": {
-					const { result } = action;
-					const target = resolveDesktopSessionOpenTarget(result.session.access);
-					if (target === "viewer") {
-						if (result.sourceKind === "conversation" || result.sourceKind === "project")
-							rememberSpaceLocation(store, {
-								kind: "conversation",
-								cwd: result.sourceCwd,
-								path: result.session.path,
-								viewer: true,
-							});
-						void navigate({
-							to: "/viewer/$path",
-							params: { path: encodeURIComponent(result.session.path) },
-						});
-						return true;
-					}
-					if (target === "interactive") {
-						// batch 会话的落点是它自己的 cwd，其余取侧栏分桶的 sourceCwd。
-						const cwd = result.sourceKind === "batch" ? result.session.cwd : result.sourceCwd;
-						void onOpenSession(cwd, result.session.path, result.executionMode);
-						return true;
-					}
-					return false;
-				}
+				case "openSession":
+					return openSessionResult(action.result, { navigate, store, onOpenSession });
 			}
 		},
 		[navigate, onOpenSession, store],

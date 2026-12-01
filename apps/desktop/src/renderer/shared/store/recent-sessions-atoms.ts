@@ -12,6 +12,8 @@ import { atomWithStorage, createJSONStorage } from "jotai/utils";
 export interface RecentSessionVisit {
 	readonly path: string;
 	readonly openedAt: number;
+	/** 打开时归属的项目/对话 cwd；旧本地记录可能没有。 */
+	readonly cwd?: string;
 }
 
 export const RECENT_SESSIONS_LIMIT = 30;
@@ -23,7 +25,8 @@ function isVisit(value: unknown): value is RecentSessionVisit {
 		typeof value === "object" &&
 		value !== null &&
 		typeof Reflect.get(value, "path") === "string" &&
-		typeof Reflect.get(value, "openedAt") === "number"
+		typeof Reflect.get(value, "openedAt") === "number" &&
+		(Reflect.get(value, "cwd") === undefined || typeof Reflect.get(value, "cwd") === "string")
 	);
 }
 
@@ -45,13 +48,17 @@ export function withRecentSessionVisit(
 	visits: readonly RecentSessionVisit[],
 	path: string,
 	openedAt: number,
+	cwd?: string,
 ): readonly RecentSessionVisit[] {
-	if (visits[0]?.path === path) return visits;
-	return [{ path, openedAt }, ...visits.filter((visit) => visit.path !== path)].slice(0, RECENT_SESSIONS_LIMIT);
+	if (visits[0]?.path === path && visits[0]?.cwd === cwd) return visits;
+	return [{ path, openedAt, ...(cwd ? { cwd } : {}) }, ...visits.filter((visit) => visit.path !== path)].slice(
+		0,
+		RECENT_SESSIONS_LIMIT,
+	);
 }
 
-export const recordRecentSessionVisitAtom = atom(null, (get, set, path: string) => {
+export const recordRecentSessionVisitAtom = atom(null, (get, set, path: string, cwd?: string) => {
 	const current = get(recentSessionVisitsAtom);
-	const next = withRecentSessionVisit(current, path, Date.now());
+	const next = withRecentSessionVisit(current, path, Date.now(), cwd);
 	if (next !== current) set(recentSessionVisitsAtom, next);
 });

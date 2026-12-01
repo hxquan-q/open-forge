@@ -28,6 +28,7 @@ export * from "./notification-atoms";
 export * from "./plan-mode-atoms";
 export * from "./plugin-atoms";
 export * from "./project-atoms";
+export * from "./recent-sessions-atoms";
 export * from "./running-sessions-atoms";
 export * from "./scheduler-atoms";
 export * from "./session-input-draft";

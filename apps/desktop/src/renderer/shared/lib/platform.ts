@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 /** Platform detection utilities */
 
 export const isMac = navigator.platform.toUpperCase().includes("MAC");
@@ -38,9 +39,16 @@ export function eventToShortcut(e: KeyboardEvent): string | null {
 /**
  * Check if a KeyboardEvent matches a serialized shortcut string.
  */
+/**
+ * 比较已序列化按键与绑定。Windows/Linux 上 Control 是 mod 键；
+ * 对以 ctrl 开头的绑定接受对应的 mod 序列，保证「ctrl+tab」在这两个平台真的可按。
+ */
+export function matchesRecordedShortcut(recorded: string | null, shortcut: string, mac = isMac): boolean {
+	return recorded === shortcut || (!mac && recorded === shortcut.replace(/^ctrl\+/, "mod+"));
+}
+
 export function matchesShortcut(e: KeyboardEvent, shortcut: string): boolean {
-	const recorded = eventToShortcut(e);
-	return recorded === shortcut;
+	return matchesRecordedShortcut(eventToShortcut(e), shortcut);
 }
 
 /**
