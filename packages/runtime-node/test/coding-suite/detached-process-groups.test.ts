@@ -112,7 +112,7 @@ describe.runIf(posix)("processes a command leaves running", () => {
 
 		expect(origin.tail).toContain("中文输出");
 		const daemon = adopted(service, origin);
-		service.stop(daemon.id, "user");
+		service.stop(daemon.id, "caller");
 	});
 
 	it("keeps collecting what the daemon prints and reports when it exits on its own", async () => {
