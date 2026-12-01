@@ -7,6 +7,10 @@ import { z } from "zod";
 import {
 	RUNTIME_CANARY_BATCH_PROMPT,
 	RUNTIME_CANARY_FIRST_PROMPT,
+	RUNTIME_CANARY_FIRST_WRITE_COMPLETE,
+	RUNTIME_CANARY_FIRST_WRITE_CONTENT,
+	RUNTIME_CANARY_FIRST_WRITE_PATH,
+	RUNTIME_CANARY_FIRST_WRITE_PROMPT,
 	RUNTIME_CANARY_KNOWLEDGE_COMPLETE,
 	RUNTIME_CANARY_KNOWLEDGE_FAILURE_SOURCE_PATH,
 	RUNTIME_CANARY_KNOWLEDGE_PENDING_SOURCE_PATH,
@@ -117,6 +121,21 @@ export async function startRuntimeCanaryProvider(rootDir: string): Promise<Runti
 						title: "Runtime Canary Knowledge",
 						summary: "Knowledge processing through the real Desktop process.",
 						body: "# Runtime Canary Knowledge\n\nProcessed by the selected Knowledge session.",
+					}),
+				);
+			} else if (
+				serializedInput.includes(RUNTIME_CANARY_FIRST_WRITE_PROMPT) &&
+				serializedLatestInput.includes("Successfully wrote") &&
+				serializedLatestInput.includes(RUNTIME_CANARY_FIRST_WRITE_PATH)
+			) {
+				writeEvents(response, textResponseEvents(RUNTIME_CANARY_FIRST_WRITE_COMPLETE));
+			} else if (serializedLatestInput.includes(RUNTIME_CANARY_FIRST_WRITE_PROMPT)) {
+				writeEvents(
+					response,
+					toolCallResponseEvents("write", {
+						description: "Write the Runtime Canary packaged first-task file",
+						path: RUNTIME_CANARY_FIRST_WRITE_PATH,
+						content: RUNTIME_CANARY_FIRST_WRITE_CONTENT,
 					}),
 				);
 			} else if (serializedLatestInput.includes(RUNTIME_CANARY_QUESTION_PROMPT)) {
@@ -259,7 +278,6 @@ async function writeFixtureConfiguration(fixture: RuntimeCanaryFixture): Promise
 						[RUNTIME_CANARY_MODEL_PROVIDER]: {
 							baseUrl: fixture.providerBaseUrl,
 							api: "openai-responses",
-							apiKey: "runtime-canary-key",
 							models: [
 								{
 									id: RUNTIME_CANARY_MODEL_ID,

@@ -1,11 +1,19 @@
 // Modified by The Open Forge contributors.
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Server } from "node:http";
 import { startUpdateFeedFixture } from "./e2e/update-feed-fixture.mjs";
+import {
+	RUNTIME_CANARY_FIRST_WRITE_COMPLETE,
+	RUNTIME_CANARY_FIRST_WRITE_PROMPT,
+} from "./src/main/app-debug/runtime-canary/contracts.js";
+import {
+	type RuntimeCanaryProvider,
+	startRuntimeCanaryProvider,
+} from "./src/main/app-debug/runtime-canary/provider.js";
 import {
 	resolveElectronE2eServiceOptions,
 	resolveElectronE2eSpecRetryOptions,
@@ -32,6 +40,8 @@ const packagedArtifactRoot = process.env.VETTA_E2E_PACKAGED_ROOT?.trim()
 	: packageRoot;
 let updateFeedServer: Server | undefined;
 let stagedAppImageRoot: string | undefined;
+let runtimeCanaryProvider: RuntimeCanaryProvider | undefined;
+let runtimeCanaryRoot: string | undefined;
 
 /**
  * Resolve the real electron executable under node_modules/electron.
@@ -104,9 +114,9 @@ function expandE2eHomeDirectory(value: string): string {
 	return value;
 }
 
-function readExistingModelsConfig(modelsPath: string): Record<string, unknown> {
+function readExistingJsonObject(jsonPath: string): Record<string, unknown> {
 	try {
-		const parsed: unknown = JSON.parse(readFileSync(modelsPath, "utf8"));
+		const parsed: unknown = JSON.parse(readFileSync(jsonPath, "utf8"));
 		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
 	} catch {
 		// 不存在或损坏的 E2E 配置按空配置合并，不在这里阻断启动。
@@ -114,13 +124,17 @@ function readExistingModelsConfig(modelsPath: string): Record<string, unknown> {
 	return {};
 }
 
-function seedE2eModelConfig(): void {
+function resolveE2eAgentDir(): string {
 	const configuredAgentDir = process.env.VETTA_CODING_AGENT_DIR;
-	const agentDir = configuredAgentDir
+	return configuredAgentDir
 		? expandE2eHomeDirectory(configuredAgentDir)
 		: path.join(process.env.VETTA_HOME ?? "", "agent");
+}
+
+function seedE2eModelConfig(): void {
+	const agentDir = resolveE2eAgentDir();
 	const modelsPath = path.join(agentDir, "models.json");
-	const existing = readExistingModelsConfig(modelsPath);
+	const existing = readExistingJsonObject(modelsPath);
 	const existingProviders =
 		existing.providers && typeof existing.providers === "object" && !Array.isArray(existing.providers)
 			? (existing.providers as Record<string, unknown>)
@@ -156,6 +170,49 @@ function seedE2eModelConfig(): void {
 			2,
 		),
 	);
+}
+
+function mergeRuntimeCanaryFixture(fixture: RuntimeCanaryProvider["fixture"]): void {
+	const agentDir = resolveE2eAgentDir();
+	const modelsPath = path.join(agentDir, "models.json");
+	const authPath = path.join(agentDir, "auth.json");
+	const sourceModels = readExistingJsonObject(path.join(fixture.agentDir, "models.json"));
+	const sourceProviders =
+		sourceModels.providers && typeof sourceModels.providers === "object" && !Array.isArray(sourceModels.providers)
+			? (sourceModels.providers as Record<string, unknown>)
+			: {};
+	const targetModels = readExistingJsonObject(modelsPath);
+	const targetProviders =
+		targetModels.providers && typeof targetModels.providers === "object" && !Array.isArray(targetModels.providers)
+			? (targetModels.providers as Record<string, unknown>)
+			: {};
+	mkdirSync(agentDir, { recursive: true });
+	writeFileSync(
+		modelsPath,
+		JSON.stringify(
+			{
+				...targetModels,
+				providers: { ...targetProviders, ...sourceProviders },
+			},
+			null,
+			2,
+		),
+	);
+	writeFileSync(
+		authPath,
+		JSON.stringify(
+			{
+				...readExistingJsonObject(authPath),
+				...readExistingJsonObject(path.join(fixture.agentDir, "auth.json")),
+			},
+			null,
+			2,
+		),
+	);
+	process.env.VETTA_E2E_RUNTIME_CANARY_WORKSPACE = fixture.workspace;
+	process.env.VETTA_E2E_RUNTIME_CANARY_MODEL_KEY = fixture.modelKey;
+	process.env.VETTA_E2E_RUNTIME_CANARY_FIRST_WRITE_PROMPT = RUNTIME_CANARY_FIRST_WRITE_PROMPT;
+	process.env.VETTA_E2E_RUNTIME_CANARY_FIRST_WRITE_COMPLETE = RUNTIME_CANARY_FIRST_WRITE_COMPLETE;
 }
 
 seedE2eModelConfig();
@@ -204,6 +261,12 @@ export const config = {
 		timeout: 120_000,
 	},
 	onPrepare: async () => {
+		if (usePackaged && process.env.VETTA_E2E_RUNTIME_CANARY !== "0") {
+			runtimeCanaryRoot = mkdtempSync(path.join(tmpdir(), "vetta-e2e-runtime-canary-"));
+			runtimeCanaryProvider = await startRuntimeCanaryProvider(runtimeCanaryRoot);
+			mergeRuntimeCanaryFixture(runtimeCanaryProvider.fixture);
+			console.log(`[wdio] packaged E2E runtime canary provider: ${runtimeCanaryProvider.fixture.providerBaseUrl}`);
+		}
 		if (!usePackaged || process.env.VETTA_E2E_UPDATE_FEED === "0") return;
 		const fixture = await startUpdateFeedFixture({
 			version: packageVersion,
@@ -215,9 +278,16 @@ export const config = {
 		process.env.VETTA_E2E_UPDATE_URL = fixture.url;
 		console.log(`[wdio] packaged E2E update feed: ${fixture.url}`);
 	},
-	onComplete: () => {
+	onComplete: async () => {
 		updateFeedServer?.close();
 		updateFeedServer = undefined;
+		try {
+			await runtimeCanaryProvider?.close();
+		} finally {
+			runtimeCanaryProvider = undefined;
+			if (runtimeCanaryRoot) rmSync(runtimeCanaryRoot, { recursive: true, force: true });
+			runtimeCanaryRoot = undefined;
+		}
 		if (stagedAppImageRoot) rmSync(stagedAppImageRoot, { recursive: true, force: true });
 		stagedAppImageRoot = undefined;
 	},
