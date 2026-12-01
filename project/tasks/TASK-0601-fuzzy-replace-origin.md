@@ -11,9 +11,9 @@ related_plan: []
 related_tasks: [TASK-0600]
 related_issues: []
 related_bugs: []
-execution: parallel
+execution: serial
 branch: task/TASK-0601-fuzzy-replace-origin
-worktree: /Users/devin/repos/open-forge-wt/task-0601-fuzzy-replace-origin
+worktree: 主工作区串行
 base_commit: 74d1e1534
 read_paths:
   - AGENTS.md
