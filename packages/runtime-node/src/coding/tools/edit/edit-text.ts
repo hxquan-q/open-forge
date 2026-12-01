@@ -50,6 +50,11 @@ function rawOffsetAtNormalizedBoundary(map: LineEndingNormalization, normalizedO
 	return normalizedOffset + low;
 }
 
+function appendRawPart(output: string, part: string, preferredEnding: "\r\n" | "\n"): string {
+	if (!output.endsWith("\r") || !part.startsWith("\n")) return output + part;
+	return output.slice(0, -1) + preferredEnding + preferredEnding + part.slice(1);
+}
+
 function normalizeFuzzyCharacters(text: string): string {
 	return text
 		.replace(/[\u2018\u2019\u201A\u201B]/g, "'")
@@ -250,12 +255,13 @@ export function prepareExactTextEdit(
 		const rawStart = rawOffsetAtNormalizedBoundary(lineEndingNormalization, occurrence.originalIndex);
 		const rawEnd = rawOffsetAtNormalizedBoundary(lineEndingNormalization, normalizedEnd);
 		replacedContent += normalizedContent.substring(cursor, occurrence.originalIndex) + normalizedNewText;
-		rawReplacedContent += content.substring(rawCursor, rawStart) + rawReplacementText;
+		rawReplacedContent = appendRawPart(rawReplacedContent, content.substring(rawCursor, rawStart), originalEnding);
+		rawReplacedContent = appendRawPart(rawReplacedContent, rawReplacementText, originalEnding);
 		cursor = normalizedEnd;
 		rawCursor = rawEnd;
 	}
 	replacedContent += normalizedContent.substring(cursor);
-	rawReplacedContent += content.substring(rawCursor);
+	rawReplacedContent = appendRawPart(rawReplacedContent, content.substring(rawCursor), originalEnding);
 	if (normalizedContent === replacedContent) {
 		throw new Error(
 			`No changes made to ${displayPath}. The replacement produced identical content. This might indicate an issue with special characters or the text not existing as expected.`,

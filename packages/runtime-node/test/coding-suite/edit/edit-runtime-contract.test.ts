@@ -140,6 +140,20 @@ describe("runtime edit tool", () => {
 			newText: "changed",
 			expected: "changed\nthird\r\n",
 		},
+		{
+			label: "mixed-line-endings-lone-cr-collision",
+			initial: "a\rtext\nb",
+			oldText: "text",
+			newText: "",
+			expected: "a\n\nb",
+		},
+		{
+			label: "mixed-line-endings-lone-cr-collision-crlf-preferred",
+			initial: "z\r\na\rtext\nb",
+			oldText: "text",
+			newText: "",
+			expected: "z\r\na\r\n\r\nb",
+		},
 	])("preserves exact-text behavior for $label", compareExactEdit);
 
 	it.each([
