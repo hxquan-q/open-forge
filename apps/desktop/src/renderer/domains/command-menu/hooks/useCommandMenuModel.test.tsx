@@ -161,12 +161,15 @@ it("suppresses the marker animation on typing but not on arrow navigation", asyn
 it("stops at both ends of the flattened row order instead of wrapping around", async () => {
 	const { result } = render();
 	act(() => result.current.onQueryChange("alp"));
-	await waitFor(() => expect(result.current.groups.length).toBeGreaterThan(0));
-
-	const selectableRowIds = result.current.groups.flatMap((group) =>
-		group.items.filter((item) => !item.disabled).map((item) => item.id),
+	const flattenedSelectableIds = () =>
+		result.current.groups.flatMap((group) =>
+			group.items.filter((item) => !item.disabled).map((item) => item.id),
+		);
+	await waitFor(() =>
+		expect(flattenedSelectableIds()).toEqual(["project:/w/alpha", "project:/w/alpine", "ability:marketplace-search"]),
 	);
-	expect(selectableRowIds.length).toBeGreaterThan(1);
+
+	const selectableRowIds = flattenedSelectableIds();
 	const first = selectableRowIds[0];
 	const expectedLast = selectableRowIds[selectableRowIds.length - 1];
 	expect(result.current.selectedId).toBe(first);
