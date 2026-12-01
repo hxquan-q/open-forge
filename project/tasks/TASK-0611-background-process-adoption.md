@@ -20,6 +20,8 @@ read_paths:
   - packages/runtime-node/src/coding/host/local-command-host.ts
   - packages/runtime-node/src/coding/shared/background-command-lifecycle.ts
 write_paths:
+  - apps/desktop/src/renderer/domains/activity-panel/components/SubagentActivityViews.test.tsx
+  - apps/desktop/src/renderer/domains/activity-panel/hooks/useBackgroundTasksTabPanelModel.test.tsx
   - apps/desktop/src/renderer/domains/activity-panel/hooks/useBackgroundTasksTabPanelModel.ts
   - apps/desktop/src/renderer/domains/activity-panel/services/background-task-items.ts
   - apps/desktop/src/renderer/domains/activity-panel/services/background-task-items.test.ts
@@ -37,11 +39,16 @@ write_paths:
   - packages/runtime-node/src/coding/host/local-command-host.ts
   - packages/runtime-node/src/coding/host/session-command-environment.ts
   - packages/runtime-node/src/coding/index.ts
+  - packages/runtime-node/src/coding/node-tool-environment.ts
   - packages/runtime-node/src/coding/shared/background-command-executor.ts
   - packages/runtime-node/src/coding/shared/background-command-host.ts
   - packages/runtime-node/src/coding/shared/background-command-lifecycle.ts
   - packages/runtime-node/src/coding/shared/background-command-service.ts
+  - packages/runtime-node/test/coding-suite/command/background-command-lifecycle.test.ts
+  - packages/runtime-node/test/coding-suite/command/background-command-runtime-contract.test.ts
   - packages/runtime-node/test/coding-suite/detached-process-groups.test.ts
+  - packages/runtime-ssh/src/ssh-background-command-host.ts
+  - packages/runtime-ssh/src/ssh-tool-environment.ts
   - packages/runtime-tools/src/coding/host/background-command-service.ts
   - packages/runtime-tools/src/coding/host/index.ts
   - packages/theme-ui/src/activity/BackgroundTasksTabPanelView.tsx
@@ -69,7 +76,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：适配上游进程组收编方案：本地 POSIX 命令退出后仍存活的进程组会登记为 `detached-process` 后台任务，支持输出跟踪、停止、持久化恢复和重启后重接管；Desktop 活动面板显示「后台进程」徽标，模型通知避免虚构退出码。保留本分支输出冲刷语义， detached 探测从 shell `exit` 即时启动，短生命周期后台进程不会被 1 秒 flush fallback 吞掉；shutdown/dispose 释放观察时关闭输出流，避免泄漏。定向 detached 9/9、生命周期 8/8、后台命令相关 21/21、Desktop 映射 7/7、theme-ui 299/299、coding-agent 通知 4/4 通过；`test:impact`、`test:changed` 与完整 `bun run check` 均通过。
+- 实际修改与验证：适配上游进程组收编方案：本地 POSIX 命令退出后仍存活的进程组会登记为 `detached-process` 后台任务，支持输出跟踪、停止、持久化恢复和重启后重接管；Desktop 活动面板显示「后台进程」徽标，模型通知避免虚构退出码。保留本分支输出冲刷语义，detached 探测从 shell `exit` 即时启动，短生命周期后台进程不会被 1 秒 flush fallback 吞掉；shutdown/dispose 释放观察时关闭输出流，避免泄漏。评审加固已并入：恢复任务保留稳定编号和既有输出；收编 watcher 等待继承输出管道闭合后才结束；本地/SSH 日志和注册表以 0600 创建；Team 聚合面板按运行时路由同名任务操作；显式 timeout 在统一后台执行链内硬停止，不再绕过收编；用户与模型文案不再夸大进程存续保证。最终定向 runtime-node 28/28、Desktop 9/9 通过；`test:impact`、`test:changed` 与完整 `bun run check` 均通过。
 - 评审与集成：等待 PR CI 与 Review。
 - 未运行与风险：未做真实 Desktop GUI 验证；Windows 无进程组语义、SSH/沙箱路径按 ADR 不收编，`setsid`/二次 fork 换组进程仍是已知缺口。
 - 发布：未授权。
