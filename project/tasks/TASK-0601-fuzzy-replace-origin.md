@@ -1,7 +1,7 @@
 ---
 id: TASK-0601
 type: task
-status: in_progress
+status: verifying
 priority: P1
 owner: packages/runtime-node
 requirement: []
@@ -49,7 +49,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：模糊匹配现在通过归一化字符到原始 UTF-16 offsets 的映射定位命中范围，替换写回基于原始 LF 归一化内容，不再把整文件模糊归一化结果写回；唯一性计数与 `replaceAll` 使用同一精确+模糊命中集合，单处 `replaceAll` 返回 `1 occurrence`。新增无关原文保留、混合命中一致、精确行尾空白保留合同测试。定向 31/31、runtime-node 影响面 261/261、`bun run test:changed`、`bun run check` 通过；真实文件系统集成验收中精确+模糊混合 2 处均替换，前后无关 typographic 字符与行尾空格逐字保留。
 - 评审与集成：待 PR Review。
-- 未运行与风险：待记录。
+- 未运行与风险：未做发布；空 oldText 非 replaceAll 的既有兼容行为未改变。
 - 发布：未授权。
