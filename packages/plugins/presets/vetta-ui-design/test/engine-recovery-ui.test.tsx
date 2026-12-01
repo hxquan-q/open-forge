@@ -161,7 +161,7 @@ it("unmounts consumers of a dead port and restarts the design engine automatical
 
 it("shows the managed Node settings guidance when the local Node command cannot start", async () => {
 	mocks.startDesignServer.mockRejectedValueOnce(
-		new Error("Error invoking remote method 'plugins:run-command': Error: Command failed to start: node (ENOENT)"),
+		new Error("Error invoking remote method 'vetta:plugins:command-run': Error: Command failed to start: node (ENOENT)"),
 	);
 
 	await act(async () => root.render(<CanvasTab />));
