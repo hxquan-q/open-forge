@@ -56,17 +56,20 @@ describe("acquireConversationFileLock", () => {
 
 	it("心跳刷新持锁文件 mtime", async () => {
 		const release = await acquireConversationFileLock(lockPath, "s-4", { heartbeatMs: 10 });
-		const initialMtimeMs = (await stat(lockPath)).mtimeMs;
+		try {
+			const initialMtimeMs = (await stat(lockPath)).mtimeMs;
 
-		// 初始 mtime 来自创建锁文件；只有心跳再次 utimes 后才应看到它变大。
-		// 这样不需要和心跳抢老去时间戳，也不把竞争者成败绑定到压缩调度窗口。
-		await vi.waitFor(
-			async () => {
-				expect((await stat(lockPath)).mtimeMs).toBeGreaterThan(initialMtimeMs);
-			},
-			{ timeout: 5_000, interval: 10 },
-		);
-		await release();
+			// 初始 mtime 来自创建锁文件；只有心跳再次 utimes 后才应看到它变大。
+			// 这样不需要和心跳抢老去时间戳，也不把竞争者成败绑定到压缩调度窗口。
+			await vi.waitFor(
+				async () => {
+					expect((await stat(lockPath)).mtimeMs).toBeGreaterThan(initialMtimeMs);
+				},
+				{ timeout: 5_000, interval: 10 },
+			);
+		} finally {
+			await release();
+		}
 		await expect(stat(lockPath)).rejects.toMatchObject({ code: "ENOENT" });
 	});
 
