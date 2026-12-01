@@ -128,6 +128,18 @@ node scripts/perf/terminal-output.bench.mjs --holdout
 node scripts/perf/terminal-output-compare.mjs   --baseline /tmp/terminal-base.json --current /tmp/terminal-current.json   --out /tmp/terminal-compare.json
 ```
 
+
+## Terminal 输出事件 fanout 基准
+
+`terminal-session-fanout.bench.mjs` 用确定性同步小块洪水测量 `TerminalSession` 合批后的订阅事件数、字节顺序 hash、replay 尾部 oracle 与退出前 flush；不启动 PTY/Electron。它验证的是主进程事件 fanout 行为，不替代真实 PTY 集成压测。
+
+```sh
+node scripts/perf/terminal-session-fanout.bench.mjs --out /tmp/terminal-fanout.json
+node scripts/perf/terminal-session-fanout.bench.mjs --holdout
+```
+
+核心结果：`emitMedianMs`、`drainMedianMs`、`dataEventCountMedian`、`fanoutCompressionRatio` 与 `maxDataEventLength`；正确性要求所有字节恰好到达一次、顺序 hash 匹配、事件压缩至少 20x、退出前 pending tail 先 flush。`--holdout` 只改变块数与块长，用于避免按固定夹具调参。
+
 ## 会话历史增量读取基准
 
 `session-history.bench.mjs` 借鉴 pi-desktop `bench-sessions` 的大会话测量方式，针对 Open Forge native conversation 目录索引、整份解析、缓存命中与 append-only 增量读取输出机器可读 `METRIC` JSON。夹具生成和正确性 oracle 不计入计时；`--holdout` 只改变尺寸与载荷，用于避免按固定夹具调参。
