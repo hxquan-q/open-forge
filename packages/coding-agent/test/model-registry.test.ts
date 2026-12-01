@@ -639,6 +639,52 @@ describe("CodingAgentModelRuntime", () => {
 			};
 		}
 
+		function providerWithCredentialRef(credentialRef: string) {
+			const config = providerWithApiKey("unused");
+			delete (config as { apiKey?: string }).apiKey;
+			return { ...config, credentialRef };
+		}
+
+		test("credentialRef without injected runtime key does not fall back to no-auth placeholder", async () => {
+			writeRawModelsJson({
+				"custom-provider": providerWithCredentialRef("desktop-credential-ref"),
+			});
+
+			const registry = createCodingAgentModelRuntime(authStorage, { modelsJsonPath });
+			const model = getModelsForProvider(registry, "custom-provider")[0];
+
+			expect(model).toBeDefined();
+			expect(await registry.getApiKey(model)).toBeUndefined();
+			expect(await registry.getApiKeyForProvider("custom-provider")).toBeUndefined();
+			expect(registry.getAvailable().some((entry) => entry.provider === "custom-provider")).toBe(false);
+		});
+
+		test("empty credentialRef is ignored without invalidating other providers", () => {
+			writeRawModelsJson({
+				"empty-ref-provider": providerWithCredentialRef(""),
+				"other-provider": providerWithApiKey("TEST_KEY"),
+			});
+
+			const registry = createCodingAgentModelRuntime(authStorage, { modelsJsonPath });
+
+			expect(getModelsForProvider(registry, "empty-ref-provider")).toHaveLength(1);
+			expect(getModelsForProvider(registry, "other-provider")).toHaveLength(1);
+		});
+
+		test("credentialRef provider becomes available when runtime key is injected", async () => {
+			writeRawModelsJson({
+				"custom-provider": providerWithCredentialRef("desktop-credential-ref"),
+			});
+			authStorage.setRuntimeApiKey("custom-provider", "runtime-key");
+
+			const registry = createCodingAgentModelRuntime(authStorage, { modelsJsonPath });
+			const model = getModelsForProvider(registry, "custom-provider")[0];
+
+			expect(await registry.getApiKey(model)).toBe("runtime-key");
+			expect(await registry.getApiKeyForProvider("custom-provider")).toBe("runtime-key");
+			expect(registry.getAvailable().some((entry) => entry.provider === "custom-provider")).toBe(true);
+		});
+
 		test("apiKey with ! prefix executes command and uses stdout", async () => {
 			writeRawModelsJson({
 				"custom-provider": providerWithApiKey("!echo test-api-key-from-command"),

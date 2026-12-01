@@ -1,3 +1,4 @@
+// Copyright The Open Forge contributors.
 import type { ThinkingLevel } from "@vetta/agent-core";
 import { type Api, type Model, resolveModelThinkingLevel } from "@vetta/ai";
 import type { CodingAgentAuthRuntime } from "../auth/index.js";
@@ -67,6 +68,40 @@ export interface CodingAgentInitialModelResolution {
 	readonly error: string | undefined;
 }
 
+function cliKeySelectionCatalog(
+	modelRegistry: CodingAgentBootstrap["modelRegistry"],
+	parsed: CodingAgentBootstrap["parsed"],
+) {
+	if (!parsed.apiKey) return modelRegistry;
+	const all = modelRegistry.getAll();
+	const explicitProvider = parsed.provider
+		? (all.find((model) => model.provider.toLowerCase() === parsed.provider?.toLowerCase())?.provider ??
+			parsed.provider)
+		: undefined;
+	const customProviders = [...modelRegistry.getCustomProviders()];
+	const soleCustomProvider = !explicitProvider && customProviders.length === 1 ? customProviders[0] : undefined;
+	if (!explicitProvider && !soleCustomProvider) return modelRegistry;
+	const getAvailable = () => {
+		if (explicitProvider) return all.filter((model) => model.provider === explicitProvider);
+		const baseAvailable = modelRegistry.getAvailable();
+		const additions = all.filter(
+			(model) => model.provider === soleCustomProvider && !baseAvailable.some((entry) => entry === model),
+		);
+		return [...baseAvailable, ...additions];
+	};
+	return {
+		refresh: () => modelRegistry.refresh(),
+		getError: () => modelRegistry.getError(),
+		getAll: () => modelRegistry.getAll(),
+		getAvailable,
+		find: (provider: string, modelId: string) => modelRegistry.find(provider, modelId),
+		isRemote: (model: Parameters<CodingAgentBootstrap["modelRegistry"]["isRemote"]>[0]) =>
+			modelRegistry.isRemote(model),
+		getRemoteProviders: () => modelRegistry.getRemoteProviders(),
+		getCustomProviders: () => modelRegistry.getCustomProviders(),
+	};
+}
+
 /** Initialize Coding Agent rules from host-owned state and resource implementations. */
 export async function createCodingAgentBootstrap(options: CodingAgentBootstrapOptions): Promise<CodingAgentBootstrap> {
 	const { cwd, agentDir, settingsManager, authStorage, modelRegistry } = options;
@@ -132,8 +167,10 @@ export async function resolveCodingAgentInitialModel(
 ): Promise<CodingAgentInitialModelResolution> {
 	const { parsed, modelRegistry, settingsManager } = bootstrap;
 	const modelPatterns = parsed.models ?? settingsManager.getEnabledModels();
+	const scopeCatalog = parsed.apiKey ? { getAvailable: () => modelRegistry.getAll() } : modelRegistry;
+	const fallbackCatalog = cliKeySelectionCatalog(modelRegistry, parsed);
 	const scopedModels =
-		modelPatterns && modelPatterns.length > 0 ? await resolveModelScope(modelPatterns, modelRegistry) : [];
+		modelPatterns && modelPatterns.length > 0 ? await resolveModelScope(modelPatterns, scopeCatalog) : [];
 	let warning: string | undefined;
 	let error: string | undefined;
 	let model: Model<Api> | undefined;
@@ -158,7 +195,7 @@ export async function resolveCodingAgentInitialModel(
 			defaultProvider: settingsManager.getDefaultProvider(),
 			defaultModelId: settingsManager.getDefaultModel(),
 			defaultThinkingLevel: settingsManager.getDefaultThinkingLevel(),
-			models: modelRegistry,
+			models: fallbackCatalog,
 		});
 		model = initial.model;
 		thinkingLevel = initial.thinkingLevel;

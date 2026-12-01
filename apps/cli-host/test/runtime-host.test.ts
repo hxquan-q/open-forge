@@ -1,3 +1,4 @@
+// Copyright The Open Forge contributors.
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -152,6 +153,18 @@ describe("IM Runtime Host", () => {
 				sessionCatalog: fixture.sessionCatalog,
 			}),
 		).rejects.toThrow("Invalid Runtime conversation path");
+	});
+
+	it("rejects an empty CLI API key before model selection", async () => {
+		const fixture = await createFixture(["--api-key", ""]);
+
+		await expect(
+			prepareImRuntimeHost({
+				bootstrap: fixture.bootstrap,
+				conversationDir: fixture.conversationDir,
+				sessionCatalog: fixture.sessionCatalog,
+			}),
+		).rejects.toThrow("--api-key must not be empty");
 	});
 
 	it("rejects the removed interactive resume selection", async () => {

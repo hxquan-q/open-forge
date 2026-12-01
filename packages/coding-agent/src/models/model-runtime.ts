@@ -1,3 +1,4 @@
+// Copyright The Open Forge contributors.
 import {
 	type Api,
 	getModels,
@@ -46,6 +47,7 @@ class ModelRuntimeImplementation implements CodingAgentModelRuntime {
 	private models: Model<Api>[] = [];
 	private customProviderApiKeys = new Map<string, string>();
 	private customProviderNames = new Set<string>();
+	private credentialRefProviders = new Set<string>();
 	private registeredProviders = new Map<string, CodingAgentProviderConfig>();
 	private loadError: string | undefined;
 	private remoteModels: readonly Model<Api>[] = [];
@@ -111,7 +113,7 @@ class ModelRuntimeImplementation implements CodingAgentModelRuntime {
 		return this.models.filter(
 			(model) =>
 				this.isRemote(model) ||
-				this.customProviderNames.has(model.provider) ||
+				(this.customProviderNames.has(model.provider) && !this.credentialRefProviders.has(model.provider)) ||
 				this.credentials.hasAuth(model.provider),
 		);
 	}
@@ -128,13 +130,20 @@ class ModelRuntimeImplementation implements CodingAgentModelRuntime {
 		return new Set([...this.remoteModelKeys].map((key) => key.split("/")[0] as string));
 	}
 
+	getCustomProviders(): Set<string> {
+		return new Set(this.customProviderNames);
+	}
+
 	async getApiKey(model: Model<Api>): Promise<string | undefined> {
 		const token = this.readServerToken();
 		await this.ensureRemoteLoaded(token);
 		if (this.isRemote(model) && token) return token;
 		const key = await this.credentials.getApiKey(model.provider);
 		if (key) return key;
-		if (this.customProviderNames.has(model.provider) && !this.isUsingOAuth(model)) return NO_AUTH_PLACEHOLDER;
+		if (this.customProviderNames.has(model.provider) && !this.isUsingOAuth(model)) {
+			if (this.credentialRefProviders.has(model.provider)) return undefined;
+			return NO_AUTH_PLACEHOLDER;
+		}
 		return undefined;
 	}
 
@@ -145,6 +154,7 @@ class ModelRuntimeImplementation implements CodingAgentModelRuntime {
 		const key = await this.credentials.getApiKey(provider);
 		if (key) return key;
 		if (this.customProviderNames.has(provider) && this.credentials.get(provider)?.type !== "oauth") {
+			if (this.credentialRefProviders.has(provider)) return undefined;
 			return NO_AUTH_PLACEHOLDER;
 		}
 		return undefined;
@@ -174,6 +184,7 @@ class ModelRuntimeImplementation implements CodingAgentModelRuntime {
 		const local = loadLocalModelConfig(this.modelsJsonPath, this.configFileSource, this.configurationValueResolver);
 		this.customProviderApiKeys = new Map(local.apiKeys);
 		this.customProviderNames = new Set(local.providerNames);
+		this.credentialRefProviders = new Set(local.credentialRefs);
 		this.loadError = local.error;
 
 		const builtInModels = this.builtInModels
