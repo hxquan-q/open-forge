@@ -43,11 +43,11 @@ updated: 2026-12-01
 - 来源与目标：pi-desktop managed-process flood 用真实进程输出验证 containment、内存与事件循环余量；Open Forge 目前只有 ring buffer 与 fake backend fanout 基准，未覆盖真实 PTY 边界的 chunk 到达形状。
 - 输入 → 输出：真实 node-pty 子进程同步写确定性小块洪水 → raw PTY 事件数、TerminalSession data 事件数、字节 hash、退出状态、replay 尾部 oracle、事件循环心跳延迟与 drain 耗时报告。
 - 做 / 不做：只新增 perf harness 与测试；不改生产实现、不经 shell、不启动 Electron、不引入依赖。用 `process.execPath` 直接作为被测子进程，避免 shell 引号/平台差异。
-- Given / When / Then：给定真实 PTY 输出洪水 → benchmark → 订阅字节必须恰好到达一次且 hash 匹配，进程 exitCode 为 0，退出前 pending tail 不丢失；任一失败非零退出。
+- Given / When / Then：给定真实 PTY 输出洪水 → benchmark → fixture payload 必须按平台语义完整保序到达，输出必须先于退出事件送达，进程 exitCode 为 0；任一失败非零退出。
 - 验证：参数/小夹具测试、真实 macOS PTY CLI、影响面与完整 check。
 
 ## 交付
 
-- 实际修改与验证：新增 `terminal-pty-flood.bench.mjs`，直接 spawn 当前 Node 可执行文件产生真实 PTY 洪水，记录 raw PTY/session 事件数、字节 hash、replay 精确后缀、exitCode 与心跳延迟；README 明确不覆盖交互 shell、renderer IPC 或 xterm。
-- 验证结果：定向 3/3 通过；真实 macOS PTY 默认夹具 32,768 chunks/2,097,152 字符退出 0，drain median 71.2ms，raw PTY 10,116 events → session 39 events（约 0.39%），心跳 max 0.88ms；holdout 2,179 chunks/154,709 字符也退出 0；quick gate 通过；`test:impact` 质量套件 967/967 通过。
+- 实际修改与验证：新增 `terminal-pty-flood.bench.mjs`，直接 spawn 当前 Node 可执行文件产生真实 PTY 洪水，记录 raw PTY/session 事件数、完成哨兵、按真实 raw chunk 模拟的精确 replay oracle、输出/退出顺序、exitCode 与心跳延迟；Windows 按 ConPTY 控制序列穿插语义验证 fixture chunks；README 明确不覆盖交互 shell、renderer IPC 或 xterm。
+- 验证结果：定向 4/4 通过；真实 macOS PTY 默认夹具 32,768 chunks/2,097,152 字符退出 0，drain median 71.2ms，raw PTY 10,116 events → session 39 events（约 0.39%），心跳 max 0.88ms；holdout 2,179 chunks/154,709 字符也退出 0；review 加固后 4,096 chunks ×2 rounds 退出 0，heartbeat max 1.46ms；quick gate 通过；`test:impact` 质量套件 968/968 通过；完整 `bun run check` 通过。
 - 发布：未授权。
