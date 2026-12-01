@@ -20,10 +20,12 @@ read_paths:
   - .github/actions/install-bun-dependencies/action.yml
   - scripts/quality/install-ci-dependencies.mjs
   - scripts/quality/ci-dependency-install.test.mjs
+  - scripts/quality/quality-gates.test.mjs
 write_paths:
   - .github/actions/install-bun-dependencies/action.yml
   - scripts/quality/install-ci-dependencies.mjs
   - scripts/quality/ci-dependency-install.test.mjs
+  - scripts/quality/quality-gates.test.mjs
   - .github/release-notes/fragments/v0.1.6/task-0608-bun-cache-recovery.md
   - project/tasks/TASK-0608-bun-cache-recovery.md
   - project/tasks/README.md
