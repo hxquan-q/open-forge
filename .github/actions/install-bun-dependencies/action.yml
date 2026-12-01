@@ -1,4 +1,4 @@
-<!-- Modified by The Open Forge contributors. -->
+# Modified by The Open Forge contributors.
 name: Install Bun dependencies
 description: Install the frozen workspace dependencies with bounded retries for transient registry failures.
 
