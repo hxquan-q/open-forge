@@ -50,6 +50,6 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：新增 `terminal-pty-flood.bench.mjs`，直接 spawn 当前 Node 可执行文件产生真实 PTY 洪水，记录 raw PTY/session 事件数、完成哨兵、按真实 raw chunk 模拟的精确 replay oracle、输出/退出顺序、exitCode 与心跳延迟；Windows 使用 `strip-ansi` 规范化 ConPTY 控制序列后执行同一精确 oracle，并用临时脚本文件避免命令行 quoting；fixture filler 改为循环字母表，避免长零串被 ConPTY repeat-character 渲染压缩干扰传输 oracle；README 明确不覆盖交互 shell、renderer IPC 或 xterm。
+- 实际修改与验证：新增 `terminal-pty-flood.bench.mjs`，直接 spawn 当前 Node 可执行文件产生真实 PTY 洪水，记录 raw PTY/session 事件数、完成哨兵、按真实 raw chunk 模拟的精确 replay oracle、输出/退出顺序、exitCode 与心跳延迟；Windows 使用 `strip-ansi` 规范化 ConPTY 控制序列后执行同一精确 oracle，并用临时脚本文件避免命令行 quoting；每个 fixture chunk 以短于 120 列宽度的一行写入，避免终端自动换行的边界字符重印干扰传输 oracle；README 明确不覆盖交互 shell、renderer IPC 或 xterm。
 - 验证结果：定向 5/5 通过；真实 macOS PTY 默认夹具 32,768 chunks/2,097,152 字符退出 0，drain median 71.2ms，raw PTY 10,116 events → session 39 events（约 0.39%），心跳 max 0.88ms；holdout 2,179 chunks/154,709 字符也退出 0；review 加固后 4,096 chunks ×2 rounds 退出 0，heartbeat max 1.46ms；Windows 规范化/脚本文件加固后 4,096 chunks 退出 0，heartbeat max 1.94ms；quick gate 通过；`test:impact` 触发完整 workspace 测试并通过；完整 `bun run check` 通过。
 - 发布：未授权。

@@ -56,20 +56,15 @@ export function parseArgs(argv) {
 	}
 	if (options.chunks < 32) throw new Error("--chunks must be at least 32");
 	if (options.chunkLength < 8) throw new Error("--chunk-length must be at least 8");
+	if (options.chunkLength >= PTY_COLS) throw new Error("--chunk-length must be less than the 120-column PTY width");
 	if (options.repeats < 1) throw new Error("--repeats must be a positive integer");
 	return options;
 }
 
-const FILLER_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
-
 function makeChunk(index, length) {
 	const encoded = `${index.toString(36)}#`;
 	if (encoded.length > length) throw new Error("chunk length cannot encode the fixture index");
-	let filler = "";
-	for (let position = 0; position < length - encoded.length; position += 1) {
-		filler += FILLER_ALPHABET[(index + position) % FILLER_ALPHABET.length];
-	}
-	return encoded + filler;
+	return (encoded + "0".repeat(length)).slice(0, length);
 }
 
 function makeFixture(options) {
@@ -86,7 +81,7 @@ function makeFixture(options) {
 }
 
 function childSource(options, sentinel) {
-	return `const fs=require("fs");const chunks=${options.chunks};const length=${options.chunkLength};const alphabet=${JSON.stringify(FILLER_ALPHABET)};for(let index=0;index<chunks;index+=1){const encoded=index.toString(36)+"#";let filler="";for(let position=0;position<length-encoded.length;position+=1){filler+=alphabet[(index+position)%alphabet.length];}fs.writeSync(1,encoded+filler);}fs.writeSync(1,${JSON.stringify(sentinel)});`;
+	return `const fs=require("fs");const chunks=${options.chunks};const length=${options.chunkLength};for(let index=0;index<chunks;index+=1){const encoded=index.toString(36)+"#";fs.writeSync(1,(encoded+"0".repeat(length)).slice(0,length)+"\\n");}fs.writeSync(1,${JSON.stringify(sentinel)});`;
 }
 
 export function probeNodePty() {
@@ -225,7 +220,7 @@ async function measurePtyFlood(TerminalSession, pty, fixture, childScriptPath) {
 	try {
 		child = pty.spawn(process.execPath, [childScriptPath], {
 			cwd: process.cwd(),
-			cols: 120,
+			cols: PTY_COLS,
 			rows: 30,
 			env: childEnvironment(),
 			name: "xterm-256color",
