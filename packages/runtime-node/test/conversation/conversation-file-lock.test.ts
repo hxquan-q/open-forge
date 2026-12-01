@@ -54,17 +54,15 @@ describe("acquireConversationFileLock", () => {
 		).rejects.toThrow(/lock held by another process/);
 	});
 
-	it("心跳刷新被人为老化的锁文件 mtime", async () => {
+	it("心跳刷新持锁文件 mtime", async () => {
 		const release = await acquireConversationFileLock(lockPath, "s-4", { heartbeatMs: 10 });
-		const oldTime = new Date(Date.now() - 10_000);
-		await utimes(lockPath, oldTime, oldTime);
-		expect(Date.now() - (await stat(lockPath)).mtimeMs).toBeGreaterThan(5_000);
+		const initialMtimeMs = (await stat(lockPath)).mtimeMs;
 
-		// 只等待「心跳确实刷新过」这一可观察结果，不把竞争者成败绑定到
-		// 15ms/50ms 这类会被全量测试并发负载压缩或延迟的调度窗口。
+		// 初始 mtime 来自创建锁文件；只有心跳再次 utimes 后才应看到它变大。
+		// 这样不需要和心跳抢老去时间戳，也不把竞争者成败绑定到压缩调度窗口。
 		await vi.waitFor(
 			async () => {
-				expect(Date.now() - (await stat(lockPath)).mtimeMs).toBeLessThan(1_000);
+				expect((await stat(lockPath)).mtimeMs).toBeGreaterThan(initialMtimeMs);
 			},
 			{ timeout: 5_000, interval: 10 },
 		);
