@@ -23,6 +23,7 @@ read_paths:
   - apps/desktop/src/renderer/domains/conversation/hooks/useSessionOpener.ts
   - apps/desktop/src/renderer/domains/conversation/hooks/useSessionManager.session-switch.test.ts
 write_paths:
+  - apps/desktop/src/renderer/domains/conversation/hooks/useSessionOpener.ts
   - apps/desktop/src/renderer/domains/conversation/components/new-session/useNewSessionSend.ts
   - apps/desktop/src/renderer/domains/conversation/services/staged-new-session-send.ts
   - apps/desktop/src/renderer/domains/conversation/hooks/useSessionManager.session-switch.test.ts

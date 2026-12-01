@@ -81,17 +81,23 @@ interface SessionManagerProbe {
 interface Deferred<T> {
 	promise: Promise<T>;
 	resolve(value: T): void;
+	reject(reason?: unknown): void;
 }
 
 function deferred<T>(): Deferred<T> {
 	let resolvePromise: ((value: T) => void) | undefined;
-	const promise = new Promise<T>((resolve) => {
+	let rejectPromise: ((reason?: unknown) => void) | undefined;
+	const promise = new Promise<T>((resolve, reject) => {
 		resolvePromise = resolve;
+		rejectPromise = reject;
 	});
 	return {
 		promise,
 		resolve(value) {
 			resolvePromise?.(value);
+		},
+		reject(reason) {
+			rejectPromise?.(reason);
 		},
 	};
 }
@@ -992,9 +998,8 @@ it("新会话首发在建会话途中被切走时不留下全局忙碌态", { ti
 	let sending: Promise<void> | undefined;
 	await act(async () => {
 		sending = send?.();
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		await vi.waitFor(() => expect(sessionApi.create.mock.calls).toHaveLength(1));
 	});
-	expect(sessionApi.create).toHaveBeenCalledOnce();
 	expect(store.get(pendingSessionSendAtom)).not.toBeNull();
 
 	// 用户在 session.create 返回前切到另一个已有会话。
@@ -1004,7 +1009,6 @@ it("新会话首发在建会话途中被切走时不留下全局忙碌态", { ti
 	await act(async () => {
 		newRuntimeCreated.resolve({ cwd, sessionId: "runtime-new", sessionPath: firstCanonicalPath });
 		await sending;
-		await new Promise((resolve) => setTimeout(resolve, 20));
 	});
 
 	expect(store.get(activeSessionAtom)?.runtimeId).toBe("runtime-second");
@@ -1012,5 +1016,102 @@ it("新会话首发在建会话途中被切走时不留下全局忙碌态", { ti
 	expect(store.get(isConversationBusyAtom)).toBe(false);
 	// 首条消息没有派发到被取代的 Runtime，而是回到原新会话草稿 key。
 	expect(prompt.mock.calls).toHaveLength(0);
+	expect(store.get(sessionInputDraftMapAtom)[newDraftKey]).toMatchObject({ text: "hello" });
+});
+
+it("新会话首发切走后创建失败不会清掉当前会话或导航回去", { timeout: 10_000 }, async () => {
+	const {
+		activeInputDraftKeyAtom,
+		activeSessionAtom,
+		inputValueAtom,
+		newSessionInputDraftKey,
+		pendingSessionSendAtom,
+		sessionInputDraftMapAtom,
+	} = await import("@shared/store/atoms");
+	const { useSessionManager } = await import("./useSessionManager");
+	const { useNewSessionSend } = await import("../components/new-session/useNewSessionSend");
+	const store = getDefaultStore();
+	vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0));
+	const newRuntimeCreated = deferred<{ cwd: string; sessionId: string; sessionPath: string }>();
+	const prompt = vi.fn(async () => undefined);
+	const sessionApi = {
+		autoTitle: vi.fn(),
+		create: vi.fn(async (config: { sessionPath?: string }) =>
+			config.sessionPath === undefined
+				? newRuntimeCreated.promise
+				: { cwd, sessionId: "runtime-second", sessionPath: secondSessionPath },
+		),
+		getFullHistory: vi.fn(async () => userHistory("older", "entry-1")),
+		getQueueState: vi.fn(async () => ({ paused: false, entries: [] })),
+		getSessionPath: vi.fn(async () => secondSessionPath),
+		openViewer: vi.fn(async () => ({ history: userHistory("older", "entry-1") })),
+		getState: vi.fn(async () => ({
+			activeToolNames: [],
+			contextPercent: null,
+			contextWindow: 128_000,
+			executionMode: "full-access" as const,
+			isStreaming: false,
+			messageCount: 1,
+			model: null,
+			scenario: "project" as const,
+		})),
+		prompt,
+		subscribe: vi.fn(async () => vi.fn()),
+		updateSettings: vi.fn(async () => undefined),
+	};
+	Object.defineProperty(window, "vetta", {
+		configurable: true,
+		value: {
+			batchTasks: { resumeTaskWithText: vi.fn() },
+			config: { get: vi.fn() },
+			dialog: { persistImages: vi.fn() },
+			session: sessionApi,
+		},
+	});
+	const newDraftKey = newSessionInputDraftKey(cwd);
+	store.set(activeSessionAtom, null);
+	store.set(pendingSessionSendAtom, null);
+	store.set(activeInputDraftKeyAtom, newDraftKey);
+	store.set(inputValueAtom, "hello");
+	store.set(sessionInputDraftMapAtom, {});
+
+	let send: ((text?: string) => Promise<void>) | undefined;
+	function Probe() {
+		manager = useSessionManager();
+		const newSession = useNewSessionSend({
+			cwd,
+			executionMode: "full-access",
+			openSession: manager.openSession,
+			sendMessage: manager.sendMessage,
+		});
+		send = newSession.send;
+		return null;
+	}
+
+	await act(async () => {
+		root = createRoot(container as HTMLDivElement);
+		root.render(createElement(Probe));
+	});
+
+	let sending: Promise<void> | undefined;
+	await act(async () => {
+		sending = send?.();
+		await vi.waitFor(() => expect(sessionApi.create.mock.calls).toHaveLength(1));
+	});
+	await act(async () => {
+		await manager?.openSession(cwd, secondSessionPath);
+	});
+	expect(store.get(activeSessionAtom)?.runtimeId).toBe("runtime-second");
+	mocks.navigate.mockClear();
+
+	await act(async () => {
+		newRuntimeCreated.reject(new Error("create failed"));
+		await sending;
+	});
+
+	expect(store.get(activeSessionAtom)?.runtimeId).toBe("runtime-second");
+	expect(store.get(pendingSessionSendAtom)).toBeNull();
+	expect(prompt.mock.calls).toHaveLength(0);
+	expect(mocks.navigate.mock.calls).toHaveLength(0);
 	expect(store.get(sessionInputDraftMapAtom)[newDraftKey]).toMatchObject({ text: "hello" });
 });
