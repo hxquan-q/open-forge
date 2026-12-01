@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { compareTerminalSessionReports, parseArgs } from "./terminal-session-compare.mjs";
 
-function report(metrics, { fixture = {}, machine = {}, runtime = "node v24.0.0" } = {}) {
+function report(metrics, { fixture = {}, machine = {}, runtime = "node v24.0.0", tools = {} } = {}) {
 	return {
 		correctness: { ok: true },
 		verdict: "ok",
@@ -20,7 +20,7 @@ function report(metrics, { fixture = {}, machine = {}, runtime = "node v24.0.0" 
 			totalMemoryBytes: 16 * 1024 ** 3,
 			...machine,
 		},
-		tools: { runtime },
+		tools: { runtime, ...tools },
 		fixture: {
 			chunks: 12288,
 			chunkLength: 64,
@@ -48,6 +48,8 @@ function fanoutReport(metrics = {}, options = {}) {
 }
 
 function ptyReport(metrics = {}, options = {}) {
+	const { tools = {}, ...rest } = options;
+	options = { ...rest, tools: { nodePty: "@lydell/node-pty 1.0.2", ...tools } };
 	return report(
 		{
 			drainMedianMs: 100,
@@ -145,6 +147,12 @@ describe("terminal session benchmark comparison", () => {
 		expect(() =>
 			compareTerminalSessionReports(fanoutReport(), fanoutReport({}, { fixture: { repeats: 5 } })),
 		).toThrow("fixture.repeats");
+	});
+
+	it("rejects native PTY dependency version mismatch", () => {
+		expect(() =>
+			compareTerminalSessionReports(ptyReport(), ptyReport({}, { tools: { nodePty: "@lydell/node-pty 1.0.3" } })),
+		).toThrow("tools.nodePty");
 	});
 
 	it("rejects malformed reports and missing required metrics", () => {

@@ -57,7 +57,7 @@ function assertReport(report, label) {
 	positiveInteger(report.machine.logicalCpuCount, `${label}.machine.logicalCpuCount`);
 	positiveInteger(report.machine.totalMemoryBytes, `${label}.machine.totalMemoryBytes`);
 	if (!report.tools || typeof report.tools !== "object") throw new Error(`${label} report is missing tools`);
-	nonEmptyString(report.tools.runtime, `${label}.tools.runtime`);
+	for (const [key, value] of Object.entries(report.tools)) nonEmptyString(value, `${label}.tools.${key}`);
 	if (!report.fixture || typeof report.fixture !== "object") throw new Error(`${label} report is missing fixture`);
 	for (const key of FIXTURE_KEYS) {
 		const value = report.fixture[key];
@@ -79,7 +79,9 @@ function detectKind(report, label) {
 
 function assertSameMeasurementShape(baseline, current) {
 	for (const key of MACHINE_KEYS) assertSameValue(baseline.machine[key], current.machine[key], `machine.${key}`);
-	assertSameValue(baseline.tools.runtime, current.tools.runtime, "tools.runtime");
+	const baselineToolKeys = Object.keys(baseline.tools).sort();
+	assertSameValue(JSON.stringify(baselineToolKeys), JSON.stringify(Object.keys(current.tools).sort()), "tools keys");
+	for (const key of baselineToolKeys) assertSameValue(baseline.tools[key], current.tools[key], `tools.${key}`);
 	for (const key of FIXTURE_KEYS) assertSameValue(baseline.fixture[key], current.fixture[key], `fixture.${key}`);
 }
 
@@ -110,7 +112,7 @@ export function compareTerminalSessionReports(baseline, current, { toleranceRati
 		toleranceRatio: tolerance,
 		environment: {
 			machine: Object.fromEntries(MACHINE_KEYS.map((key) => [key, baseline.machine[key]])),
-			runtime: baseline.tools.runtime,
+			tools: { ...baseline.tools },
 		},
 		fixture: Object.fromEntries(FIXTURE_KEYS.map((key) => [key, baseline.fixture[key]])),
 		metrics,
