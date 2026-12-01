@@ -139,7 +139,7 @@ describe("background command lifecycle", () => {
 	});
 
 	it("records stop reasons, maps process failures, and disposes running tasks", async () => {
-		const { processOperations, service } = createControlledService();
+		const { outputStore, processOperations, service } = createControlledService();
 		const stopped = service.spawn({ command: "stopped", cwd: "C:/workspace", env: {} });
 		expect(service.stop(stopped.id, "caller")).toBe(true);
 		expect(service.get(stopped.id)).toMatchObject({ status: "killed", endedBy: "caller" });
@@ -155,6 +155,7 @@ describe("background command lifecycle", () => {
 		const disposed = service.spawn({ command: "disposed", cwd: "C:/workspace", env: {} });
 		service.dispose();
 		expect(service.get(disposed.id)).toMatchObject({ status: "killed", endedBy: "dispose" });
+		expect(outputStore.removed).toContain(`memory://${disposed.id}`);
 		await expect(service.wait("missing", { maxMs: 1 })).rejects.toThrow('Background task "missing" not found.');
 	});
 

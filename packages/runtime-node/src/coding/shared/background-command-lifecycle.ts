@@ -124,6 +124,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 				task.notified = true;
 				notifyObservers(notificationListeners, { ...task.snapshot });
 			}
+			if (disposed) discardOutput(task);
 		};
 		try {
 			const closing = task.output.close();
