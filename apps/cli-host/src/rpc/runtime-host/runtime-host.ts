@@ -166,9 +166,7 @@ async function prepareRuntimeHost(
 		sessionId = migration.targetSessionId;
 	}
 
-	const initial = await resolveCodingAgentInitialModel(bootstrap, {
-		includeUnavailableModelsForScope: parsed.apiKey !== undefined,
-	});
+	const initial = await resolveCodingAgentInitialModel(bootstrap);
 	if (initial.warning) console.warn(initial.warning);
 	if (initial.error) throw new Error(initial.error);
 	if (!initial.model) throw new Error("No models available for Agent Runtime");

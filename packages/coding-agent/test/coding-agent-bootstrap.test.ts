@@ -80,7 +80,7 @@ describe("Coding Agent bootstrap", () => {
 			builtInModels: [plainModel],
 		});
 		const bootstrap = await createCodingAgentBootstrap({
-			args: ["--mode", "rpc", "--models", "test/plain-model"],
+			args: ["--mode", "rpc", "--models", "test/plain-model", "--api-key", "cli-key"],
 			cwd: "/workspace",
 			agentDir: "/state",
 			settingsManager,
@@ -89,7 +89,7 @@ describe("Coding Agent bootstrap", () => {
 			createResourceRuntime: () => emptyResourceRuntime(),
 		});
 
-		const initial = await resolveCodingAgentInitialModel(bootstrap, { includeUnavailableModelsForScope: true });
+		const initial = await resolveCodingAgentInitialModel(bootstrap);
 
 		expect(initial.scopedModels[0]?.model).toMatchObject({ provider: "test", id: "plain-model" });
 		expect(initial.model).toMatchObject({ provider: "test", id: "plain-model" });
