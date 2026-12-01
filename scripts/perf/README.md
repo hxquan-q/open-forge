@@ -154,14 +154,14 @@ node scripts/perf/terminal-pty-flood.bench.mjs --holdout
 
 ## Terminal 交互 shell PTY 基准
 
-`terminal-pty-interactive.bench.mjs` 用生产 shell 解析与终端环境构造函数启动真实交互 shell（额外剔除明显凭据变量），经过 `TerminalSession` 写入变量拼接命令和 `exit`，测量启动后立即写入命令到完整 token 输出的端到端延迟、tail+exit 收尾总耗时、tail 到达后的 exit 耗时、输出/退出顺序、exitCode 与事件循环心跳；该 token 指标包含 shell 启动和隔离 rc 初始化成本；为避免污染用户历史，benchmark 使用一次性 HOME，不测量真实个人配置带来的额外启动延迟。输入 echo 不含完整 token；规范化输出必须恰好包含一次，否则非零退出。它覆盖交互 shell 边界，但不覆盖 renderer IPC 或 xterm 渲染；其报告目前不参与下方 `terminal-session-compare.mjs` 趋势比较，后者只接受 fanout 或真实 PTY 洪水报告。
+`terminal-pty-interactive.bench.mjs` 用生产 shell 解析与终端环境构造函数启动真实交互 shell（额外剔除明显凭据变量），经过 `TerminalSession` 写入变量拼接命令和 `exit`，测量启动后立即写入命令到完整 token 输出的端到端延迟、tail+exit 收尾总耗时、tail 到达后的 exit 耗时、输出/退出顺序、exitCode 与事件循环心跳；该 token 指标包含 shell 启动和隔离 rc 初始化成本；为避免污染用户历史，benchmark 使用一次性 HOME，不测量真实个人配置带来的额外启动延迟。输入 echo 不含完整 token；规范化输出必须恰好包含一次，否则非零退出。它覆盖交互 shell 边界，但不覆盖 renderer IPC 或 xterm 渲染。
 
 ```sh
 node scripts/perf/terminal-pty-interactive.bench.mjs --out /tmp/terminal-pty-interactive.json
 node scripts/perf/terminal-pty-interactive.bench.mjs --holdout
 ```
 
-`terminal-session-compare.mjs` 比较两份 fanout 或真实 PTY 报告，要求报告类型、机器、运行时/工具版本与夹具形状一致；fanout 比较 `emitMedianMs`、`drainMedianMs`、`dataEventCountMedian`，真实 PTY 比较 `drainMedianMs`、`sessionDataEventCountMedian`，输出 `stable` / `improved` / `regression`。默认容差 25%，回归默认非零退出，`--report-only` 只生成报告；raw PTY 分块数只作上下文，不作为生产实现好坏指标。
+`terminal-session-compare.mjs` 比较两份 fanout、真实 PTY 洪水或交互 shell PTY 报告，要求报告类型、机器、运行时/工具版本与夹具形状一致；fanout 比较 `emitMedianMs`、`drainMedianMs`、`dataEventCountMedian`，真实 PTY 洪水比较 `drainMedianMs`、`sessionDataEventCountMedian`，交互 shell 比较 `startupTokenMedianMs`、`tailExitMedianMs`、`dataEventCountMedian`，输出 `stable` / `improved` / `regression`。默认容差 25%，回归默认非零退出，`--report-only` 只生成报告；raw PTY 分块数、post-tail exit 亚毫秒噪声和 heartbeat 偶发值只作上下文，不作为 verdict 指标。
 
 ```sh
 node scripts/perf/terminal-session-compare.mjs   --baseline /tmp/terminal-fanout-base.json --current /tmp/terminal-fanout-current.json   --out /tmp/terminal-session-compare.json

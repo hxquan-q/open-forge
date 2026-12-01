@@ -66,6 +66,37 @@ function ptyReport(metrics = {}, options = {}) {
 	);
 }
 
+function interactiveReport(metrics = {}, options = {}) {
+	const { fixture = {}, tools = {}, ...rest } = options;
+	const result = report(
+		{
+			startupTokenMedianMs: 100,
+			tailExitMedianMs: 100,
+			postTailExitMedianMs: 1,
+			dataEventCountMedian: 5,
+			rawDataEventCountMedian: 40,
+			heartbeatDelayMedianMs: 1,
+			heartbeatDelayMaxMs: 2,
+			...metrics,
+		},
+		{ ...rest, tools: { nodePty: "@lydell/node-pty 1.0.2", ...tools } },
+	);
+	result.fixture = {
+		shell: "/bin/zsh",
+		shellFamily: "posix",
+		home: "isolated",
+		cols: 120,
+		rows: 30,
+		shellArgs: ["-l"],
+		tokenLength: 30,
+		tailTokenLength: 35,
+		rounds: 3,
+		holdout: false,
+		...fixture,
+	};
+	return result;
+}
+
 describe("terminal session benchmark comparison", () => {
 	it("parses baseline/current, tolerance, output and report-only mode", () => {
 		expect(
@@ -103,6 +134,29 @@ describe("terminal session benchmark comparison", () => {
 		});
 		expect(result.kind).toBe("pty-flood");
 		expect(result.metrics.drainMedianMs.status).toBe("improved");
+		expect(result.verdict).toBe("improved");
+	});
+
+	it("marks interactive startup, tail-exit or event-count regression beyond tolerance", () => {
+		const result = compareTerminalSessionReports(interactiveReport(), interactiveReport({ tailExitMedianMs: 131 }), {
+			toleranceRatio: 0.25,
+		});
+		expect(result.kind).toBe("pty-interactive");
+		expect(result.metrics.tailExitMedianMs.status).toBe("regression");
+		expect(result.verdict).toBe("regression");
+		expect(result.metrics.postTailExitMedianMs).toBeUndefined();
+		expect(result.metrics.rawDataEventCountMedian).toBeUndefined();
+	});
+
+	it("marks interactive startup improvement beyond tolerance when nothing regresses", () => {
+		const result = compareTerminalSessionReports(
+			interactiveReport(),
+			interactiveReport({ startupTokenMedianMs: 70 }),
+			{
+				toleranceRatio: 0.25,
+			},
+		);
+		expect(result.metrics.startupTokenMedianMs.status).toBe("improved");
 		expect(result.verdict).toBe("improved");
 	});
 
@@ -153,6 +207,27 @@ describe("terminal session benchmark comparison", () => {
 		expect(() =>
 			compareTerminalSessionReports(ptyReport(), ptyReport({}, { tools: { nodePty: "@lydell/node-pty 1.0.3" } })),
 		).toThrow("tools.nodePty");
+	});
+
+	it("rejects interactive shell and fixture mismatch instead of comparing unlike workloads", () => {
+		expect(() =>
+			compareTerminalSessionReports(interactiveReport(), interactiveReport({}, { fixture: { shell: "/bin/tcsh" } })),
+		).toThrow("fixture.shell");
+		expect(() =>
+			compareTerminalSessionReports(interactiveReport(), interactiveReport({}, { fixture: { shellArgs: [] } })),
+		).toThrow("fixture.shellArgs");
+		expect(() =>
+			compareTerminalSessionReports(interactiveReport(), interactiveReport({}, { fixture: { rounds: 1 } })),
+		).toThrow("fixture.rounds");
+	});
+
+	it("rejects malformed interactive fixtures and missing interactive metrics", () => {
+		const malformed = interactiveReport();
+		malformed.fixture.shellArgs = "-l";
+		expect(() => compareTerminalSessionReports(interactiveReport(), malformed)).toThrow("fixture.shellArgs");
+		const missing = interactiveReport();
+		delete missing.metrics.startupTokenMedianMs;
+		expect(() => compareTerminalSessionReports(interactiveReport(), missing)).toThrow("startupTokenMedianMs");
 	});
 
 	it("rejects malformed reports and missing required metrics", () => {
