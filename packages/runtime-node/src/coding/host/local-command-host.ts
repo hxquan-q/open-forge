@@ -1,7 +1,7 @@
 // Modified by The Open Forge contributors.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, createWriteStream, existsSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, createWriteStream, existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ForegroundCommandOperations } from "@vetta/runtime-tools";
@@ -301,6 +301,9 @@ const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 					stream.once("close", () => resolve());
 					stream.end();
 				}),
+			remove: () => {
+				rmSync(path, { force: true });
+			},
 		};
 	},
 	open(path) {
@@ -316,6 +319,9 @@ const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 			read: (offset) => readFileSync(path).subarray(offset).toString("utf-8"),
 			size: () => statSync(path).size,
 			close: () => {},
+			remove: () => {
+				rmSync(path, { force: true });
+			},
 		};
 	},
 };

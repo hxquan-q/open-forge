@@ -57,6 +57,8 @@ export interface BackgroundCommandOutput {
 	/** Current byte size when the backing store can report it cheaply. */
 	size?(): number;
 	close(): void | Promise<void>;
+	/** Deletes the backing output after the task record is discarded or the owning service shuts down. */
+	remove?(): void | Promise<void>;
 }
 
 export interface BackgroundCommandOutputStore {

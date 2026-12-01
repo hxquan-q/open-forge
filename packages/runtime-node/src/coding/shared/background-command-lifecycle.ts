@@ -284,6 +284,16 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		);
 	};
 
+	const discardOutput = (task: BackgroundCommandTask): void => {
+		try {
+			void task.output.remove?.()?.catch((error: unknown) => {
+				console.warn("Failed to remove background command output.", error);
+			});
+		} catch (error) {
+			console.warn("Failed to remove background command output.", error);
+		}
+	};
+
 	const stop = (taskId: string, reason?: BackgroundCommandStopReason): boolean => {
 		const task = tasks.get(taskId);
 		if (!task || task.ended) return false;
@@ -418,6 +428,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 			for (const [taskId, task] of tasks) {
 				if (!task.finalized) continue;
 				tasks.delete(taskId);
+				discardOutput(task);
 				cleared += 1;
 			}
 			if (cleared > 0) emit({ type: "tasks_cleared" });
@@ -468,6 +479,10 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 				if (!task.ended) stop(id, "dispose");
 			}
 			await Promise.all(completions);
+			for (const task of tasks.values()) {
+				// Live detached groups keep their file for the next host; finalized output is never read again.
+				if (task.finalized) discardOutput(task);
+			}
 		},
 	};
 }

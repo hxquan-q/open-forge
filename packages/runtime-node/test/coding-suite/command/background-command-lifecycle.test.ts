@@ -11,6 +11,7 @@ import {
 class MemoryOutputStore implements BackgroundCommandOutputStore {
 	readonly content = new Map<string, string>();
 	readonly closed = new Set<string>();
+	readonly removed = new Set<string>();
 
 	create(taskId: string): BackgroundCommandOutput {
 		const path = `memory://${taskId}`;
@@ -24,6 +25,9 @@ class MemoryOutputStore implements BackgroundCommandOutputStore {
 					.toString("utf-8"),
 			close: () => {
 				this.closed.add(path);
+			},
+			remove: () => {
+				this.removed.add(path);
 			},
 		};
 	}
@@ -174,11 +178,13 @@ describe("background command lifecycle", () => {
 
 		expect(released).toBe(true);
 		expect(outputStore.closed).toContain("memory://b2");
+		expect(outputStore.removed).not.toContain("memory://b2");
 	});
 
 	it("awaits running process exits during shutdown", async () => {
 		const processOperations = new DeferredStopProcessOperations();
-		const service = createBackgroundCommandService({ processOperations, outputStore: new MemoryOutputStore() });
+		const outputStore = new MemoryOutputStore();
+		const service = createBackgroundCommandService({ processOperations, outputStore });
 		const task = service.spawn({ command: "deferred", cwd: "C:/workspace", env: {} });
 		let settled = false;
 		const shutdown = service.shutdown().then(() => {
@@ -193,6 +199,7 @@ describe("background command lifecycle", () => {
 
 		expect(settled).toBe(true);
 		expect(service.get(task.id)).toMatchObject({ status: "killed", endedBy: "dispose" });
+		expect(outputStore.removed).toContain(`memory://${task.id}`);
 	});
 
 	it("keeps completion pending until asynchronous output close releases buffered writes", async () => {
@@ -245,7 +252,7 @@ describe("background command lifecycle", () => {
 	});
 
 	it("lists copied snapshots and clears only terminal tasks", () => {
-		const { processOperations, service } = createControlledService();
+		const { outputStore, processOperations, service } = createControlledService();
 		const events: string[] = [];
 		service.subscribe((event) => events.push(event.type));
 		const running = service.spawn({ command: "running", cwd: "C:/workspace", env: {} });
@@ -256,6 +263,7 @@ describe("background command lifecycle", () => {
 		expect(snapshots.map(({ id }) => id)).toEqual([running.id, completed.id]);
 		expect(snapshots[0]).not.toBe(service.get(running.id));
 		expect(service.clearFinished()).toBe(1);
+		expect(outputStore.removed).toContain(`memory://${completed.id}`);
 		expect(service.list().map(({ id }) => id)).toEqual([running.id]);
 		expect(service.clearFinished()).toBe(0);
 		expect(events.at(-1)).toBe("tasks_cleared");
