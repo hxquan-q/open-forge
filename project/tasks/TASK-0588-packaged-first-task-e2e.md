@@ -1,5 +1,5 @@
 ---
-id: TASK-0586
+id: TASK-0588
 type: task
 status: verifying
 priority: P1
@@ -59,5 +59,5 @@ updated: 2026-11-30
 ## 交付
 
 - 实际修改：复用 runtime-canary 本地 OpenAI Responses 夹具，新增首条开发写文件响应分支；packaged WDIO 在隔离 E2E 配置中合入该模型夹具；E2E 通过 packaged preload 领取 Host 令牌、创建 coding 会话、订阅 Host MessagePort 事件、发送首条 prompt，并断言完成事件与 `runtime-canary-first-task.txt` 精确落地。模型夹具 `models.json` 不再写明文 key，避免触发 safeStorage 迁移；key 仅保留在本地测试专用 `auth.json`。
-- 验证：provider 定向 Vitest 1/1；macOS arm64 packaged focused spec 3/3；完整 packaged E2E 3/3 specs、10/10 tests；`test:impact` desktop direct 1/1、related 9/9；完整 `bun run check` 通过。无真实/付费 Provider，临时会话 dispose+delete，runtime-canary 根目录在 `onComplete` 清理。
+- 验证：provider 定向 Vitest 1/1；macOS arm64 packaged focused spec 3/3；完整 packaged E2E 3/3 specs、10/10 tests；`test:impact` desktop direct 1/1、related 9/9；完整 `bun run check` 通过。无真实/付费 Provider，临时会话 dispose+delete，runtime-canary 根目录在 `onComplete` 清理。`xquan` 并行合入记忆布局修复后占用 TASK-0586，本任务按下一四位编号顺延为 TASK-0588；分支名保留创建时的 TASK-0586 以维持 PR 引用。
 - 发布：未授权。
