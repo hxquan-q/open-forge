@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0604` | `in_progress` | — | [conversation-file-lock 心跳测试加固](TASK-0604-lock-heartbeat-harness.md)：拆掉压缩毫秒时序竞争，独立验证心跳刷新与 stale 回收。 |
 | `TASK-0603` | `verifying` | — | [发布说明暂存碎片校验](TASK-0603-release-fragment-check.md)：让未来版本碎片格式错误进入当前质量门禁。 |
 | `TASK-0602` | `verifying` | — | [edit 保留混合换行原文](TASK-0602-edit-mixed-line-endings.md)：修复混合 LF/CRLF 文件未命中行被统一改写。 |
 | `TASK-0601` | `verifying` | — | [edit 模糊替换保留原文](TASK-0601-fuzzy-replace-origin.md)：修正模糊匹配替换改写无关内容及混合计数不一致。 |
