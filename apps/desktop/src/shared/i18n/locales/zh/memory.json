@@ -8,6 +8,7 @@
 		"automatic": "自动整理（需配置模型）",
 		"saving": "保存中…",
 		"saved": "已保存",
+		"saveFailed": "模式保存失败",
 		"automaticNeedsModel": "自动整理需要先配置抽取模型"
 	},
 	"scope": {

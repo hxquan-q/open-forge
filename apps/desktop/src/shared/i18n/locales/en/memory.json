@@ -8,6 +8,7 @@
 		"automatic": "Automatic (model required)",
 		"saving": "Saving…",
 		"saved": "Saved",
+		"saveFailed": "Failed to save mode",
 		"automaticNeedsModel": "Automatic mode requires an extraction model"
 	},
 	"scope": {

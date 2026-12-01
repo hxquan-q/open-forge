@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0592` | `verifying` | — | [Desktop 记忆模式保存失败反馈修复](TASK-0592-desktop-memory-mode-save-feedback.md)：模式切换保留已配置预算，保存失败/自动缺模型显示可见错误。 |
 | `TASK-0591` | `verifying` | — | [Terminal 输出洪水基准趋势比较](TASK-0591-terminal-output-trend.md)：校验同机同夹具并输出 flood/replay 性能 verdict。 |
 | `TASK-0590` | `verifying` | — | [Terminal 输出洪水尾部缓冲性能优化](TASK-0590-terminal-output-ring-buffer.md)：建立输出 flood 基准并把尾部缓冲溢出改成摊销常量时间。 |
 | `TASK-0589` | `verifying` | — | [Desktop 记忆控制面并发打开数据库锁修复](TASK-0589-desktop-memory-control-concurrent-open.md)：记忆控制面复用进程内 store lease，避免首次/并发列表触发 database is locked。 |
