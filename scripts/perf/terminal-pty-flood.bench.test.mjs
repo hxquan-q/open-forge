@@ -1,9 +1,12 @@
 // Copyright The Open Forge contributors.
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
-	containsOrderedChunks,
+	assertBenchmarkSample,
 	createSentinelScanner,
 	expectedReplayTail,
+	hasDataAfterExit,
+	normalizeTerminalPayload,
 	parseArgs,
 	probeNodePty,
 	runBenchmark,
@@ -33,10 +36,39 @@ describe("terminal real PTY flood benchmark harness", () => {
 		scanner.push("NE__\u001b[0m");
 		expect(scanner.done()).toBe(true);
 
-		expect(containsOrderedChunks("aa#000\u001b[0mbb#000", ["aa#000", "bb#000"])).toBe(true);
-		expect(containsOrderedChunks("bb#000aa#000", ["aa#000", "bb#000"])).toBe(false);
+		expect(normalizeTerminalPayload("aa#000\u001b[0m\r\nbb#000")).toBe("aa#000bb#000");
+		expect(hasDataAfterExit(["data", "exit", "data"])).toBe(true);
+		expect(hasDataAfterExit(["data", "exit"])).toBe(false);
 		expect(expectedReplayTail(["a", "bc", "d"], 3)).toBe("bcd");
 		expect(expectedReplayTail(["abcdef"], 3)).toBe("abcdef");
+	});
+
+	it("rejects duplicated payloads and data delivered after exit through the benchmark oracle", () => {
+		const fixture = {
+			chunks: ["aa", "bb"],
+			totalBytes: 4,
+			expectedHash: createHash("sha256").update("aabb").digest("hex"),
+			sentinel: "__DONE__",
+		};
+		const valid = {
+			exit: { exitCode: 0 },
+			dataAfterExit: false,
+			output: "aa\u001b[31m\rbb__DONE__",
+			dataEvents: 1,
+			raw: { dataEvents: 1, dataBytes: "aabb__DONE__".length, chunks: ["aabb__DONE__"] },
+			replayTail: "aabb__DONE__",
+			replayTruncated: false,
+		};
+		expect(() => assertBenchmarkSample(valid, fixture, "aabb")).not.toThrow();
+		expect(() => assertBenchmarkSample({ ...valid, output: "aaaabb__DONE__" }, fixture, "aabb")).toThrow(
+			"normalized session payload",
+		);
+		expect(() => assertBenchmarkSample({ ...valid, output: "aabb__DONE__aabb__DONE__" }, fixture, "aabb")).toThrow(
+			"after the completion sentinel",
+		);
+		expect(() => assertBenchmarkSample({ ...valid, dataAfterExit: true }, fixture, "aabb")).toThrow(
+			"before the session exit event",
+		);
 	});
 
 	it.skipIf(!probeNodePty().available)("preserves a small deterministic flood through a real PTY", async () => {

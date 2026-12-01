@@ -6,15 +6,18 @@
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { cpus, release, totalmem } from "node:os";
+import { cpus, release, tmpdir, totalmem } from "node:os";
+import { join } from "node:path";
 import { performance } from "node:perf_hooks";
+import stripAnsi from "strip-ansi";
 import { tsImport } from "tsx/esm/api";
 import { isDirectRun } from "./direct-run.mjs";
 import { median } from "./terminal-output.bench.mjs";
 
 const desktopRequire = createRequire(new URL("../../apps/desktop/package.json", import.meta.url));
+const SENTINEL_SCAN_TAIL_LENGTH = 128 * 1024;
 
 export function parseArgs(argv) {
 	const options = { chunks: 32_768, chunkLength: 64, repeats: 1, out: null, holdout: false, help: false };
@@ -57,10 +60,16 @@ export function parseArgs(argv) {
 	return options;
 }
 
+const FILLER_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
+
 function makeChunk(index, length) {
 	const encoded = `${index.toString(36)}#`;
 	if (encoded.length > length) throw new Error("chunk length cannot encode the fixture index");
-	return (encoded + "0".repeat(length)).slice(0, length);
+	let filler = "";
+	for (let position = 0; position < length - encoded.length; position += 1) {
+		filler += FILLER_ALPHABET[(index + position) % FILLER_ALPHABET.length];
+	}
+	return encoded + filler;
 }
 
 function makeFixture(options) {
@@ -77,7 +86,7 @@ function makeFixture(options) {
 }
 
 function childSource(options, sentinel) {
-	return `const fs=require("fs");const chunks=${options.chunks};const length=${options.chunkLength};for(let index=0;index<chunks;index+=1){const encoded=index.toString(36)+"#";fs.writeSync(1,(encoded+"0".repeat(length)).slice(0,length));}fs.writeSync(1,${JSON.stringify(sentinel)});`;
+	return `const fs=require("fs");const chunks=${options.chunks};const length=${options.chunkLength};const alphabet=${JSON.stringify(FILLER_ALPHABET)};for(let index=0;index<chunks;index+=1){const encoded=index.toString(36)+"#";let filler="";for(let position=0;position<length-encoded.length;position+=1){filler+=alphabet[(index+position)%alphabet.length];}fs.writeSync(1,encoded+filler);}fs.writeSync(1,${JSON.stringify(sentinel)});`;
 }
 
 export function probeNodePty() {
@@ -194,23 +203,27 @@ export function expectedReplayTail(rawChunks, limit) {
 	return retained.join("");
 }
 
-export function containsOrderedChunks(output, chunks) {
-	let position = 0;
-	for (const chunk of chunks) {
-		const found = output.indexOf(chunk, position);
-		if (found === -1) return false;
-		position = found + chunk.length;
+export function normalizeTerminalPayload(output) {
+	let normalized = "";
+	for (const char of stripAnsi(output)) {
+		const code = char.charCodeAt(0);
+		if (code >= 32 && code !== 127) normalized += char;
 	}
-	return true;
+	return normalized;
 }
 
-async function measurePtyFlood(TerminalSession, pty, fixture) {
+export function hasDataAfterExit(eventKinds) {
+	const exitIndex = eventKinds.indexOf("exit");
+	return exitIndex !== -1 && eventKinds.indexOf("data", exitIndex + 1) !== -1;
+}
+
+async function measurePtyFlood(TerminalSession, pty, fixture, childScriptPath) {
 	const raw = { dataEvents: 0, dataBytes: 0, chunks: [] };
 	const heartbeat = startHeartbeat();
 	const startedAt = performance.now();
 	let child;
 	try {
-		child = pty.spawn(process.execPath, ["-e", childSource(fixture.options, fixture.sentinel)], {
+		child = pty.spawn(process.execPath, [childScriptPath], {
 			cwd: process.cwd(),
 			cols: 120,
 			rows: 30,
@@ -227,22 +240,35 @@ async function measurePtyFlood(TerminalSession, pty, fixture) {
 		const session = new TerminalSession({ id: "pty-flood-bench", backend, backendKind: "local" });
 		const scanner = createSentinelScanner(fixture.sentinel);
 		const outputParts = [];
+		let outputTail = "";
 		let dataEvents = 0;
 		let dataBytes = 0;
 		let maxDataEventLength = 0;
-		let dataAfterExit = false;
+		const eventKinds = [];
 		session.subscribe((event) => {
+			eventKinds.push(event.kind);
 			if (event.kind === "data") {
-				if (exit) dataAfterExit = true;
 				dataEvents += 1;
 				dataBytes += event.data.length;
 				maxDataEventLength = Math.max(maxDataEventLength, event.data.length);
 				outputParts.push(event.data);
+				outputTail = (outputTail + event.data).slice(-SENTINEL_SCAN_TAIL_LENGTH);
 				scanner.push(event.data);
 			}
 			if (event.kind === "exit") exit = event;
 		});
-		await waitFor(() => exit !== undefined && scanner.done(), "pty flood drain");
+		let normalizedSentinelFound = false;
+		let lastNormalizedScanAt = 0;
+		const outputIncludesSentinel = () => {
+			if (scanner.done()) return true;
+			if (!exit || normalizedSentinelFound) return normalizedSentinelFound;
+			const now = performance.now();
+			if (now - lastNormalizedScanAt < 5) return false;
+			lastNormalizedScanAt = now;
+			normalizedSentinelFound = normalizeTerminalPayload(outputTail).includes(fixture.sentinel);
+			return normalizedSentinelFound;
+		};
+		await waitFor(() => exit !== undefined && outputIncludesSentinel(), "pty flood drain");
 		const drainMs = performance.now() - startedAt;
 		const replay = session.replay();
 		session.dispose();
@@ -252,7 +278,7 @@ async function measurePtyFlood(TerminalSession, pty, fixture) {
 			dataBytes,
 			maxDataEventLength,
 			output: outputParts.join(""),
-			dataAfterExit,
+			dataAfterExit: hasDataAfterExit(eventKinds),
 			replayTail: replay.data,
 			replayTruncated: replay.truncated,
 			exit,
@@ -270,6 +296,41 @@ async function measurePtyFlood(TerminalSession, pty, fixture) {
 	}
 }
 
+export function assertBenchmarkSample(sample, fixture, expectedFullOutput) {
+	assert.equal(sample.exit?.exitCode, 0, "fixture child must exit successfully");
+	assert.ok(!sample.dataAfterExit, "all output must be delivered before the session exit event");
+	const normalizedOutput = normalizeTerminalPayload(sample.output);
+	const sentinelIndex = normalizedOutput.indexOf(fixture.sentinel);
+	assert.ok(
+		sentinelIndex >= 0,
+		"flood completion sentinel must reach subscribers after terminal control sequences are normalized",
+	);
+	const payload = normalizedOutput.slice(0, sentinelIndex);
+	assert.equal(
+		payload,
+		expectedFullOutput,
+		"normalized session payload must exactly match the deterministic flood oracle",
+	);
+	assert.equal(
+		normalizedOutput.slice(sentinelIndex + fixture.sentinel.length),
+		"",
+		"no extra printable output may be delivered after the completion sentinel",
+	);
+	assert.equal(
+		createHash("sha256").update(payload).digest("hex"),
+		fixture.expectedHash,
+		"session byte order must match the deterministic flood oracle",
+	);
+	assert.ok(sample.dataEvents <= sample.raw.dataEvents, "session batching must not increase raw PTY event count");
+	const expectedTail = expectedReplayTail(sample.raw.chunks, 256 * 1024);
+	assert.equal(sample.replayTail, expectedTail, "replay tail must match the exact raw-chunk ring-buffer oracle");
+	assert.equal(
+		sample.replayTruncated,
+		expectedTail.length < sample.raw.dataBytes,
+		"truncation marker must match whether the raw stream exceeded the retained replay tail",
+	);
+}
+
 export async function runBenchmark(options) {
 	const probe = probeNodePty();
 	if (!probe.available) throw new Error(`node-pty unavailable: ${probe.reason}`);
@@ -279,6 +340,8 @@ export async function runBenchmark(options) {
 		import.meta.url,
 	);
 	const fixture = { ...makeFixture(options), options };
+	const childDirectory = await mkdtemp(join(tmpdir(), "open-forge-pty-flood-"));
+	const childScriptPath = join(childDirectory, "flood.cjs");
 	const drainTimes = [];
 	const rawEventCounts = [];
 	const sessionEventCounts = [];
@@ -286,39 +349,19 @@ export async function runBenchmark(options) {
 	let maxDataEventLength = 0;
 	let sample;
 	const expectedFullOutput = fixture.chunks.join("");
-	for (let index = 0; index < options.repeats; index += 1) {
-		sample = await measurePtyFlood(TerminalSession, pty, fixture);
-		assert.equal(sample.exit?.exitCode, 0, "fixture child must exit successfully");
-		assert.ok(!sample.dataAfterExit, "all output must be delivered before the session exit event");
-		const sentinelIndex = sample.output.indexOf(fixture.sentinel);
-		assert.ok(sentinelIndex >= 0, "flood completion sentinel must reach subscribers");
-		const payload = sample.output.slice(0, sentinelIndex);
-		if (process.platform === "win32") {
-			assert.ok(
-				containsOrderedChunks(payload, fixture.chunks),
-				"Windows ConPTY control sequences may be interleaved, but every fixture chunk must remain ordered and intact",
-			);
-		} else {
-			assert.equal(payload, expectedFullOutput, "session payload must exactly match the deterministic flood oracle");
-			assert.equal(
-				createHash("sha256").update(payload).digest("hex"),
-				fixture.expectedHash,
-				"session byte order must match the deterministic flood oracle",
-			);
+	try {
+		await writeFile(childScriptPath, childSource(fixture.options, fixture.sentinel), "utf8");
+		for (let index = 0; index < options.repeats; index += 1) {
+			sample = await measurePtyFlood(TerminalSession, pty, fixture, childScriptPath);
+			assertBenchmarkSample(sample, fixture, expectedFullOutput);
+			drainTimes.push(sample.drainMs);
+			rawEventCounts.push(sample.raw.dataEvents);
+			sessionEventCounts.push(sample.dataEvents);
+			heartbeatDelays.push(...sample.heartbeatDelays);
+			maxDataEventLength = Math.max(maxDataEventLength, sample.maxDataEventLength);
 		}
-		assert.ok(sample.dataEvents <= sample.raw.dataEvents, "session batching must not increase raw PTY event count");
-		const expectedTail = expectedReplayTail(sample.raw.chunks, 256 * 1024);
-		assert.equal(sample.replayTail, expectedTail, "replay tail must match the exact raw-chunk ring-buffer oracle");
-		assert.equal(
-			sample.replayTruncated,
-			expectedTail.length < sample.raw.dataBytes,
-			"truncation marker must match whether the raw stream exceeded the retained replay tail",
-		);
-		drainTimes.push(sample.drainMs);
-		rawEventCounts.push(sample.raw.dataEvents);
-		sessionEventCounts.push(sample.dataEvents);
-		heartbeatDelays.push(...sample.heartbeatDelays);
-		maxDataEventLength = Math.max(maxDataEventLength, sample.maxDataEventLength);
+	} finally {
+		await rm(childDirectory, { force: true, recursive: true });
 	}
 	const rawDataEventCountMedian = median(rawEventCounts);
 	const sessionDataEventCountMedian = median(sessionEventCounts);
@@ -328,7 +371,7 @@ export async function runBenchmark(options) {
 			ok: true,
 			exitZero: true,
 			payloadPreserved: true,
-			payloadValidation: process.platform === "win32" ? "ordered-fixture" : "exact",
+			payloadValidation: "normalized-exact",
 			outputBeforeExit: true,
 			replayTailMatches: true,
 		},
