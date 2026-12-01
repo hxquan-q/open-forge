@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0596` | `verifying` | — | [Terminal fanout/真实 PTY 基准趋势比较](TASK-0596-terminal-session-trend.md)：同机同夹具比较输出合批与真实 PTY 洪水报告并产出 verdict。 |
 | `TASK-0595` | `verifying` | — | [Terminal 真实 PTY 输出洪水基准](TASK-0595-terminal-pty-flood-bench.md)：覆盖真实终端分块到主进程合批的字节完整性与事件循环延迟。 |
 | `TASK-0594` | `verifying` | — | [Terminal 输出事件合批 fanout 基准](TASK-0594-terminal-fanout-bench.md)：量化输出洪水下 data 事件压缩、字节完整性与退出 flush。 |
 | `TASK-0593` | `verifying` | — | [Terminal 输出事件合批性能优化](TASK-0593-terminal-output-batching.md)：合并高频小块输出，降低 renderer IPC 事件风暴。 |

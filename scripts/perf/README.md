@@ -152,6 +152,13 @@ node scripts/perf/terminal-pty-flood.bench.mjs --holdout
 
 核心结果：`drainMedianMs`、`rawPtyDataEventCountMedian`、`sessionDataEventCountMedian`、`sessionVsRawEventRatio`、`writeToSessionCompressionRatio`、`heartbeatDelayMedianMs/MaxMs`。正确性要求子进程 exitCode 为 0、输出都在退出事件前送达、session 事件数不超过 raw PTY 事件数、replay 与按真实 raw chunk 模拟的 ring buffer 完全一致；子进程把每个 fixture chunk 写成短于 120 列 PTY 宽度的一行，避免终端自动换行在原始流中引入“重印边界字符+控制序列”的屏幕语义；fixture filler 使用无连续重复字符的循环字母表，避免终端 repeat-character 压缩干扰线性传输 oracle；所有平台先用成熟库 `strip-ansi` 与可打印字符过滤规范化 ConPTY/终端控制序列和行分隔符，再要求 fixture payload/hash 精确匹配；额外重复、缺字或乱序都会失败。`--holdout` 改变块数与块长，用于避免按固定夹具调参。
 
+
+`terminal-session-compare.mjs` 比较两份 fanout 或真实 PTY 报告，要求报告类型、机器、运行时与夹具形状一致；fanout 比较 `emitMedianMs`、`drainMedianMs`、`dataEventCountMedian`，真实 PTY 比较 `drainMedianMs`、`sessionDataEventCountMedian`、`sessionVsRawEventRatio`，输出 `stable` / `improved` / `regression`。默认容差 25%，回归默认非零退出，`--report-only` 只生成报告；raw PTY 分块数只作上下文，不作为生产实现好坏指标。
+
+```sh
+node scripts/perf/terminal-session-compare.mjs   --baseline /tmp/terminal-fanout-base.json --current /tmp/terminal-fanout-current.json   --out /tmp/terminal-session-compare.json
+```
+
 ## 会话历史增量读取基准
 
 `session-history.bench.mjs` 借鉴 pi-desktop `bench-sessions` 的大会话测量方式，针对 Open Forge native conversation 目录索引、整份解析、缓存命中与 append-only 增量读取输出机器可读 `METRIC` JSON。夹具生成和正确性 oracle 不计入计时；`--holdout` 只改变尺寸与载荷，用于避免按固定夹具调参。
