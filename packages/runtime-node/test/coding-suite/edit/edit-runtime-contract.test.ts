@@ -98,6 +98,13 @@ describe("runtime edit tool", () => {
 			expected: "changed\nthird\n",
 		},
 		{
+			label: "exact-trailing-whitespace",
+			initial: "first  \nsecond\n",
+			oldText: "first",
+			newText: "changed",
+			expected: "changed  \nsecond\n",
+		},
+		{
 			label: "unicode-normalization",
 			initial: "const value = ‘one—two’;\n",
 			oldText: "const value = 'one-two';",
@@ -308,7 +315,7 @@ describe("runtime edit tool", () => {
 
 			const result = await run();
 
-			expect(result.content[0]).toMatchObject({ text: "Successfully replaced text in file.tsx." });
+			expect(result.content[0]).toMatchObject({ text: "Successfully replaced 1 occurrence in file.tsx." });
 			expect(readBack()).toBe("a = 1\r\nb = 3\r\n");
 		});
 
@@ -334,6 +341,41 @@ describe("runtime edit tool", () => {
 			await run();
 
 			expect(readBack()).toBe("say('bye')\nsay('bye')\n");
+		});
+
+		it("preserves unrelated original text when replaceAll uses fuzzy matches", async () => {
+			const initial = [
+				"const before = ‘untouched—value’;   ",
+				"say('hi')  ",
+				"const after = “unchanged—text”;   ",
+				"say('hi')",
+				"",
+			].join("\n");
+			const { run, readBack } = await runEdit(
+				initial,
+				{ oldText: "say(\u2018hi\u2019)", newText: "say('bye')", replaceAll: true },
+				"f.txt",
+			);
+
+			const result = await run();
+
+			expect(readBack()).toBe(initial.replaceAll("say('hi')", "say('bye')"));
+			expect(result.details?.diff).not.toContain("-const before");
+			expect(result.details?.diff).not.toContain("-const after");
+		});
+
+		it("replaceAll covers the same exact and fuzzy occurrences counted by the uniqueness error", async () => {
+			const initial = "say('hi')\nsay(\u2018hi\u2019)\n";
+			const input = { oldText: "say('hi')", newText: "say('bye')" };
+			const withoutReplaceAll = await runEdit(initial, input, "f.txt");
+			const message = await errorMessage(withoutReplaceAll.run());
+			expect(message).toMatch(/Found 2 occurrences/);
+
+			const withReplaceAll = await runEdit(initial, { ...input, replaceAll: true }, "f.txt");
+			const result = await withReplaceAll.run();
+
+			expect(result.content[0]).toMatchObject({ text: expect.stringContaining("replaced 2 occurrences") });
+			expect(withReplaceAll.readBack()).toBe("say('bye')\nsay('bye')\n");
 		});
 
 		it("rejects empty oldText and anchor-mode combinations without writing", async () => {

@@ -7,6 +7,7 @@ All notable changes to `@vetta/runtime-node` are documented in this file.
 
 ### Added
 
+- `edit` 模糊匹配替换现在映射回原始文件范围，只改写命中文本；`replaceAll` 对单处命中也返回计数。
 - `edit` 精确文本模式新增 `replaceAll`：一次替换单文件内全部出现处并回报处数；空 `oldText` 与锚点模式混用会被拒绝。
 - `FileConversationRepository` 新增追加写入缓存（LRU，`documentCacheLimit` 缺省 16）：文件锁内以字节数为失效键复用已解析
   document，长会话的每次事件追加不再全量重读整份 JSONL；任何外部写入都会改变文件大小并自动回退全量读取，版本冲突与

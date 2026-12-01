@@ -135,8 +135,8 @@ function executeExactTextMode(
 							{
 								type: "text",
 								text:
-									(edit.replacedCount > 1
-										? `Successfully replaced ${edit.replacedCount} occurrences in ${displayPath}.`
+									(replaceAll
+										? `Successfully replaced ${edit.replacedCount} ${edit.replacedCount === 1 ? "occurrence" : "occurrences"} in ${displayPath}.`
 										: `Successfully replaced text in ${displayPath}.`) +
 									formatStrippedPrefixNotice(edit.strippedPrefixCount),
 							},

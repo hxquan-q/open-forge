@@ -30,40 +30,42 @@ export function normalizeForFuzzyMatch(text: string): string {
 		.replace(/[\u00A0\u2002-\u200A\u202F\u205F\u3000]/g, " ");
 }
 
-interface FuzzyMatchResult {
-	readonly found: boolean;
-	readonly index: number;
-	readonly matchLength: number;
-	readonly contentForReplacement: string;
-	/** The needle actually searched for in contentForReplacement. */
-	readonly needle: string;
+function normalizeFuzzyCharacter(character: string): string {
+	const code = character.charCodeAt(0);
+	if (code >= 0x2018 && code <= 0x201b) return "'";
+	if (code >= 0x201c && code <= 0x201f) return '"';
+	if ((code >= 0x2010 && code <= 0x2015) || code === 0x2212) return "-";
+	if (code === 0x00a0 || (code >= 0x2002 && code <= 0x200a) || code === 0x202f || code === 0x205f || code === 0x3000) {
+		return " ";
+	}
+	return character;
 }
 
-function fuzzyFindText(content: string, oldText: string): FuzzyMatchResult {
-	const exactIndex = content.indexOf(oldText);
-	if (exactIndex !== -1) {
-		return {
-			found: true,
-			index: exactIndex,
-			matchLength: oldText.length,
-			contentForReplacement: content,
-			needle: oldText,
-		};
-	}
+interface FuzzyContentMap {
+	readonly text: string;
+	/** Original UTF-16 offset for every character in text. */
+	readonly originalOffsets: readonly number[];
+}
 
-	const fuzzyContent = normalizeForFuzzyMatch(content);
-	const fuzzyOldText = normalizeForFuzzyMatch(oldText);
-	const fuzzyIndex = fuzzyContent.indexOf(fuzzyOldText);
-	if (fuzzyIndex === -1) {
-		return { found: false, index: -1, matchLength: 0, contentForReplacement: content, needle: oldText };
+function normalizeForFuzzyMatchWithMap(text: string): FuzzyContentMap {
+	const normalized: string[] = [];
+	const originalOffsets: number[] = [];
+	const lines = text.split("\n");
+	let lineStart = 0;
+	for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+		const line = lines[lineIndex];
+		const trimmed = line.trimEnd();
+		for (let index = 0; index < trimmed.length; index++) {
+			normalized.push(normalizeFuzzyCharacter(trimmed[index]));
+			originalOffsets.push(lineStart + index);
+		}
+		if (lineIndex < lines.length - 1) {
+			normalized.push("\n");
+			originalOffsets.push(lineStart + line.length);
+		}
+		lineStart += line.length + 1;
 	}
-	return {
-		found: true,
-		index: fuzzyIndex,
-		matchLength: fuzzyOldText.length,
-		contentForReplacement: fuzzyContent,
-		needle: fuzzyOldText,
-	};
+	return { text: normalized.join(""), originalOffsets };
 }
 
 export function stripBom(content: string): { readonly bom: string; readonly text: string } {
@@ -79,6 +81,7 @@ export interface ExactTextEditResult {
 }
 
 function occurrenceOffsets(haystack: string, needle: string): number[] {
+	if (needle.length === 0) return [];
 	const offsets: number[] = [];
 	let from = 0;
 	while (true) {
@@ -87,6 +90,46 @@ function occurrenceOffsets(haystack: string, needle: string): number[] {
 		offsets.push(index);
 		from = index + needle.length;
 	}
+}
+
+interface TextOccurrence {
+	readonly originalIndex: number;
+	readonly originalLength: number;
+}
+
+interface FuzzySearchResult {
+	readonly found: boolean;
+	readonly needle: string;
+	readonly normalizedText: string;
+	readonly occurrences: readonly TextOccurrence[];
+}
+
+function findFuzzyOccurrences(content: string, oldText: string): FuzzySearchResult {
+	const fuzzyContent = normalizeForFuzzyMatchWithMap(content);
+	const needle = normalizeForFuzzyMatch(oldText);
+	const normalizedOffsets = occurrenceOffsets(fuzzyContent.text, needle);
+	const occurrences = normalizedOffsets.map((normalizedIndex) => {
+		const originalIndex = fuzzyContent.originalOffsets[normalizedIndex] ?? content.length;
+		const lastNormalizedIndex = normalizedIndex + needle.length - 1;
+		const originalEnd =
+			needle.length === 0
+				? originalIndex
+				: (fuzzyContent.originalOffsets[lastNormalizedIndex] ?? content.length - 1) + 1;
+		return { originalIndex, originalLength: originalEnd - originalIndex };
+	});
+	if (occurrences.length > 0) {
+		return { found: true, needle, normalizedText: fuzzyContent.text, occurrences };
+	}
+	if (needle.length === 0) {
+		const exactIndex = oldText.length === 0 ? 0 : content.indexOf(oldText);
+		return {
+			found: true,
+			needle,
+			normalizedText: fuzzyContent.text,
+			occurrences: [{ originalIndex: exactIndex === -1 ? 0 : exactIndex, originalLength: 0 }],
+		};
+	}
+	return { found: false, needle, normalizedText: fuzzyContent.text, occurrences: [] };
 }
 
 export function prepareExactTextEdit(
@@ -110,56 +153,54 @@ export function prepareExactTextEdit(
 	// Only fall back to a sanitized oldText: a file that genuinely contains an anchor-shaped
 	// line must still be matchable by its literal content.
 	let normalizedOldText = normalizeToLF(oldText);
-	let matchResult = fuzzyFindText(normalizedContent, normalizedOldText);
-	if (!matchResult.found) {
+	let search = findFuzzyOccurrences(normalizedContent, normalizedOldText);
+	if (!search.found) {
 		const sanitizedOldText = stripAnchorPrefixes(oldText);
 		if (sanitizedOldText.strippedLines.length > 0) {
 			normalizedOldText = normalizeToLF(sanitizedOldText.text);
-			matchResult = fuzzyFindText(normalizedContent, normalizedOldText);
+			search = findFuzzyOccurrences(normalizedContent, normalizedOldText);
 		}
 	}
-	if (!matchResult.found) {
+	if (!search.found) {
 		throw new Error(
 			`Could not find the exact text in ${displayPath}. The old text must match exactly including all whitespace and newlines.`,
 		);
 	}
-	if (replaceAll && matchResult.needle.length === 0) {
+	if (replaceAll && search.needle.length === 0) {
 		throw new Error("replaceAll needs a non-empty oldText — an empty string matches everywhere.");
 	}
 
-	const baseContent = matchResult.contentForReplacement;
-	let offsets: number[];
+	let selectedOccurrences: readonly TextOccurrence[];
 	if (replaceAll) {
-		offsets = occurrenceOffsets(baseContent, matchResult.needle);
+		selectedOccurrences = search.occurrences;
 	} else {
-		const fuzzyContent = normalizeForFuzzyMatch(normalizedContent);
-		const fuzzyOldText = normalizeForFuzzyMatch(normalizedOldText);
-		const occurrences = fuzzyContent.split(fuzzyOldText).length - 1;
-		if (occurrences > 1) {
+		const occurrenceCount =
+			search.needle.length === 0 ? search.normalizedText.split(search.needle).length - 1 : search.occurrences.length;
+		if (occurrenceCount > 1) {
 			throw new Error(
-				`Found ${occurrences} occurrences of the text in ${displayPath}. The text must be unique. Please provide more context to make it unique, or pass replaceAll: true if every occurrence should change.`,
+				`Found ${occurrenceCount} occurrences of the text in ${displayPath}. The text must be unique. Please provide more context to make it unique, or pass replaceAll: true if every occurrence should change.`,
 			);
 		}
-		offsets = [matchResult.index];
+		selectedOccurrences = search.occurrences.slice(0, 1);
 	}
 
 	let replacedContent = "";
 	let cursor = 0;
-	for (const offset of offsets) {
-		replacedContent += baseContent.substring(cursor, offset) + normalizedNewText;
-		cursor = offset + matchResult.matchLength;
+	for (const occurrence of selectedOccurrences) {
+		replacedContent += normalizedContent.substring(cursor, occurrence.originalIndex) + normalizedNewText;
+		cursor = occurrence.originalIndex + occurrence.originalLength;
 	}
-	replacedContent += baseContent.substring(cursor);
-	if (baseContent === replacedContent) {
+	replacedContent += normalizedContent.substring(cursor);
+	if (normalizedContent === replacedContent) {
 		throw new Error(
 			`No changes made to ${displayPath}. The replacement produced identical content. This might indicate an issue with special characters or the text not existing as expected.`,
 		);
 	}
 	return {
 		content: bom + restoreLineEndings(replacedContent, originalEnding),
-		baseContent,
+		baseContent: normalizedContent,
 		newContent: replacedContent,
 		strippedPrefixCount: sanitizedNewText.strippedLines.length,
-		replacedCount: offsets.length,
+		replacedCount: selectedOccurrences.length,
 	};
 }
