@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { TeamSessionDocument, TeamWorkItem } from "@vetta/agent-team";
 import type { SessionContextRecord } from "@vetta/runtime-core/kernel";
 import { describe, expect, it } from "vitest";
@@ -71,6 +72,23 @@ describe("planTeamInitiatorContinuation", () => {
 		});
 	});
 
+	it.each(["waiting", "attention-required"] as const)(
+		"preserves the completion handoff of open %s work",
+		(workState) => {
+			for (const completionNotification of [undefined, "initiator", "none"] as const) {
+				const plan = planTeamInitiatorContinuation({
+					session,
+					state: state([item({ state: workState, createdByParticipantId: "member", completionNotification })]),
+					memberId: "leader",
+					records,
+				});
+				expect(plan?.workItemId).toBe("work:request:leader");
+				expect(plan?.request.createdByParticipantId).toBe("member");
+				expect(plan?.request.completionNotification).toBe(completionNotification);
+			}
+		},
+	);
+
 	it("numbers follow-up work from the original request once earlier follow-ups completed", () => {
 		const plan = planTeamInitiatorContinuation({
 			session,
@@ -84,7 +102,11 @@ describe("planTeamInitiatorContinuation", () => {
 
 		expect(plan).toMatchObject({
 			workItemId: "work:request:continuation:2:leader",
-			request: { requestId: "request:continuation:2", sourceTurnId: "request:continuation:2:leader" },
+			request: {
+				requestId: "request:continuation:2",
+				sourceTurnId: "request:continuation:2:leader",
+				completionNotification: "none",
+			},
 		});
 	});
 });

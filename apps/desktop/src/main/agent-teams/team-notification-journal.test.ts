@@ -56,6 +56,9 @@ function fixture() {
 		input,
 		journal: new TeamNotificationJournal(store),
 		restart: () => new TeamNotificationJournal(new TeamCollaborationStore(port)),
+		roundTrip() {
+			document = JSON.parse(JSON.stringify(document)) as ConversationDocument;
+		},
 	};
 }
 
@@ -141,6 +144,53 @@ describe("durable Team task notification handoff", () => {
 		expect(journal.pending(session)).toHaveLength(1);
 	});
 
+	it("preserves a notification reaction policy across storage restart and retry without silencing new questions", async () => {
+		const { store, session, input, journal, restart, roundTrip } = fixture();
+		const reaction = { ...input, completionNotification: "none" as const };
+		const first = await store.begin({ ...reaction, sourceTurnId: "notice", mode: "initial" });
+		const waiting = await store.settle(session, first.workItem, first.attempt, {
+			state: "waiting-retry",
+			issue: { category: "network", code: "AI_TIMEOUT", retryability: "automatic" },
+		});
+		await journal.record(session, waiting);
+		roundTrip();
+		const restored = restart();
+		expect(restored.pending(session)).toHaveLength(0);
+		expect(store.read(session).workItems[0]?.completionNotification).toBe("none");
+		await store.requeue(session, waiting.id, waiting.revision, "automatic");
+		const retry = await store.begin({ ...reaction, sourceTurnId: "retry", mode: "retry" });
+		const done = await store.settle(session, retry.workItem, retry.attempt, { state: "completed" }, "notice-result");
+		await restored.record(session, done);
+		expect(done).toMatchObject({ completionNotification: "none", recovery: { automaticRetries: 1 } });
+		expect(restored.pending(session)).toHaveLength(0);
+
+		const question = await store.begin({
+			...input,
+			memberId: "leader",
+			createdByParticipantId: "member",
+			requestId: "new-question",
+			objective: "Answer a new question",
+			kind: "question",
+			sourceTurnId: "explicit-question",
+			mode: "initial",
+		});
+		const answered = await store.settle(
+			session,
+			question.workItem,
+			question.attempt,
+			{ state: "completed" },
+			"reply",
+		);
+		await restored.record(session, answered);
+		expect(answered.completionNotification).toBeUndefined();
+		roundTrip();
+		expect(
+			restart()
+				.pending(session, "member")
+				.map((notice) => notice.workItem.id),
+		).toEqual([answered.id]);
+	});
+
 	it("persists stop across restart and discards previous notices when the user starts new work", async () => {
 		const { store, session, input, journal, restart } = fixture();
 		const attempt = await store.begin({ ...input, sourceTurnId: "first", mode: "initial" });
@@ -199,6 +249,19 @@ describe("journal index equivalence", () => {
 		fixture.append("agent-team.recovery-stop.v1", false);
 		expect(journal.isStopped(fixture.session)).toBe(false);
 		expect(journal.pending(fixture.session, "leader")).toHaveLength(6);
+	});
+
+	it("does not replay a stored reaction notice even if an older writer recorded it", () => {
+		const fixture = indexFixture(2);
+		const reaction = { ...fixture.workItems[0]!, completionNotification: "none" as const };
+		fixture.append("agent-team.work-item.v1", reaction);
+		fixture.append("agent-team.task-notification.v1", {
+			id: "reaction-notice",
+			workItem: reaction,
+			cancelled: false,
+		});
+		const restored = new TeamNotificationJournal(fixture.store);
+		expect(restored.pending(fixture.session).map((notice) => notice.workItem.id)).toEqual([fixture.workItems[1]!.id]);
 	});
 
 	it("does not serve a cached notice table for a different document snapshot", () => {

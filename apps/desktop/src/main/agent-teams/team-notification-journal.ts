@@ -65,6 +65,7 @@ export class TeamNotificationJournal {
 	async record(session: TeamSessionDocument, item: TeamWorkItem, cancelled = false): Promise<void> {
 		if (
 			!item.recovery ||
+			item.completionNotification === "none" ||
 			!session.memberRuntime[item.createdByParticipantId] ||
 			item.createdByParticipantId === item.assignedToParticipantId
 		)
@@ -88,6 +89,7 @@ export class TeamNotificationJournal {
 			const current = workItemsById.get(notice.workItem.id);
 			return (
 				!notice.cancelled &&
+				current?.completionNotification !== "none" &&
 				!accepted.has(notice.id) &&
 				current?.revision === notice.workItem.revision &&
 				(memberId === undefined || notice.workItem.createdByParticipantId === memberId)

@@ -52,6 +52,7 @@ export interface TeamWorkItemInput {
 	readonly objective: string;
 	readonly attachments?: readonly PromptAttachmentRef[];
 	readonly kind?: "task" | "question";
+	readonly completionNotification?: TeamWorkItem["completionNotification"];
 	readonly notificationIds?: readonly string[];
 }
 
@@ -181,6 +182,7 @@ export class TeamCollaborationStore {
 				assignedToParticipantId: input.memberId,
 				objective: input.objective,
 				...(input.kind ? { kind: input.kind } : {}),
+				...(input.completionNotification ? { completionNotification: input.completionNotification } : {}),
 				contextEntryIds: [],
 				...(input.attachments?.length ? { artifactRefs: [...input.attachments] } : {}),
 				state: "queued",
@@ -200,6 +202,7 @@ export class TeamCollaborationStore {
 			workItem.createdByParticipantId !== input.createdByParticipantId ||
 			(input.originToolCallId !== undefined && workItem.originToolCallId !== input.originToolCallId) ||
 			(workItem.kind ?? "task") !== (input.kind ?? "task") ||
+			(workItem.completionNotification ?? "initiator") !== (input.completionNotification ?? "initiator") ||
 			!sameArtifacts(workItem.artifactRefs ?? [], input.attachments ?? [])
 		) {
 			throw new Error(`Team work item identity was reused with different content: ${workItemId}`);

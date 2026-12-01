@@ -1,3 +1,4 @@
+<!-- Modified by The Open Forge contributors. -->
 # ADR-0115：团队任务完成通知在 Team attempt 内续跑
 
 ## 状态
@@ -24,8 +25,10 @@
 
 3. **续跑归属由 `planTeamInitiatorContinuation` 决定：**
    - 发起者最新的 work item 仍处于 `waiting` / `attention-required`：直接续上这个 work item，回答与被中断的请求合并在同一个 leader 气泡里；
-   - 已进入终态：为同一请求新建后续 work item，`requestTurnId` 为 `<原请求>:continuation:<n>`，在时间线上显示为一条新的 leader 消息；
-   - 发起者没有 Team work item，或它仍在运行（通道串行下不应出现）：沿用原来的纯 Runtime 续跑。
+   - 已进入终态：为同一请求新建后续 work item，`requestTurnId` 为 `<原请求>:continuation:<n>`，在时间线上显示为一条新的 leader 消息；这是对通知的响应，不是对历史发起者新增的一次业务交付。
+   - 发起者没有 Team work item，或它仍在运行（通道串行下不应出现）：由调用方按当前调度合同处理；没有 owner 时的通知响应也不承担向历史发起者再通知的责任。
+
+   **2026-12-01 BUG-0213 修订：** Work item 可选 `completionNotification: "initiator" | "none"`，省略时按旧业务任务语义通知发起者。终态后的独立通知响应及无 owner 的通知响应明确为 `none`，仍公开发布、消费通知接收凭据并遵守恢复/停止合同，但结算后不再生成反向任务通知。原事项仍开放时延续原策略；通知响应中新建的显式业务任务/提问仍默认通知其发起者。策略随工作项持久化、恢复传递并参与身份一致性校验，不靠回复文本、次数上限或篡改 createdByParticipantId 消除回声。
 
 4. **停止会话会丢弃尚未开始的续跑。** `abort` 清空该会话排队的通知；已入队的调度按停止代次失效，不会在用户停止后复活 leader。
 
@@ -39,5 +42,5 @@
 
 - leader 的续跑回答对主会话可见，失败恢复后的最终汇报会作为 leader 消息发布。
 - 任务完成到 leader 续跑之间多了一个调度步骤：leader 通道忙时，通知等当前 attempt 结束才投递，而不是由 Runtime 在 turn 结束后自行启动。两者的先后次序相同。
-- 协调会话里会出现 `<原请求>:continuation:<n>` 形式的 work item。它们由 `local-user` 请求派生、`createdByParticipantId` 沿用原 work item，因此不会生成新的委派活动卡片。
+- 协调会话里会出现 `<原请求>:continuation:<n>` 形式的 work item，保留原发起者身份与公开归属。发起者不一定是 local-user，也可能是提问的成员；纯通知响应以完成通知策略区分，不再把“收到/等待”的结束递归转成对该成员的新完成通知。旧记录不批量迁移，新通知响应由宿主显式赋策略。
 - 待投递的通知只保存在内存中，进程退出时丢失。这与原先由 Runtime 内存排队的持久性相同；已完成任务的结果仍然持久保存在协调会话中。

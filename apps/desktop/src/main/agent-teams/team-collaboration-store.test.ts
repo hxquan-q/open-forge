@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import {
 	classifyTeamAttemptTerminal,
 	createTeamSharedContextCheckpoint,
@@ -10,6 +11,19 @@ import { describe, expect, it } from "vitest";
 import { TeamCollaborationStore } from "./team-collaboration-store.js";
 
 describe("TeamCollaborationStore", () => {
+	it("treats omitted and explicit initiator policies as identical but cannot reuse identity to silence work", async () => {
+		const store = createStore();
+		const first = await store.enqueue(workInput());
+		const repeated = await store.enqueue({ ...workInput(), completionNotification: "initiator" });
+		expect(repeated).toEqual({ workItem: first.workItem, created: false });
+		await expect(store.enqueue({ ...workInput(), completionNotification: "none" })).rejects.toThrow(
+			"different content",
+		);
+		const silent = await store.enqueue({ ...workInput(), requestId: "notice", completionNotification: "none" });
+		expect(silent.workItem.completionNotification).toBe("none");
+		await expect(store.enqueue({ ...workInput(), requestId: "notice" })).rejects.toThrow("different content");
+	});
+
 	it("bounds automatic recovery independently of attempt history and resets only on explicit user recovery", async () => {
 		const store = createStore();
 		const terminal = classifyTeamAttemptTerminal({

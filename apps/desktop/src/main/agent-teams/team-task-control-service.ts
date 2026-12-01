@@ -325,6 +325,7 @@ export class TeamTaskControlService {
 						createdByParticipantId: item.createdByParticipantId,
 						attachments: item.artifactRefs,
 						workItemKind: item.kind,
+						completionNotification: item.completionNotification,
 						...(item.kind === "question"
 							? {
 									directContextEntryIds: this.store

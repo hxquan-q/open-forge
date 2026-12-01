@@ -635,6 +635,7 @@ export class TeamTurnCoordinator {
 					sourceTurnId: requestId,
 					createdByParticipantId: "local-user",
 					promptText: "Integrate Agent Team task status and results",
+					completionNotification: "none",
 					mode: "continue",
 					continuationContext: records,
 				};
@@ -711,6 +712,7 @@ export class TeamTurnCoordinator {
 			objective: resolvedInput.promptText,
 			attachments: resolvedInput.attachments,
 			kind: resolvedInput.workItemKind,
+			completionNotification: resolvedInput.completionNotification,
 		});
 		if (!this.isAdmissionCurrent(input.teamSessionId, stopGeneration)) {
 			await this.options.collaborationStore.cancelWorkItemForTeamStop(session, admission.workItem.id);

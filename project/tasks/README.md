@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0566` | `blocked` | — | [Team 完成通知回声修复](TASK-0566-team-notification-echo-fix.md)：BUG-0213；旧红新绿，Desktop 147/147 + domain 96/96，完整 check 仅被用户选择保留的豁免/发布记录阻断，本地候选待验收。 |
 | `TASK-0565` | `blocked` | — | [eform 二开表列前缀规范](TASK-0565-eform-custom-table-column-prefix.md)：新表/新增列含公共列统一 t_custom_、存量保留；26/26、类型/构建/制品通过，quick 被存量 WAIVER-0008 到期阻断，用户授权本地存档，待门禁复验。 |
 | `TASK-0564` | `blocked` | — | [eform 正反向 SQL 强制配套](TASK-0564-eform-paired-rollback-sql.md)：规范/配套角色与卡已改，24/24、类型/构建/制品通过；quick 被存量 WAIVER-0008 到期阻断，用户授权本地存档，业务项目/demo 不动。 |
 | `TASK-0563` | `verifying` | — | [eform 正式全栈部署信息卡](TASK-0563-eform-fullstack-deployment-card.md)：数据库/前后端替换/重启/菜单按钮权限完整卡；22/22、类型/构建/制品及 quick 通过，demo 不动，待实机验收。 |

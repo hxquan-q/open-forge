@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { TeamSessionDocument, TeamWorkItem } from "@vetta/agent-team";
 import type { SessionContextRecord } from "@vetta/runtime-core/kernel";
 import type { TeamCollaborationState } from "./team-collaboration-store.js";
@@ -48,6 +49,7 @@ export function planTeamInitiatorContinuation(input: {
 				createdByParticipantId: owner.createdByParticipantId,
 				...(owner.artifactRefs?.length ? { attachments: owner.artifactRefs } : {}),
 				...(owner.kind ? { workItemKind: owner.kind } : {}),
+				...(owner.completionNotification ? { completionNotification: owner.completionNotification } : {}),
 				...modelSettings,
 				mode: "continue",
 				continuationContext: records,
@@ -70,6 +72,8 @@ export function planTeamInitiatorContinuation(input: {
 			sourceTurnId: `${requestId}:${memberId}`,
 			createdByParticipantId: owner.createdByParticipantId,
 			...(owner.kind ? { workItemKind: owner.kind } : {}),
+			// This publishes a reaction to a terminal result, not a new obligation to its former initiator.
+			completionNotification: "none",
 			...modelSettings,
 			mode: "continue",
 			continuationContext: records,
