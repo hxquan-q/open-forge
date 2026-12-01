@@ -166,6 +166,9 @@ async function prepareRuntimeHost(
 		sessionId = migration.targetSessionId;
 	}
 
+	if (parsed.apiKey !== undefined && parsed.apiKey.trim().length === 0) {
+		throw new Error("--api-key must not be empty");
+	}
 	const initial = await resolveCodingAgentInitialModel(bootstrap);
 	if (initial.warning) console.warn(initial.warning);
 	if (initial.error) throw new Error(initial.error);

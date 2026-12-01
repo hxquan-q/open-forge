@@ -154,6 +154,18 @@ describe("IM Runtime Host", () => {
 		).rejects.toThrow("Invalid Runtime conversation path");
 	});
 
+	it("rejects an empty CLI API key before model selection", async () => {
+		const fixture = await createFixture(["--api-key", ""]);
+
+		await expect(
+			prepareImRuntimeHost({
+				bootstrap: fixture.bootstrap,
+				conversationDir: fixture.conversationDir,
+				sessionCatalog: fixture.sessionCatalog,
+			}),
+		).rejects.toThrow("--api-key must not be empty");
+	});
+
 	it("rejects the removed interactive resume selection", async () => {
 		const fixture = await createFixture(["--resume"]);
 
