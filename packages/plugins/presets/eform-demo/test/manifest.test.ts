@@ -79,6 +79,22 @@ describe("AIMES form demo preset", () => {
 		expect(workflow).toContain("只转发用户目标与材料");
 	});
 
+	it("keeps lead handoffs on packaged instructions instead of prescribing external skills", async () => {
+		const lead = await prompt("demo");
+		expect(lead).toContain("不调用 AP 等其他开发流水线来决定派工");
+		expect(lead).toContain("不替成员选择或点名 Skill");
+		expect(lead).toContain("不追加“调用匹配技能”或正式 eform/AP 手册等执行要求");
+		expect(lead).toContain("用户原话与材料仍原样转交");
+		const workflow = await read("../agent/workflows/demo.md");
+		expect(workflow).toContain("只交接目标、材料、前序产物和授权，不追加 Skill 调用要求");
+		expect(workflow).toContain("字段规格与部署信息卡直接使用成员已注入的本预置指南");
+		for (const instructions of [lead, workflow]) {
+			expect(instructions).not.toMatch(
+				/entity-form-attachment-parsing|requirements-design-to-delivery|build-release-and-rollback|ap-router|ap-dev|ap-test/,
+			);
+		}
+	});
+
 	it("closes the pipeline after one pass and forbids re-dispatch to completed stages without a member request", async () => {
 		const lead = await prompt("demo");
 		expect(lead).toContain("流程按工作流完整走一遍即结束");
