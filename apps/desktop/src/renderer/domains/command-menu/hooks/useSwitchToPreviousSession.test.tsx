@@ -78,7 +78,7 @@ it("does nothing when there is no other session", () => {
 });
 
 it("falls back to an exact search for recent sessions not loaded after restart", () => {
-	store.set(sessionsMapAtom, new Map());
+	store.set(sessionsMapAtom, new Map([[PROJECT, [session("/s/c")]]]));
 	const result: DesktopSessionSearchResult = {
 		session: {
 			...session("/s/a"),
@@ -100,6 +100,6 @@ it("falls back to an exact search for recent sessions not loaded after restart",
 	state.current = "/s/b";
 
 	expect(press()).toBe(true);
-	expect(searchSessions.mock.calls[0]?.[0]).toMatchObject({ activePaths: ["/s/a", "/s/c"] });
+	expect(searchSessions.mock.calls[0]?.[0]).toMatchObject({ activePaths: ["/s/a"] });
 	expect(state.current).toBe("/s/a");
 });

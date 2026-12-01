@@ -42,15 +42,20 @@ export function useSwitchToPreviousSession({
 				imConversationCwd: store.get(defaultImConversationCwdAtom),
 			});
 			const target = pickPreviousSession(recentPaths, currentPath, (path) => sidebar.get(path));
-			if (target) return openSessionResult(target, { navigate, store, onOpenSession });
-
 			const missing = candidates.filter((path) => !sidebar.has(path));
+			const targetIndex = target ? recentPaths.indexOf(target.session.path) : -1;
+			const missingBeforeTarget = missing.some((path) => targetIndex < 0 || recentPaths.indexOf(path) < targetIndex);
+			if (target && !missingBeforeTarget) return openSessionResult(target, { navigate, store, onOpenSession });
 			if (missing.length === 0) return false;
 			cancelSearchRef.current?.();
 			const found = new Map<string, DesktopSessionSearchResult>();
 			const finish = () => {
 				cancelSearchRef.current = null;
-				const resolved = pickPreviousSession(missing, null, (path) => found.get(path));
+				const resolved = pickPreviousSession(
+					recentPaths,
+					currentPath,
+					(path) => found.get(path) ?? sidebar.get(path),
+				);
 				if (resolved) openSessionResult(resolved, { navigate, store, onOpenSession });
 			};
 			cancelSearchRef.current = window.vetta.session.searchSessions(
