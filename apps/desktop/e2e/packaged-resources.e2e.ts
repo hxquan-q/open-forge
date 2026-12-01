@@ -6,6 +6,7 @@ import {
 	RUNTIME_CANARY_FIRST_WRITE_PATH,
 } from "../src/main/app-debug/runtime-canary/contracts.js";
 const packaged = process.env.VETTA_E2E_PACKAGED === "1";
+const runtimeCanaryDisabled = process.env.VETTA_E2E_RUNTIME_CANARY === "0";
 
 describe("Vetta Desktop packaged resources", () => {
 	(packaged ? it : it.skip)("loads the remote desktop host entry from the packaged layout", async () => {
@@ -115,7 +116,7 @@ describe("Vetta Desktop packaged host transport", () => {
 
 		expect(result).toEqual({ ok: true });
 	});
-	(packaged ? it : it.skip)("executes the first development prompt through the Host transport and lands its file", async () => {
+	(packaged && !runtimeCanaryDisabled ? it : it.skip)("executes the first development prompt through the Host transport and lands its file", async () => {
 		const result = await browser.electron.execute(async (electron) => {
 			const appRoot = electron.app.getAppPath();
 			const workspace = process.env.VETTA_E2E_RUNTIME_CANARY_WORKSPACE ?? "";
