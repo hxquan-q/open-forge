@@ -1,5 +1,5 @@
 ---
-id: TASK-0591
+id: TASK-0592
 type: task
 status: verifying
 priority: P2
@@ -30,7 +30,7 @@ write_paths:
   - apps/desktop/src/shared/i18n/locales/zh/memory.json
   - apps/desktop/src/shared/i18n/locales/en/memory.json
   - .github/release-notes/fragments/v0.1.6/
-  - project/tasks/TASK-0591-desktop-memory-mode-save-feedback.md
+  - project/tasks/TASK-0592-desktop-memory-mode-save-feedback.md
   - project/tasks/README.md
   - project/bugs/BUG-0222-desktop-memory-mode-save-feedback.md
   - project/bugs/README.md

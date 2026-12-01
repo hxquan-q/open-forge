@@ -120,7 +120,13 @@ node scripts/perf/terminal-output.bench.mjs --out /tmp/terminal-output.json
 node scripts/perf/terminal-output.bench.mjs --holdout
 ```
 
-核心结果：`floodPushMedianMs`、`floodPushPerChunkMedianMs`、`replayMedianMs` 与夹具 `retainedCount/retainedLength`。`--holdout` 只改变块数与块长，用于避免按固定夹具调参；趋势比较应在同一机器与相同参数下进行。
+核心结果：`floodPushMedianMs`、`floodPushPerChunkMedianMs`、`replayMedianMs` 与夹具 `retainedCount/retainedLength`。报告同时记录机器平台/CPU/内存与 Node 运行时。`--holdout` 只改变块数与块长，用于避免按固定夹具调参。
+
+`terminal-output-compare.mjs` 比较两份报告，要求机器、运行时与夹具形状完全一致，再按 flood push / replay median 输出 `stable` / `improved` / `regression` verdict；默认容差 25%，回归默认非零退出，`--report-only` 只生成报告。
+
+```sh
+node scripts/perf/terminal-output-compare.mjs   --baseline /tmp/terminal-base.json --current /tmp/terminal-current.json   --out /tmp/terminal-compare.json
+```
 
 ## 会话历史增量读取基准
 
