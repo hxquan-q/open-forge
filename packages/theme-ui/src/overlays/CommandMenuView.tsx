@@ -42,8 +42,6 @@ export interface CommandMenuViewProps {
 	readonly onNewSession?: () => void;
 	/** 新建会话的生效快捷键，显示在按钮里。 */
 	readonly newSessionShortcut?: string;
-	/** 结果集因击键刚变化：抑制选中指示条的位移动画。 */
-	readonly suppressSelectionAnimation: boolean;
 	readonly inputRef?: RefObject<HTMLInputElement | null>;
 	readonly onQueryChange: (value: string) => void;
 	readonly onHoverItem: (id: string) => void;
@@ -60,7 +58,6 @@ export function CommandMenuView({
 	toggleShortcut,
 	onNewSession,
 	newSessionShortcut,
-	suppressSelectionAnimation,
 	inputRef,
 	onQueryChange,
 	onHoverItem,
@@ -148,7 +145,6 @@ export function CommandMenuView({
 								key={item.id}
 								item={item}
 								active={item.id === selectedId}
-								suppressSelectionAnimation={suppressSelectionAnimation}
 								onActivate={onActivateItem}
 								onHover={handleHoverItem}
 								registerRef={registerRef}

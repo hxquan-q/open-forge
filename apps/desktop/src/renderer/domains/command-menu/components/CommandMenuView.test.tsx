@@ -39,7 +39,6 @@ function props(overrides: Partial<CommandMenuViewProps> = {}): CommandMenuViewPr
 		groups: [],
 		selectedId: null,
 		labels,
-		suppressSelectionAnimation: false,
 		onQueryChange: vi.fn(),
 		onHoverItem: vi.fn(),
 		onActivateItem: vi.fn(),
@@ -113,11 +112,19 @@ describe("CommandMenuView", () => {
 		const groups = [
 			group({ items: [item({ id: "p1", title: "alpha" }), item({ id: "p2", title: "beta" })] }),
 		];
-		render(<CommandMenuView {...props({ groups, selectedId: "p2" })} />);
+		const { baseElement: container, rerender } = render(<CommandMenuView {...props({ groups, selectedId: "p2" })} />);
 
 		const options = screen.getAllByRole("option");
 		expect(options.map((node) => node.getAttribute("aria-selected"))).toEqual(["false", "true"]);
 		expect(screen.getByRole("combobox").getAttribute("aria-activedescendant")).toBe("command-menu-item-p2");
+		expect(options[1].querySelector("[data-slot='command-menu-active-marker']")).toBeTruthy();
+		expect(container.querySelectorAll("[data-slot='command-menu-active-marker']")).toHaveLength(1);
+
+		// 换行即换：选中底色只随当前行重绘，不存在独立于行的滑动指示条。
+		rerender(<CommandMenuView {...props({ groups, selectedId: "p1" })} />);
+		const movedOptions = screen.getAllByRole("option");
+		expect(movedOptions[0].querySelector("[data-slot='command-menu-active-marker']")).toBeTruthy();
+		expect(movedOptions[1].querySelector("[data-slot='command-menu-active-marker']")).toBeNull();
 	});
 
 	it("renders unavailable rows as disabled with their reason instead of dropping them", async () => {

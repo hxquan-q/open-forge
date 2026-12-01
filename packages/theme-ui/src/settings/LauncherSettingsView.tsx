@@ -2,7 +2,6 @@
 import { ButtonGroup, ButtonGroupItem } from "@vetta-org/ui/button-group";
 import { Button } from "@vetta-org/ui/button";
 import { cn, GLASS_PANEL_CLASS } from "@vetta-org/ui/utils";
-import { LayoutGroup } from "motion/react";
 import type { JSX } from "react";
 import { CommandMenuRow } from "../overlays/CommandMenuRow";
 import { COMMAND_MENU_FLOATING_GROUP_CLASS } from "../overlays/CommandMenuView";
@@ -161,7 +160,6 @@ export function LauncherSettingsView({
  * 这样面板改版时预览自动跟上，不会与真实 UI 走样。
  *
  * - inert：整块不进 Tab 顺序、不响应点击；aria-hidden 让读屏器只当它是示意图。
- * - LayoutGroup：真实面板的选中条用 layoutId 做滑动，不隔开的话打开 ⌘T 时选中条会从预览里「飞」过去。
  * - 静止：行首状态图标在真实面板里会转 / 呼吸，预览里一律停住（装饰件宁可静止，毛玻璃窗口每帧都要重合成）。
  */
 function LauncherPreview({
@@ -176,77 +174,74 @@ function LauncherPreview({
 	const firstId = groups[0]?.rows[0] ? rowId(0, 0) : undefined;
 	return (
 		<div aria-hidden="true" inert className="relative flex w-full select-none justify-center [&_*]:animate-none!">
-			<LayoutGroup id="launcher-settings-preview">
-				<div className={cn("relative w-full max-w-[460px] overflow-hidden rounded-2xl", GLASS_PANEL_CLASS)}>
-					<SplashInputHeader
-						icon="icon-[solar--magnifer-linear]"
-						label={labels.title}
-						value=""
-						placeholder={labels.previewPlaceholder}
-						onChange={noop}
-						autoFocus={false}
-						inputProps={{ readOnly: true, tabIndex: -1 }}
-						trailing={<VettaKbd keys={shortcut} size="sm" variant="flat" />}
-					/>
-					<div className="relative px-1.5 pt-1.5 pb-14">
-						{groups.map((group, groupIndex) => (
-							<div key={group.label} className="mb-1 last:mb-0">
-								<div className="px-2 pt-1.5 pb-1 text-[11px] font-medium text-muted-foreground/70">
-									{group.label}
-								</div>
-								{group.rows.map((row, index) => (
-									<CommandMenuRow
-										key={row.title}
-										item={{
-											id: rowId(groupIndex, index),
-											title: row.title,
-											titleHighlights: [],
-											subtitle: row.meta,
-											icon: row.icon,
-											status: row.status,
-											statusLabel: row.status ? labels.status[row.status] : undefined,
-										}}
-										active={rowId(groupIndex, index) === firstId}
-										suppressSelectionAnimation
-										onActivate={noop}
-										onHover={noop}
-										registerRef={noop}
-									/>
-								))}
+			<div className={cn("relative w-full max-w-[460px] overflow-hidden rounded-2xl", GLASS_PANEL_CLASS)}>
+				<SplashInputHeader
+					icon="icon-[solar--magnifer-linear]"
+					label={labels.title}
+					value=""
+					placeholder={labels.previewPlaceholder}
+					onChange={noop}
+					autoFocus={false}
+					inputProps={{ readOnly: true, tabIndex: -1 }}
+					trailing={<VettaKbd keys={shortcut} size="sm" variant="flat" />}
+				/>
+				<div className="relative px-1.5 pt-1.5 pb-14">
+					{groups.map((group, groupIndex) => (
+						<div key={group.label} className="mb-1 last:mb-0">
+							<div className="px-2 pt-1.5 pb-1 text-[11px] font-medium text-muted-foreground/70">
+								{group.label}
 							</div>
-						))}
-						<div className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2">
-							<ButtonGroup className={COMMAND_MENU_FLOATING_GROUP_CLASS}>
-								<ButtonGroupItem
-									tabIndex={-1}
-									aria-label={labels.previewNewSession}
-									icon={<span aria-hidden="true" className="icon-[solar--pen-new-square-linear] size-4" />}
+							{group.rows.map((row, index) => (
+								<CommandMenuRow
+									key={row.title}
+									item={{
+										id: rowId(groupIndex, index),
+										title: row.title,
+										titleHighlights: [],
+										subtitle: row.meta,
+										icon: row.icon,
+										status: row.status,
+										statusLabel: row.status ? labels.status[row.status] : undefined,
+									}}
+									active={rowId(groupIndex, index) === firstId}
+									onActivate={noop}
+									onHover={noop}
+									registerRef={noop}
 								/>
-							</ButtonGroup>
-							<ButtonGroup className={COMMAND_MENU_FLOATING_GROUP_CLASS}>
-								<ButtonGroupItem
-									tabIndex={-1}
-									label={
-										<span className="inline-flex items-center gap-2">
-											{labels.previewOpen}
-											<VettaKbd keys="enter" size="sm" variant="flat" />
-										</span>
-									}
-								/>
-								<ButtonGroupItem
-									tabIndex={-1}
-									label={
-										<span className="inline-flex items-center gap-2">
-											{labels.previewClose}
-											<VettaKbd keys="esc" size="sm" variant="flat" />
-										</span>
-									}
-								/>
-							</ButtonGroup>
+							))}
 						</div>
+					))}
+					<div className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2">
+						<ButtonGroup className={COMMAND_MENU_FLOATING_GROUP_CLASS}>
+							<ButtonGroupItem
+								tabIndex={-1}
+								aria-label={labels.previewNewSession}
+								icon={<span aria-hidden="true" className="icon-[solar--pen-new-square-linear] size-4" />}
+							/>
+						</ButtonGroup>
+						<ButtonGroup className={COMMAND_MENU_FLOATING_GROUP_CLASS}>
+							<ButtonGroupItem
+								tabIndex={-1}
+								label={
+									<span className="inline-flex items-center gap-2">
+										{labels.previewOpen}
+										<VettaKbd keys="enter" size="sm" variant="flat" />
+									</span>
+								}
+							/>
+							<ButtonGroupItem
+								tabIndex={-1}
+								label={
+									<span className="inline-flex items-center gap-2">
+										{labels.previewClose}
+										<VettaKbd keys="esc" size="sm" variant="flat" />
+									</span>
+								}
+							/>
+						</ButtonGroup>
 					</div>
 				</div>
-			</LayoutGroup>
+			</div>
 		</div>
 	);
 }
