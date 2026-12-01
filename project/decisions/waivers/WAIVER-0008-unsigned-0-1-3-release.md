@@ -1,7 +1,7 @@
 ---
 id: WAIVER-0008
 rule: docs/dev/agent-rules/delivery.md 的发布合同（macOS 签名/公证与发布制品准入）
-status: active
+status: resolved
 owner: desktop-release
 reason: 仓库与 desktop-production 环境均未配置 macOS 签名/公证凭据；用户于 2026-10-26 明确要求先发布未签名的 0.1.3
 risk: macOS 产物未做 Developer ID 签名与公证，Gatekeeper 会拦截；Windows/Linux 产物未做代码签名；无法用签名证明来源与完整性
@@ -25,4 +25,4 @@ expires: 2026-11-30
 
 ## 结果
 
-待 0.1.3 发布后回填实际 workflow 运行、制品与残余风险。
+0.1.3 已按该有限例外完成 GitHub pre-release；本条一次性例外到期后不再续期，后续版本回到当前发布合同。残余风险仅限历史 0.1.3 制品本身，发布说明已标注未签名/未公证。
