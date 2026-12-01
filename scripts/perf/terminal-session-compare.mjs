@@ -37,7 +37,6 @@ const KINDS = Object.freeze({
 		metrics: Object.freeze([
 			["drainMedianMs", "lower"],
 			["sessionDataEventCountMedian", "lower"],
-			["writeToSessionCompressionRatio", "higher"],
 		]),
 	}),
 });

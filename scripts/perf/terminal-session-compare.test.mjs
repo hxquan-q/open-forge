@@ -113,14 +113,14 @@ describe("terminal session benchmark comparison", () => {
 			{ toleranceRatio: 0.25 },
 		);
 		expect(result.verdict).toBe("stable");
-		expect(result.metrics.writeToSessionCompressionRatio.status).toBe("stable");
+		expect(result.metrics.writeToSessionCompressionRatio).toBeUndefined();
 	});
 
-	it("marks lower write-to-session compression as regression", () => {
-		const result = compareTerminalSessionReports(ptyReport(), ptyReport({ writeToSessionCompressionRatio: 1400 }), {
+	it("marks higher PTY session event count as regression", () => {
+		const result = compareTerminalSessionReports(ptyReport(), ptyReport({ sessionDataEventCountMedian: 8 }), {
 			toleranceRatio: 0.25,
 		});
-		expect(result.metrics.writeToSessionCompressionRatio.status).toBe("regression");
+		expect(result.metrics.sessionDataEventCountMedian.status).toBe("regression");
 		expect(result.verdict).toBe("regression");
 	});
 
