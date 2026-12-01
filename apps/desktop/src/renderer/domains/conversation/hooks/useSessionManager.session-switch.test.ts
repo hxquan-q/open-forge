@@ -1002,7 +1002,8 @@ it("新会话首发在建会话途中被切走时不留下全局忙碌态", { ti
 	});
 	expect(store.get(pendingSessionSendAtom)).not.toBeNull();
 
-	// 用户在 session.create 返回前切到另一个已有会话。
+	// 等待创建期间用户又输入了更新内容，随后切到另一个已有会话。
+	store.set(inputValueAtom, "typed after send");
 	await act(async () => {
 		await manager?.openSession(cwd, secondSessionPath);
 	});
@@ -1016,7 +1017,7 @@ it("新会话首发在建会话途中被切走时不留下全局忙碌态", { ti
 	expect(store.get(isConversationBusyAtom)).toBe(false);
 	// 首条消息没有派发到被取代的 Runtime，而是回到原新会话草稿 key。
 	expect(prompt.mock.calls).toHaveLength(0);
-	expect(store.get(sessionInputDraftMapAtom)[newDraftKey]).toMatchObject({ text: "hello" });
+	expect(store.get(sessionInputDraftMapAtom)[newDraftKey]).toMatchObject({ text: "typed after send" });
 });
 
 it("新会话首发切走后创建失败不会清掉当前会话或导航回去", { timeout: 10_000 }, async () => {
