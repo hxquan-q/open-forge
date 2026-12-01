@@ -109,7 +109,7 @@ export function createBackgroundCommandToolExecutor(options: BackgroundCommandEx
 					]);
 					if (raced.type === "timeout") {
 						timedOutBeforeShellExit = !shellExited;
-						if (timedOutBeforeShellExit) options.backgroundService.stop(task.id);
+						if (timedOutBeforeShellExit) options.backgroundService.stop(task.id, "agent");
 						waitResult = await waitForEnd;
 					} else {
 						waitResult = raced.value;

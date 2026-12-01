@@ -123,7 +123,7 @@ describe.each(["bash", "shell"] as const)("runtime %s background command", (tool
 			),
 		).rejects.toThrow("Command timed out after 0.2 seconds");
 
-		expect(runtime.backgroundService.get("b1")).toMatchObject({ status: "killed" });
+		expect(runtime.backgroundService.get("b1")).toMatchObject({ status: "killed", endedBy: "agent" });
 		expect(runtime.backgroundService.list().some((task) => task.status === "running")).toBe(false);
 	});
 
