@@ -1,9 +1,11 @@
+// Modified by The Open Forge contributors.
 import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { SshConnection, SshHelperClient } from "@vetta/ssh-transport";
 import { buildSshHelperForTests, createLoopbackSshConnection } from "@vetta/ssh-transport/testing";
 import { describe, expect, it, vi } from "vitest";
-import { createSshBackgroundCommandHost } from "./ssh-background-command-host.js";
+import { createSshBackgroundCommandHost, superviseThroughHelper } from "./ssh-background-command-host.js";
 
 const helperBinary = buildSshHelperForTests();
 
@@ -36,6 +38,42 @@ describe("远端后台任务：没有 helper 时绑在 SSH 通道上", () => {
 	});
 });
 
+describe("远端后台任务：helper 启动竞态", () => {
+	it("拿到任务号后按 kill、remove 顺序清理提前停止的任务", async () => {
+		const calls: string[] = [];
+		let resolveSpawn: (value: { id: string; state: "live" }) => void = () => undefined;
+		const helper = {
+			isClosed: false,
+			call: (method: string) => {
+				calls.push(method);
+				if (method === "proc.spawn") {
+					return new Promise<{ id: string; state: "live" }>((resolve) => {
+						resolveSpawn = resolve;
+					});
+				}
+				return Promise.resolve({});
+			},
+		} as unknown as SshHelperClient;
+		const connection = { helper: async () => helper } as unknown as SshConnection;
+		let exited = false;
+		const process = superviseThroughHelper(connection, helper, {
+			command: "sleep 60",
+			cwd: "/tmp",
+			env: {},
+			onOutput: () => undefined,
+			onExit: () => {
+				exited = true;
+			},
+			onError: () => undefined,
+		});
+
+		process.stop();
+		expect(exited).toBe(true);
+		resolveSpawn({ id: "task-1", state: "live" });
+		await vi.waitFor(() => expect(calls).toEqual(["proc.spawn", "proc.kill", "proc.remove"]), { timeout: 1_000 });
+	});
+});
+
 describe.skipIf(!helperBinary)("远端后台任务：由 helper 托管", () => {
 	const connect = () => createLoopbackSshConnection("loopback", { helper: { resolveBinary: () => helperBinary } });
 
@@ -57,6 +95,21 @@ describe.skipIf(!helperBinary)("远端后台任务：由 helper 托管", () => {
 		await vi.waitFor(() => expect(task.onExit).toHaveBeenCalledWith(0), { timeout: 20_000 });
 		expect(task.output.join("")).toBe("before\nafter\n");
 		expect(task.onError).not.toHaveBeenCalled();
+	});
+
+	it("启动结果尚未返回时停止，仍会在拿到任务号后终止远端进程", async () => {
+		const connection = connect();
+		const task = start(connection, "echo up; sleep 60");
+		task.process.stop();
+
+		const helper = await connection.helper();
+		await vi.waitFor(
+			async () => {
+				const { tasks } = (await helper?.call<{ tasks: { state: string }[] }>("proc.list")) ?? { tasks: [] };
+				expect(tasks).toEqual([]);
+			},
+			{ timeout: 15_000 },
+		);
 	});
 
 	it("停止会结束远端的整棵进程树", async () => {

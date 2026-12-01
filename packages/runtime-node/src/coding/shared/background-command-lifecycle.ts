@@ -3,6 +3,8 @@ import type {
 	BackgroundCommandHost,
 	BackgroundCommandOutput,
 	BackgroundCommandProcess,
+	DetachedProcessGroup,
+	DetachedProcessRecord,
 } from "./background-command-host.js";
 import type {
 	BackgroundCommandEvent,
@@ -28,6 +30,8 @@ interface BackgroundCommandTask {
 	waiters: Array<() => void>;
 	outputTimer?: ReturnType<typeof setTimeout>;
 	stopReason?: BackgroundCommandStopReason;
+	/** Present on `detached-process` tasks: dispose releases it instead of stopping it. */
+	detachedGroup?: DetachedProcessGroup;
 }
 
 const TAIL_MAX_CHARS = 2048;
@@ -37,7 +41,29 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 	const tasks = new Map<string, BackgroundCommandTask>();
 	const listeners: Array<(event: BackgroundCommandEvent) => void> = [];
 	const notificationListeners: Array<(task: BackgroundCommandSnapshot) => void> = [];
+	const registry = host.detachedProcessRegistry;
 	let counter = 0;
+	let disposed = false;
+	let discardFinalizedOutput = false;
+	const reservedTaskIds = new Set<string>();
+	const readDetachedRecords = (): readonly DetachedProcessRecord[] => {
+		if (!registry) return [];
+		try {
+			return registry.list();
+		} catch (error) {
+			console.warn("Failed to read detached process groups.", error);
+			return [];
+		}
+	};
+	const initialDetachedRecords = readDetachedRecords();
+	for (const record of initialDetachedRecords) reservedTaskIds.add(record.taskId);
+	const nextTaskId = (): string => {
+		let id: string;
+		do {
+			id = `b${++counter}`;
+		} while (tasks.has(id) || reservedTaskIds.has(id));
+		return id;
+	};
 
 	const notifyObservers = <T>(observers: Array<(value: T) => void>, value: T): void => {
 		for (const observer of observers) {
@@ -75,6 +101,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		const finalize = (): void => {
 			if (task.finalized) return;
 			task.finalized = true;
+			if (task.detachedGroup) forgetDetachedGroup(task.detachedGroup.processGroupId);
 			task.snapshot = {
 				...task.snapshot,
 				status: task.stopReason ? "killed" : status,
@@ -98,6 +125,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 				task.notified = true;
 				notifyObservers(notificationListeners, { ...task.snapshot });
 			}
+			if (discardFinalizedOutput) discardOutput(task);
 		};
 		try {
 			const closing = task.output.close();
@@ -119,6 +147,155 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		scheduleOutputEvent(task);
 	};
 
+	const closeReleasedDetachedOutput = (task: BackgroundCommandTask): Promise<void> => {
+		try {
+			return Promise.resolve(task.output.close()).catch((error) => {
+				console.warn("Failed to close detached process output.", error);
+			});
+		} catch (error) {
+			console.warn("Failed to close detached process output.", error);
+			return Promise.resolve();
+		}
+	};
+
+	const releaseDetachedTask = (task: BackgroundCommandTask): Promise<void> => {
+		task.detachedGroup?.release();
+		return closeReleasedDetachedOutput(task);
+	};
+
+	const forgetDetachedGroup = (processGroupId: number): void => {
+		try {
+			registry?.remove(processGroupId);
+		} catch (error) {
+			console.warn("Failed to forget detached process group.", error);
+		}
+	};
+
+	/** Registers an adopted process group as a running `detached-process` task. */
+	const trackDetachedGroup = (
+		id: string,
+		group: DetachedProcessGroup,
+		source: Pick<DetachedProcessRecord, "command" | "cwd" | "toolCallId">,
+		options: {
+			readonly output: BackgroundCommandOutput;
+			readonly notify: boolean;
+			readonly initialOutput?: string;
+			readonly initialBytes?: number;
+		},
+	): BackgroundCommandTask => {
+		const task: BackgroundCommandTask = {
+			snapshot: {
+				id,
+				command: source.command,
+				cwd: source.cwd,
+				status: "running",
+				outputFile: options.output.path,
+				exitCode: undefined,
+				startedAt: group.adoptedAt,
+				toolCallId: source.toolCallId,
+				tail: (options.initialOutput ?? "").slice(-TAIL_MAX_CHARS),
+				kind: "detached-process",
+				processGroupId: group.processGroupId,
+			},
+			process: group,
+			output: options.output,
+			readOffset: 0,
+			writtenBytes: options.initialBytes ?? Buffer.byteLength(options.initialOutput ?? "", "utf-8"),
+			ended: false,
+			notified: false,
+			// Groups resumed after a restart end without telling a model that never saw them start.
+			promoted: false,
+			notifyOnlyIfPromoted: !options.notify,
+			waiters: [],
+			finalized: false,
+			detachedGroup: group,
+		};
+		tasks.set(id, task);
+		emit({ type: "task_started", task: { ...task.snapshot } });
+		group.attach({
+			onOutput: (text) => appendOutput(task, text),
+			onExit: () => finish(task, "completed", undefined),
+		});
+		return task;
+	};
+
+	const adoptDetachedGroup = (origin: BackgroundCommandTask, group: DetachedProcessGroup): void => {
+		if (disposed) {
+			group.release();
+			return;
+		}
+		const id = nextTaskId();
+		const output = host.outputStore.create(id);
+		const adopted = trackDetachedGroup(id, group, origin.snapshot, { output, notify: true });
+		origin.snapshot = { ...origin.snapshot, detachedTaskId: adopted.snapshot.id };
+		try {
+			registry?.record({
+				taskId: adopted.snapshot.id,
+				processGroupId: group.processGroupId,
+				adoptedAt: group.adoptedAt,
+				command: origin.snapshot.command,
+				cwd: origin.snapshot.cwd,
+				outputFile: output.path,
+				...(origin.snapshot.toolCallId ? { toolCallId: origin.snapshot.toolCallId } : {}),
+			});
+		} catch (error) {
+			console.warn("Failed to record detached process group.", error);
+		}
+	};
+
+	const resumeDetachedGroups = async (records: readonly DetachedProcessRecord[]): Promise<void> => {
+		const reattach = host.processOperations.reattach;
+		if (!registry || !reattach) return;
+		await Promise.all(
+			records.map(async (record) => {
+				let group: DetachedProcessGroup | undefined;
+				try {
+					group = await reattach.call(host.processOperations, record);
+				} catch (error) {
+					console.warn("Failed to reattach detached process group.", error);
+				}
+				if (!group) {
+					forgetDetachedGroup(record.processGroupId);
+					return;
+				}
+				if (disposed || tasks.has(record.taskId)) {
+					group.release();
+					return;
+				}
+				const openedOutput = host.outputStore.open?.(record.outputFile);
+				const output = openedOutput ?? host.outputStore.create(record.taskId);
+				let initialOutput = "";
+				let initialBytes: number | undefined;
+				if (openedOutput) {
+					try {
+						const byteCount = output.size?.();
+						const offset = byteCount === undefined ? 0 : Math.max(0, byteCount - TAIL_MAX_CHARS * 4);
+						initialOutput = output.read(offset).slice(-TAIL_MAX_CHARS);
+						initialBytes = byteCount;
+					} catch {
+						initialOutput = "";
+					}
+				}
+				trackDetachedGroup(record.taskId, group, record, {
+					output,
+					notify: false,
+					initialOutput,
+					...(initialBytes === undefined ? {} : { initialBytes }),
+				});
+			}),
+		);
+	};
+
+	const discardOutput = (task: BackgroundCommandTask): void => {
+		try {
+			void task.output.remove?.()?.catch((error: unknown) => {
+				console.warn("Failed to remove background command output.", error);
+			});
+		} catch (error) {
+			console.warn("Failed to remove background command output.", error);
+		}
+	};
+
 	const stop = (taskId: string, reason?: BackgroundCommandStopReason): boolean => {
 		const task = tasks.get(taskId);
 		if (!task || task.ended) return false;
@@ -127,9 +304,11 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		return true;
 	};
 
+	void resumeDetachedGroups(initialDetachedRecords);
+
 	return {
 		spawn(options: SpawnBackgroundCommandOptions): BackgroundCommandSnapshot {
-			const id = `b${++counter}`;
+			const id = nextTaskId();
 			const output = host.outputStore.create(id);
 			const initialSnapshot: BackgroundCommandSnapshot = {
 				id,
@@ -158,6 +337,14 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 					if (!task) return;
 					appendOutput(task, `\nFailed to spawn command: ${error.message}\n`);
 					finish(task, "failed", undefined);
+				},
+				onShellExit: () => {
+					if (!task) return;
+					emit({ type: "task_shell_exited", task: { ...task.snapshot } });
+				},
+				onDetached: (group) => {
+					if (task && !task.stopReason) adoptDetachedGroup(task, group);
+					else group.release();
 				},
 			});
 			task = {
@@ -202,10 +389,10 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 
 			return new Promise((resolve, reject) => {
 				let settled = false;
-				let timer: ReturnType<typeof setTimeout>;
+				let timer: ReturnType<typeof setTimeout> | undefined;
 				const cleanup = (): void => {
 					options.signal?.removeEventListener("abort", onAbort);
-					clearTimeout(timer);
+					if (timer) clearTimeout(timer);
 					const index = task.waiters.indexOf(onEnd);
 					if (index >= 0) task.waiters.splice(index, 1);
 				};
@@ -225,7 +412,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 					reject(new Error("aborted"));
 				};
 
-				timer = setTimeout(() => settle(true), Math.max(0, options.maxMs));
+				if (options.maxMs !== undefined) timer = setTimeout(() => settle(true), Math.max(0, options.maxMs));
 				task.waiters.push(onEnd);
 				options.signal?.addEventListener("abort", onAbort, { once: true });
 				if (task.finalized) settle(false);
@@ -243,6 +430,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 			for (const [taskId, task] of tasks) {
 				if (!task.finalized) continue;
 				tasks.delete(taskId);
+				discardOutput(task);
 				cleared += 1;
 			}
 			if (cleared > 0) emit({ type: "tasks_cleared" });
@@ -261,14 +449,32 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		},
 		stop,
 		dispose() {
+			disposed = true;
+			discardFinalizedOutput = true;
 			for (const [id, task] of tasks) {
-				if (!task.ended) stop(id, "dispose");
+				if (task.finalized) discardOutput(task);
+				if (task.ended) continue;
+				if (task.detachedGroup) void releaseDetachedTask(task);
+				else stop(id, "dispose");
 			}
 		},
 		async shutdown() {
+			disposed = true;
 			const completions: Promise<void>[] = [];
 			for (const [id, task] of tasks) {
 				if (task.finalized) continue;
+				if (task.detachedGroup) {
+					if (task.ended) {
+						completions.push(
+							new Promise((resolve) => {
+								task.waiters.push(resolve);
+							}),
+						);
+					} else {
+						completions.push(releaseDetachedTask(task));
+					}
+					continue;
+				}
 				completions.push(
 					new Promise((resolve) => {
 						task.waiters.push(resolve);

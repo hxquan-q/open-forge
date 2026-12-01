@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	type BackgroundCommandService,
@@ -5,7 +6,6 @@ import {
 	createBackgroundCommandService,
 	createBackgroundCommandToolExecutor,
 	createBashToolRegistration,
-	createForegroundCommandToolExecutor,
 	createShellToolRegistration,
 } from "../../../src/coding/index.js";
 import { createTestBackgroundCommandHost, createTestForegroundCommandHost } from "../../support/local-command-host.js";
@@ -34,11 +34,9 @@ function createRuntimeCommandTool(
 	const host = createTestForegroundCommandHost(process.cwd());
 	const backgroundService = createRuntimeBackgroundService();
 	if (onNotification) backgroundService.subscribeNotifications(onNotification);
-	const foregroundExecutor = createForegroundCommandToolExecutor({ ...host, blockUntilSec });
 	const executor = createBackgroundCommandToolExecutor({
 		...host,
 		backgroundService,
-		foregroundExecutor,
 		blockUntilSec,
 	});
 	return {
@@ -110,6 +108,61 @@ describe.each(["bash", "shell"] as const)("runtime %s background command", (tool
 		expect(promoted.backgroundService.get("b1")?.status).toBe("running");
 		await waitForCompletion(promoted.backgroundService, "b1");
 		expect(promotedNotifications).toHaveLength(1);
+	});
+
+	it("enforces an explicit foreground timeout without promoting the process", async () => {
+		const runtime = createRuntimeCommandTool(toolName, 5);
+		await expect(
+			runtime.tool.execute(
+				runtimeRequest({
+					command: localNodeCommand(
+						"process.stdout.write('timeout-start');setTimeout(() => process.stdout.write('late'), 2000)",
+					),
+					timeout: 0.2,
+				}),
+			),
+		).rejects.toThrow("Command timed out after 0.2 seconds");
+
+		expect(runtime.backgroundService.get("b1")).toMatchObject({ status: "killed", endedBy: "agent" });
+		expect(runtime.backgroundService.list().some((task) => task.status === "running")).toBe(false);
+	});
+
+	it("ignores timeout only when the command is explicitly backgrounded", async () => {
+		const runtime = createRuntimeCommandTool(toolName, 5);
+		const result = await runtime.tool.execute(
+			runtimeRequest({
+				command: localNodeCommand("setTimeout(() => process.stdout.write('background-timeout-ignored'), 100)"),
+				timeout: 0.01,
+				run_in_background: true,
+			}),
+		);
+
+		expect(result.details).toMatchObject({ backgroundTaskId: "b1" });
+		await waitForCompletion(runtime.backgroundService, "b1");
+		expect(runtime.backgroundService.get("b1")).toMatchObject({
+			status: "completed",
+			tail: "background-timeout-ignored",
+		});
+	});
+
+	it("rejects when the command process fails to spawn", async () => {
+		const host = createTestForegroundCommandHost(process.cwd());
+		const backgroundService = createRuntimeBackgroundService();
+		const executor = createBackgroundCommandToolExecutor({ ...host, backgroundService, blockUntilSec: 5 });
+		const { tool } = createBashToolRegistration("/definitely/missing-openforge-cwd", { executor });
+
+		await expect(
+			tool.execute(runtimeRequest({ command: localNodeCommand("process.stdout.write('unused')"), timeout: 5 })),
+		).rejects.toThrow("Failed to spawn command");
+	});
+
+	it("decodes explicit-timeout GB18030 output instead of producing replacement characters", async () => {
+		const command = localNodeCommand("process.stdout.write(Buffer.from([0xce,0xc4,0xbc,0xfe,0x2e,0x74,0x78,0x74]))");
+		const { tool } = createRuntimeCommandTool(toolName, 5);
+
+		const result = await tool.execute(runtimeRequest({ command, timeout: 5 }));
+		expect(result.content[0]).toMatchObject({ text: expect.stringContaining("文件.txt") });
+		expect(result.content[0]).toMatchObject({ text: expect.not.stringContaining("�") });
 	});
 
 	it("preserves failure and truncation behavior", async () => {

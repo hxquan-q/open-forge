@@ -74,7 +74,7 @@ function createSshBackgroundProcessOperations(connection: SshConnection): Backgr
  * 任务的进程组与输出都在远端，和这条连接无关：本机断网、合盖、甚至重启应用之后，任务
  * 照常在跑。这里只负责把输出搬回来——通道断了就等一会儿重连，从上次的偏移接着读。
  */
-function superviseThroughHelper(
+export function superviseThroughHelper(
 	connection: SshConnection,
 	initialHelper: SshHelperClient,
 	options: SpawnBackgroundCommandProcessOptions,
@@ -99,6 +99,13 @@ function superviseThroughHelper(
 				env: toStringRecord(options.env),
 			});
 			taskId = started.id;
+			if (stopped) {
+				void (async () => {
+					await initialHelper.call("proc.kill", { id: taskId }).catch(() => {});
+					await initialHelper.call("proc.remove", { id: taskId }).catch(() => {});
+				})();
+				return;
+			}
 			let helper: SshHelperClient | undefined = initialHelper;
 			let offset = 0;
 			while (!stopped) {
@@ -196,7 +203,7 @@ function toStringRecord(env: NodeJS.ProcessEnv): Record<string, string> {
 const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 	create(taskId) {
 		const path = join(tmpdir(), `vetta-remote-task-${taskId}-${randomBytes(4).toString("hex")}.log`);
-		const stream = createWriteStream(path);
+		const stream = createWriteStream(path, { mode: 0o600 });
 		return {
 			path,
 			append: (text) => stream.write(text),

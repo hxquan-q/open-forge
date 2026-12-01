@@ -1,7 +1,7 @@
 // Modified by The Open Forge contributors.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { createWriteStream, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, createWriteStream, existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ForegroundCommandOperations } from "@vetta/runtime-tools";
@@ -9,8 +9,11 @@ import type {
 	BackgroundCommandHost,
 	BackgroundCommandOutputStore,
 	BackgroundCommandProcessOperations,
+	DetachedProcessRegistry,
 } from "../shared/background-command-host.js";
 import type { ForegroundCommandExecutorOptions } from "../shared/foreground-command-executor.js";
+import { StreamingCommandOutputDecoder } from "../shared/text-decoding.js";
+import { isProcessGroupAlive, isSameProcessGroup, watchDetachedProcessGroup } from "./detached-process-group.js";
 import { scheduleProcessExitFlushFallback } from "./process-exit-flush.js";
 import { killNodeProcessTree } from "./process-tree.js";
 
@@ -29,7 +32,17 @@ export interface NodeForegroundCommandHostOptions {
 export interface NodeBackgroundCommandHostOptions {
 	readonly resolveShell: () => NodeShellCommand;
 	readonly normalizeOutput?: (value: string) => string;
+	/**
+	 * Where adopted process groups are remembered so a later host process can show them again.
+	 * Without it they are still adopted, but forgotten when the session ends.
+	 */
+	readonly detachedProcessRegistry?: DetachedProcessRegistry;
+	/** How long leftover processes must outlive the shell before they are adopted. */
+	readonly detachedGraceMs?: number;
+	readonly detachedPollMs?: number;
 }
+
+const DEFAULT_DETACHED_GRACE_MS = 500;
 
 export function createNodeForegroundCommandHost(
 	options: NodeForegroundCommandHostOptions,
@@ -46,6 +59,7 @@ export function createNodeBackgroundCommandHost(options: NodeBackgroundCommandHo
 	return {
 		processOperations: createBackgroundProcessOperations(options),
 		outputStore: localBackgroundCommandOutputStore,
+		...(options.detachedProcessRegistry ? { detachedProcessRegistry: options.detachedProcessRegistry } : {}),
 	};
 }
 
@@ -145,24 +159,89 @@ function createBackgroundProcessOperations(
 				stdio: ["ignore", "pipe", "pipe"],
 				windowsHide: true,
 			});
-			const decoder = new TextDecoder();
+			const decoder = new StreamingCommandOutputDecoder();
+			// Output goes to the command task, then to the adopted group once the shell is gone.
+			let deliverOutput = request.onOutput;
 			const onData = (data: Buffer): void => {
-				const decoded = decoder.decode(data, { stream: true });
+				const decoded = decoder.decode(data);
 				const text = (options.normalizeOutput?.(decoded) ?? decoded).replaceAll("\r", "");
-				if (text) request.onOutput(text);
+				if (text) deliverOutput(text);
 			};
 			let settled = false;
 			let exitFlushHandle: NodeJS.Timeout | undefined;
+			let detachedProbe: NodeJS.Timeout | undefined;
+			let stopping = false;
+			let shellExitCode: number | null | undefined;
+			let closeSeen = false;
+			let detachedState: "pending" | "none" | "adopted" | undefined;
+			let activeDetachedGroup: ReturnType<typeof watchDetachedProcessGroup> | undefined;
 			const cleanup = (): void => {
 				if (exitFlushHandle) clearTimeout(exitFlushHandle);
+				if (detachedProbe) clearTimeout(detachedProbe);
 				child.stdout?.destroy();
 				child.stderr?.destroy();
 			};
-			const settleExit = (exitCode: number | null): void => {
+			let boundaryFlushed = false;
+			let finalFlushed = false;
+			const flushDecoder = (boundary = false): void => {
+				if (boundary ? boundaryFlushed : finalFlushed) return;
+				if (boundary) boundaryFlushed = true;
+				else finalFlushed = true;
+				const decoded = boundary ? decoder.flushUndecidedForBoundary() : decoder.end();
+				const text = (options.normalizeOutput?.(decoded) ?? decoded).replaceAll("\r", "");
+				if (text) deliverOutput(text);
+			};
+			const finishExit = (keepPipesOpen = false): void => {
 				if (settled) return;
 				settled = true;
-				cleanup();
-				request.onExit(exitCode ?? undefined);
+				if (!keepPipesOpen) {
+					flushDecoder();
+					cleanup();
+				}
+				request.onExit(shellExitCode ?? undefined);
+			};
+			const finishDetachedProbe = (adopt: boolean): void => {
+				if (detachedState !== "pending") return;
+				const processGroupId = child.pid;
+				if (adopt && request.onDetached && processGroupId !== undefined) {
+					const group = watchDetachedProcessGroup(processGroupId, Date.now(), {
+						pollMs: options.detachedPollMs,
+						outputOpen: !closeSeen,
+						// Keep draining inherited pipes: closing them would SIGPIPE a group that still prints.
+						onRelease: () => {
+							deliverOutput = () => {};
+						},
+					});
+					activeDetachedGroup = group;
+					flushDecoder(true);
+					deliverOutput = (text) => group.push(text);
+					detachedState = "adopted";
+					request.onDetached(group);
+					finishExit(true);
+					return;
+				}
+				detachedState = "none";
+				if (closeSeen) finishExit();
+			};
+			const beginDetachedProbe = (): void => {
+				const processGroupId = child.pid;
+				if (
+					stopping ||
+					!request.onDetached ||
+					processGroupId === undefined ||
+					!isProcessGroupAlive(processGroupId)
+				) {
+					detachedState = "none";
+					return;
+				}
+				detachedState = "pending";
+				// Stragglers that exit right after the shell are not worth a task of their own. Probe
+				// starts at `exit` rather than the bounded flush fallback: short-lived daemons must
+				// still be adopted, while shell output emitted during the grace window stays ordered.
+				detachedProbe = setTimeout(() => {
+					finishDetachedProbe(isProcessGroupAlive(processGroupId));
+				}, options.detachedGraceMs ?? DEFAULT_DETACHED_GRACE_MS);
+				detachedProbe.unref?.();
 			};
 			const settleError = (error: Error): void => {
 				if (settled) return;
@@ -173,16 +252,35 @@ function createBackgroundProcessOperations(
 			child.stdout?.on("data", onData);
 			child.stderr?.on("data", onData);
 			child.once("exit", (exitCode) => {
-				exitFlushHandle = scheduleProcessExitFlushFallback(() => settleExit(exitCode));
+				shellExitCode = exitCode;
+				request.onShellExit?.();
+				beginDetachedProbe();
+				exitFlushHandle = scheduleProcessExitFlushFallback(() => {
+					if (detachedState === "pending" && child.pid !== undefined)
+						finishDetachedProbe(isProcessGroupAlive(child.pid));
+					if (detachedState !== "adopted") finishExit();
+				});
 			});
-			child.once("close", settleExit);
+			child.once("close", (exitCode) => {
+				closeSeen = true;
+				if (detachedState === "adopted") flushDecoder();
+				activeDetachedGroup?.notifyOutputClosed();
+				if (shellExitCode === undefined) shellExitCode = exitCode;
+				if (detachedState !== "pending" && detachedState !== "adopted") finishExit();
+			});
 			child.once("error", settleError);
 			return {
 				stop() {
+					stopping = true;
 					if (child.pid) killNodeProcessTree(child.pid);
 					else child.kill();
 				},
 			};
+		},
+		async reattach(record) {
+			if (process.platform === "win32") return undefined;
+			if (!(await isSameProcessGroup(record.processGroupId, record.adoptedAt))) return undefined;
+			return watchDetachedProcessGroup(record.processGroupId, record.adoptedAt, { pollMs: options.detachedPollMs });
 		},
 	};
 }
@@ -190,11 +288,12 @@ function createBackgroundProcessOperations(
 const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 	create(taskId) {
 		const path = join(tmpdir(), `vetta-task-${taskId}-${randomBytes(4).toString("hex")}.log`);
-		const stream = createWriteStream(path);
+		const stream = createWriteStream(path, { mode: 0o600 });
 		return {
 			path,
 			append: (text) => stream.write(text),
 			read: (offset) => readFileSync(path).subarray(offset).toString("utf-8"),
+			size: () => statSync(path).size,
 			close: () =>
 				new Promise<void>((resolve) => {
 					if (stream.closed) {
@@ -205,6 +304,27 @@ const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 					stream.once("close", () => resolve());
 					stream.end();
 				}),
+			remove: () => {
+				rmSync(path, { force: true });
+			},
+		};
+	},
+	open(path) {
+		return {
+			path,
+			append: (text) => {
+				try {
+					appendFileSync(path, text);
+				} catch {
+					// The earlier output may have been cleaned from the temp directory.
+				}
+			},
+			read: (offset) => readFileSync(path).subarray(offset).toString("utf-8"),
+			size: () => statSync(path).size,
+			close: () => {},
+			remove: () => {
+				rmSync(path, { force: true });
+			},
 		};
 	},
 };

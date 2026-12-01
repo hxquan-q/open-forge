@@ -122,7 +122,6 @@ export function createNodeCommandToolEnvironment(
 		(backgroundService
 			? createBackgroundCommandToolExecutor({
 					...options.foregroundCommand,
-					foregroundExecutor,
 					backgroundService,
 				})
 			: foregroundExecutor);

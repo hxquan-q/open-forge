@@ -1,7 +1,7 @@
+// Modified by The Open Forge contributors.
 import type { DesktopMcpTask } from "@preload/api";
 import { subagentErrorPresentation, subagentObjective, subagentUsageLabel } from "@shared/lib/subagent-presentation";
 import {
-	type BackgroundTask,
 	backgroundTasksBySessionAtom,
 	getBackgroundTasksForSession,
 	getMcpTasksForSession,
@@ -18,38 +18,16 @@ import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useActivityRuntimeIds } from "../registry/context";
+import { formatDuration, toBashItem } from "../services/background-task-items";
 import { collectRuntimeScoped } from "../services/runtime-scope";
 
-function bashStatusMeta(
-	status: BackgroundTask["status"],
-	t: TFunction<"chat">,
-): { icon: string; label: string; className: string } {
-	switch (status) {
-		case "running":
-			return {
-				icon: "icon-[solar--refresh-linear] animate-spin",
-				label: t("activityPanel.backgroundTasks.statusRunning"),
-				className: "text-emerald-400",
-			};
-		case "completed":
-			return {
-				icon: "icon-[solar--check-circle-linear]",
-				label: t("activityPanel.backgroundTasks.statusCompleted"),
-				className: "text-emerald-400",
-			};
-		case "failed":
-			return {
-				icon: "icon-[solar--danger-circle-linear]",
-				label: t("activityPanel.backgroundTasks.statusFailed"),
-				className: "text-destructive",
-			};
-		case "killed":
-			return {
-				icon: "icon-[solar--stop-circle-linear]",
-				label: t("activityPanel.backgroundTasks.statusKilled"),
-				className: "text-muted-foreground",
-			};
-	}
+function runtimeActionId(runtimeId: string, itemId: string): string {
+	return JSON.stringify([runtimeId, itemId]);
+}
+
+interface RuntimeActionTarget {
+	readonly runtimeId: string;
+	readonly itemId: string;
 }
 
 function subagentStatusMeta(
@@ -127,32 +105,6 @@ function mcpTaskStatusMeta(
 				className: "text-muted-foreground",
 			};
 	}
-}
-
-function formatDuration(startedAt: number, endedAt: number | undefined, now: number, t: TFunction<"chat">): string {
-	const ms = Math.max(0, (endedAt ?? now) - startedAt);
-	const sec = Math.floor(ms / 1000);
-	if (sec < 60) return t("activityPanel.backgroundTasks.durationSec", { sec });
-	const min = Math.floor(sec / 60);
-	if (min < 60) return t("activityPanel.backgroundTasks.durationMin", { min, sec: sec % 60 });
-	const hr = Math.floor(min / 60);
-	return t("activityPanel.backgroundTasks.durationHour", { hr, min: min % 60 });
-}
-
-function toBashItem(task: BackgroundTask, now: number, t: TFunction<"chat">): BackgroundWorkViewItem {
-	const meta = bashStatusMeta(task.status, t);
-	return {
-		kind: "bash",
-		id: task.id,
-		command: task.command,
-		status: task.status,
-		tail: task.tail,
-		exitCode: task.exitCode,
-		statusIcon: meta.icon,
-		statusLabel: meta.label,
-		statusClassName: meta.className,
-		durationLabel: formatDuration(task.startedAt, task.endedAt, now, t),
-	};
 }
 
 function toSubagentItem(agent: SubagentTask, now: number, t: TFunction<"chat">): BackgroundWorkViewItem {
@@ -240,10 +192,20 @@ export function useBackgroundTasksTabPanelModel(): BackgroundTasksTabPanelModel 
 	const bashTasks = useMemo(() => scopedBashTasks.map((row) => row.item), [scopedBashTasks]);
 	const subagents = useMemo(() => scopedSubagents.map((row) => row.item), [scopedSubagents]);
 	const mcpTasks = useMemo(() => scopedMcpTasks.map((row) => row.item), [scopedMcpTasks]);
-	const runtimeIdByItemId = useMemo(() => {
-		const map = new Map<string, string>();
-		for (const row of scopedBashTasks) map.set(`bash:${row.item.id}`, row.runtimeId);
-		for (const row of scopedSubagents) map.set(`subagent:${row.item.id}`, row.runtimeId);
+	const actionTargetByActionId = useMemo(() => {
+		const map = new Map<string, RuntimeActionTarget>();
+		for (const row of scopedBashTasks) {
+			map.set(`bash:${runtimeActionId(row.runtimeId, row.item.id)}`, {
+				runtimeId: row.runtimeId,
+				itemId: row.item.id,
+			});
+		}
+		for (const row of scopedSubagents) {
+			map.set(`subagent:${runtimeActionId(row.runtimeId, row.item.id)}`, {
+				runtimeId: row.runtimeId,
+				itemId: row.item.id,
+			});
+		}
 		return map;
 	}, [scopedBashTasks, scopedSubagents]);
 
@@ -281,32 +243,32 @@ export function useBackgroundTasksTabPanelModel(): BackgroundTasksTabPanelModel 
 				void window.vetta.session.cancelMcpTask(id);
 				return;
 			}
-			const runtimeId = runtimeIdByItemId.get(`${kind}:${id}`);
-			if (!runtimeId) return;
+			const target = actionTargetByActionId.get(`${kind}:${id}`);
+			if (!target) return;
 			if (kind === "bash") {
-				void window.vetta.session.killBackgroundTask(runtimeId, id);
+				void window.vetta.session.killBackgroundTask(target.runtimeId, target.itemId);
 			} else {
-				void window.vetta.session.interruptSubagent?.(runtimeId, id);
+				void window.vetta.session.interruptSubagent?.(target.runtimeId, target.itemId);
 			}
 		},
-		[runtimeIdByItemId],
+		[actionTargetByActionId],
 	);
 
 	const items = useMemo(() => {
-		const bashItems = bashTasks.map((task) => ({
-			sortAt: task.startedAt,
-			item: toBashItem(task, now, t),
+		const bashItems = scopedBashTasks.map((row) => ({
+			sortAt: row.item.startedAt,
+			item: { ...toBashItem(row.item, now, t), actionId: runtimeActionId(row.runtimeId, row.item.id) },
 		}));
-		const subItems = subagents.map((agent) => ({
-			sortAt: agent.startedAt,
-			item: toSubagentItem(agent, now, t),
+		const subItems = scopedSubagents.map((row) => ({
+			sortAt: row.item.startedAt,
+			item: { ...toSubagentItem(row.item, now, t), actionId: runtimeActionId(row.runtimeId, row.item.id) },
 		}));
 		const mcpItems = mcpTasks.map((task) => ({
 			sortAt: Date.parse(task.createdAt),
 			item: toMcpTaskItem(task, now, t),
 		}));
 		return [...bashItems, ...subItems, ...mcpItems].sort((a, b) => b.sortAt - a.sortAt).map((row) => row.item);
-	}, [bashTasks, subagents, mcpTasks, now, t]);
+	}, [scopedBashTasks, scopedSubagents, mcpTasks, now, t]);
 
 	return {
 		items,

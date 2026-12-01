@@ -20,6 +20,7 @@ import {
 import { CODING_AGENT_READ_TOOL_OPTIONS } from "@vetta/coding-agent/host";
 import { SettingsRuntime } from "@vetta/coding-agent/settings";
 import {
+	createNodeDetachedProcessRegistry,
 	createNodeFileToolRegistrations,
 	createNodeHostCodingToolEnvironment,
 	createNodeHostSessionCommandEnvironment,
@@ -40,6 +41,8 @@ import { createCodeProjectFilePolicies } from "./code-project-file-policy.js";
 import { resolveProjectSettingsPath } from "./project-settings-path.js";
 import { getDesktopReviewSnapshotStore, registerDesktopReviewSnapshotSession } from "./review-snapshot-runtime.js";
 import { resolveDesktopSshConnection } from "./ssh-connection-resolver.js";
+
+const DETACHED_PROCESSES_FILE = "detached-processes.v1.json";
 
 /**
  * Desktop Composition Root selection of Coding Agent's tool implementations.
@@ -147,6 +150,11 @@ export const createDesktopCodingAgentSessionExecutionEnvironment: CodingAgentSes
 			environment: host.environment,
 			sessionEnvironment: createCodingAgentSessionCommandEnvironment(context.sessionId, context.env),
 			protectedDirectories: host.protectedCommandDirectories,
+			// 命令留在后台的进程（`&`、`nohup`）被收编成后台任务；记在 Vetta 主目录里，重开这个会话还能看到、能停止。
+			detachedProcessRegistry: createNodeDetachedProcessRegistry({
+				filePath: join(getVettaHomePath(), DETACHED_PROCESSES_FILE),
+				sessionId: context.sessionId,
+			}),
 		});
 		return {
 			registrations: [

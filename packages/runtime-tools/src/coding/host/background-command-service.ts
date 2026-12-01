@@ -1,5 +1,14 @@
+// Modified by The Open Forge contributors.
 export type BackgroundCommandStatus = "running" | "completed" | "failed" | "killed";
 export type BackgroundCommandStopReason = "caller" | "agent" | "dispose";
+
+/**
+ * `command`: a shell command the service spawned itself.
+ * `detached-process`: processes a command left running in its process group after the shell
+ * exited (`cmd &`, `nohup`, `disown`). The service adopts them so they stay visible and stoppable;
+ * they are not stopped when the session is disposed.
+ */
+export type BackgroundCommandKind = "command" | "detached-process";
 
 export interface BackgroundCommandSnapshot {
 	readonly id: string;
@@ -13,10 +22,17 @@ export interface BackgroundCommandSnapshot {
 	readonly toolCallId?: string;
 	readonly tail: string;
 	readonly endedBy?: BackgroundCommandStopReason;
+	/** Absent means `command`. */
+	readonly kind?: BackgroundCommandKind;
+	/** Process group that a `detached-process` task tracks. */
+	readonly processGroupId?: number;
+	/** Set on a command whose leftover processes were adopted as this `detached-process` task. */
+	readonly detachedTaskId?: string;
 }
 
 export type BackgroundCommandEvent =
 	| { readonly type: "task_started"; readonly task: BackgroundCommandSnapshot }
+	| { readonly type: "task_shell_exited"; readonly task: BackgroundCommandSnapshot }
 	| { readonly type: "task_output"; readonly task: BackgroundCommandSnapshot }
 	| { readonly type: "task_ended"; readonly task: BackgroundCommandSnapshot }
 	| { readonly type: "tasks_cleared" };
@@ -38,9 +54,10 @@ export interface BackgroundCommandService {
 	spawn(options: SpawnBackgroundCommandOptions): BackgroundCommandSnapshot;
 	subscribe(listener: (event: BackgroundCommandEvent) => void): () => void;
 	subscribeNotifications(listener: (task: BackgroundCommandSnapshot) => void): () => void;
+	/** Waits for task end; with `maxMs`, resolves early with `stillRunning: true` instead. */
 	wait(
 		taskId: string,
-		options: { readonly maxMs: number; readonly signal?: AbortSignal },
+		options: { readonly maxMs?: number; readonly signal?: AbortSignal },
 	): Promise<{ readonly stillRunning: boolean; readonly snapshot: BackgroundCommandSnapshot }>;
 	get(taskId: string): BackgroundCommandSnapshot | undefined;
 	list(): readonly BackgroundCommandSnapshot[];
