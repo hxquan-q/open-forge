@@ -154,6 +154,27 @@ describe("background command lifecycle", () => {
 		await expect(service.wait("missing", { maxMs: 1 })).rejects.toThrow('Background task "missing" not found.');
 	});
 
+	it("closes observed output when shutdown releases an adopted detached process", async () => {
+		const { outputStore, processOperations, service } = createControlledService();
+		service.spawn({ command: "daemon", cwd: "C:/workspace", env: {} });
+		let released = false;
+		processOperations.processes.get("daemon")?.onDetached?.({
+			processGroupId: 4242,
+			adoptedAt: Date.now(),
+			attach: () => undefined,
+			stop: () => undefined,
+			release: () => {
+				released = true;
+			},
+		});
+
+		expect(service.list()).toHaveLength(2);
+		await service.shutdown();
+
+		expect(released).toBe(true);
+		expect(outputStore.closed).toContain("memory://b2");
+	});
+
 	it("awaits running process exits during shutdown", async () => {
 		const processOperations = new DeferredStopProcessOperations();
 		const service = createBackgroundCommandService({ processOperations, outputStore: new MemoryOutputStore() });

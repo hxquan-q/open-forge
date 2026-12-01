@@ -20,6 +20,32 @@ read_paths:
   - packages/runtime-node/src/coding/host/local-command-host.ts
   - packages/runtime-node/src/coding/shared/background-command-lifecycle.ts
 write_paths:
+  - apps/desktop/src/renderer/domains/activity-panel/hooks/useBackgroundTasksTabPanelModel.ts
+  - apps/desktop/src/renderer/domains/activity-panel/services/background-task-items.ts
+  - apps/desktop/src/renderer/domains/activity-panel/services/background-task-items.test.ts
+  - apps/desktop/src/renderer/shared/store/background-tasks-atoms.ts
+  - apps/desktop/src/shared/i18n/locales/zh/chat.json
+  - apps/desktop/src/shared/i18n/locales/en/chat.json
+  - docs/adr/0162-adopt-processes-left-running-by-commands.md
+  - packages/coding-agent/src/execution/background/background-work-session-extension-contract.ts
+  - packages/coding-agent/src/execution/background/notification.ts
+  - packages/coding-agent/test/runtime-core/background-command-notification.test.ts
+  - packages/runtime-desktop/src/coding-agent-tool-environment.ts
+  - packages/runtime-node/src/coding/host/detached-process-group.ts
+  - packages/runtime-node/src/coding/host/detached-process-registry.ts
+  - packages/runtime-node/src/coding/host/index.ts
+  - packages/runtime-node/src/coding/host/local-command-host.ts
+  - packages/runtime-node/src/coding/host/session-command-environment.ts
+  - packages/runtime-node/src/coding/index.ts
+  - packages/runtime-node/src/coding/shared/background-command-executor.ts
+  - packages/runtime-node/src/coding/shared/background-command-host.ts
+  - packages/runtime-node/src/coding/shared/background-command-lifecycle.ts
+  - packages/runtime-node/src/coding/shared/background-command-service.ts
+  - packages/runtime-node/test/coding-suite/detached-process-groups.test.ts
+  - packages/runtime-tools/src/coding/host/background-command-service.ts
+  - packages/runtime-tools/src/coding/host/index.ts
+  - packages/theme-ui/src/activity/BackgroundTasksTabPanelView.tsx
+  - .github/release-notes/fragments/v0.1.6/task-0611-background-process-adoption.md
   - project/tasks/TASK-0611-background-process-adoption.md
   - project/tasks/README.md
 exclusive_paths: []
