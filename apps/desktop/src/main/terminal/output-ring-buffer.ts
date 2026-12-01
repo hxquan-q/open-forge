@@ -39,9 +39,9 @@ export class OutputRingBuffer {
 
 	/** 补发用的完整尾部内容。 */
 	read(): string {
-		let result = "";
-		for (let current = this.head; current; current = current.next) result += current.chunk;
-		return result;
+		const chunks = [];
+		for (let current = this.head; current; current = current.next) chunks.push(current.chunk);
+		return chunks.join("");
 	}
 
 	/** 是否已经丢过内容；补发时据此提示用户前面有省略。 */
