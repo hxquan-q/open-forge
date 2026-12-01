@@ -251,6 +251,9 @@ function createCompletedBackgroundResult(
 
 	outputText = appendDetachedProcessNote(outputText, task);
 	outputText = prependPathCorrectionNotes(outputText, pathCorrections);
+	if (task.status === "failed" && task.exitCode === undefined) {
+		throw new Error(outputText);
+	}
 	if (task.exitCode !== 0 && task.exitCode !== undefined) {
 		throw new Error(`${outputText}\n\nCommand exited with code ${task.exitCode}`);
 	}

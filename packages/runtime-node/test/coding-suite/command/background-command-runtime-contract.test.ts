@@ -145,6 +145,17 @@ describe.each(["bash", "shell"] as const)("runtime %s background command", (tool
 		});
 	});
 
+	it("rejects when the command process fails to spawn", async () => {
+		const host = createTestForegroundCommandHost(process.cwd());
+		const backgroundService = createRuntimeBackgroundService();
+		const executor = createBackgroundCommandToolExecutor({ ...host, backgroundService, blockUntilSec: 5 });
+		const { tool } = createBashToolRegistration("/definitely/missing-openforge-cwd", { executor });
+
+		await expect(
+			tool.execute(runtimeRequest({ command: localNodeCommand("process.stdout.write('unused')"), timeout: 5 })),
+		).rejects.toThrow("Failed to spawn command");
+	});
+
 	it("preserves failure and truncation behavior", async () => {
 		const failing = createRuntimeCommandTool(toolName, 5);
 		await expect(
