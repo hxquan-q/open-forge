@@ -181,11 +181,13 @@ function createBackgroundProcessOperations(
 				child.stdout?.destroy();
 				child.stderr?.destroy();
 			};
-			let decoderFlushed = false;
-			const flushDecoder = (): void => {
-				if (decoderFlushed) return;
-				decoderFlushed = true;
-				const decoded = decoder.flushUndecidedForBoundary() || decoder.end();
+			let boundaryFlushed = false;
+			let finalFlushed = false;
+			const flushDecoder = (boundary = false): void => {
+				if (boundary ? boundaryFlushed : finalFlushed) return;
+				if (boundary) boundaryFlushed = true;
+				else finalFlushed = true;
+				const decoded = boundary ? decoder.flushUndecidedForBoundary() : decoder.end();
 				const text = (options.normalizeOutput?.(decoded) ?? decoded).replaceAll("\r", "");
 				if (text) deliverOutput(text);
 			};
@@ -211,7 +213,7 @@ function createBackgroundProcessOperations(
 						},
 					});
 					activeDetachedGroup = group;
-					flushDecoder();
+					flushDecoder(true);
 					deliverOutput = (text) => group.push(text);
 					detachedState = "adopted";
 					request.onDetached(group);
