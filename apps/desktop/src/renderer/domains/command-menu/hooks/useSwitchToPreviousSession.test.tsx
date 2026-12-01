@@ -15,7 +15,6 @@ import {
 	type SessionInfo,
 	sessionsMapAtom,
 } from "@shared/store/atoms";
-import type { DesktopSessionSearchResult } from "@/shared/session-search";
 import { useSwitchToPreviousSession } from "./useSwitchToPreviousSession";
 
 const store = getDefaultStore();
@@ -49,7 +48,7 @@ function render() {
 		});
 		return switched;
 	};
-	return { state, press };
+	return { state, press, result };
 }
 
 beforeEach(() => {
@@ -88,7 +87,7 @@ it("does nothing when there is no other session", () => {
 
 it("falls back to the recorded project for recent sessions not loaded after restart", async () => {
 	store.set(sessionsMapAtom, new Map([[PROJECT, [session("/s/c")]]]));
-	const listSessions = vi.fn(async () => [session("/s/a")]);
+	const listSessions = vi.fn(async (_cwd: string) => [session("/s/a")]);
 	Object.defineProperty(window, "vetta", {
 		configurable: true,
 		value: { session: { listSessions } },
@@ -134,6 +133,67 @@ it("ignores a stale project reload after a newer shortcut press", async () => {
 	resolveSecond([session("/s/a")]);
 	await act(async () => {
 		await second;
+		await Promise.resolve();
+	});
+	expect(state.current).toBe("/s/a");
+});
+
+it("a legacy visit without cwd does not block an older loaded session", () => {
+	store.set(recentSessionVisitsAtom, [
+		{ path: "/s/legacy", openedAt: 4 },
+		{ path: "/s/c", openedAt: 3, cwd: PROJECT },
+		{ path: "/s/b", openedAt: 2, cwd: PROJECT },
+		{ path: "/s/a", openedAt: 1, cwd: PROJECT },
+	]);
+	const { state, press } = render();
+	state.current = "/s/a";
+
+	expect(press()).toBe(true);
+	expect(state.current).toBe("/s/c");
+});
+
+it("looks up batch task sessions from their batch project root", async () => {
+	const batchProject = "/w/batch";
+	store.set(projectsAtom, [{ cwd: batchProject, name: "batch", sessionCount: 1, type: "batch" }]);
+	store.set(sessionsMapAtom, new Map());
+	store.set(recentSessionVisitsAtom, [
+		{ path: "/s/b", openedAt: 2, cwd: `${batchProject}/task-1` },
+		{ path: "/s/a", openedAt: 1, cwd: `${batchProject}/task-1` },
+	]);
+	const listSessions = vi.fn(async (_cwd: string) => [{ ...session("/s/a"), cwd: `${batchProject}/task-1` }]);
+	Object.defineProperty(window, "vetta", {
+		configurable: true,
+		value: { session: { listSessions } },
+	});
+	const { state, press } = render();
+	state.current = "/s/b";
+
+	expect(press()).toBe(true);
+	await act(async () => {
+		await Promise.resolve();
+		await Promise.resolve();
+	});
+	expect(listSessions.mock.calls[0]?.[0]).toBe(batchProject);
+	expect(state.current).toBe("/s/a");
+});
+
+it("keeps an async result when a background session stays unchanged outside chat", async () => {
+	store.set(sessionsMapAtom, new Map([[PROJECT, [session("/s/c")]]]));
+	const listSessions = vi.fn(async (_cwd: string) => [session("/s/a")]);
+	Object.defineProperty(window, "vetta", {
+		configurable: true,
+		value: { session: { listSessions } },
+	});
+	const { state, result } = render();
+	store.set(activeSessionAtom, { runtimeId: "assistant", sessionPath: "/s/assistant", cwd: PROJECT } as ActiveSession);
+	let switched = false;
+
+	act(() => {
+		switched = result.current(null);
+	});
+	expect(switched).toBe(true);
+	await act(async () => {
+		await Promise.resolve();
 		await Promise.resolve();
 	});
 	expect(state.current).toBe("/s/a");

@@ -1,4 +1,5 @@
 // Modified by The Open Forge contributors.
+import { isSubPath } from "@shared/lib/utils";
 import {
 	activeSessionAtom,
 	defaultConversationCwdAtom,
@@ -51,16 +52,27 @@ export function useSwitchToPreviousSession({
 			const sidebar = findSidebarSessions(recentPaths, context);
 			const target = pickPreviousSession(recentPaths, currentPath, (path) => sidebar.get(path));
 			const missing = candidates.filter((visit) => !sidebar.has(visit.path));
+			// 升级前的持久化记录没有 cwd，无法精确重载；把它们当作不可用候选跳过，
+			// 否则一条旧记录会永久挡住后面已经加载、可以立即打开的会话。
+			const resolvableMissing = missing.filter((visit) => visit.cwd);
 			const targetIndex = target ? recentPaths.indexOf(target.session.path) : -1;
-			const missingBeforeTarget = missing.some(
+			const missingBeforeTarget = resolvableMissing.some(
 				(visit) => targetIndex < 0 || recentPaths.indexOf(visit.path) < targetIndex,
 			);
 			if (target && !missingBeforeTarget) return openSessionResult(target, { navigate, store, onOpenSession });
 
-			const cwds = [...new Set(missing.flatMap((visit) => (visit.cwd ? [visit.cwd] : [])))];
+			const lookupCwd = (cwd: string): string => {
+				const batchRoots = context.projects
+					.filter((project) => project.type === "batch" && isSubPath(cwd, project.cwd))
+					.map((project) => project.cwd)
+					.sort((left, right) => right.length - left.length);
+				return batchRoots[0] ?? cwd;
+			};
+			const cwds = [...new Set(resolvableMissing.flatMap((visit) => (visit.cwd ? [lookupCwd(visit.cwd)] : [])))];
 			if (cwds.length === 0) return false;
 			const generation = ++lookupGenerationRef.current;
-			const missingPaths = new Set(missing.map((visit) => visit.path));
+			const activePathAtPress = store.get(activeSessionAtom)?.sessionPath ?? null;
+			const missingPaths = new Set(resolvableMissing.map((visit) => visit.path));
 			void Promise.all(
 				cwds.map(async (cwd) => ({
 					cwd,
@@ -69,7 +81,7 @@ export function useSwitchToPreviousSession({
 			).then((groups) => {
 				if (generation !== lookupGenerationRef.current) return;
 				// 精确列表返回前用户可能已经自己切走；过期结果不能再次抢会话。
-				if ((store.get(activeSessionAtom)?.sessionPath ?? null) !== currentPath) return;
+				if ((store.get(activeSessionAtom)?.sessionPath ?? null) !== activePathAtPress) return;
 				const loaded = new Map(
 					groups.flatMap((group) =>
 						group.sessions.flatMap((session) =>
