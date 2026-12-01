@@ -1,5 +1,5 @@
 ---
-id: TASK-0585
+id: TASK-0587
 type: task
 status: verifying
 priority: P1
@@ -28,7 +28,7 @@ write_paths:
   - apps/desktop/src/renderer/domains/agent-teams/components/AgentCard.tsx
   - apps/desktop/src/renderer/domains/agent-teams/components/AgentCard.test.tsx
   - .github/release-notes/fragments/v0.1.6/
-  - project/tasks/TASK-0585-desktop-agent-create-empty-description.md
+  - project/tasks/TASK-0587-desktop-agent-create-empty-description.md
   - project/tasks/README.md
 exclusive_paths:
   - apps/desktop/src/renderer/domains/agent-teams/hooks/useAgentCenterModel.ts
@@ -61,6 +61,6 @@ updated: 2026-12-01
 - 实际修改与验证：`createAgentFromDraft` 空白 name/description 回退已创建档案默认值；`AgentCard` 空简介依次回退 blueprint 说明与默认简介，不再误用 `profileMissing`。新增 hook/component/lib 回归测试、BUG-0219 来源记录与 v0.1.6 release fragment。
 - 验证结果：定向 vitest 3 文件 8/8 通过；`bun run test:impact -- useAgentCenterModel.ts AgentCard.tsx` related 141/141 通过；`bun run check:quick` 通过；完整 `bun run check` 通过；Fresh `verify:ui` 复验 `/agents`：空白 Create 后新增卡片显示默认简介，`profileMissing` 不再出现，已有空简介卡片显示 blueprint 说明兜底。
 - 评审与集成：待补。
-- 编号与索引验证：`node scripts/quality/check-project-indexes.mjs`、`check:quick` 与 pre-commit guards 通过。TASK-0580/0581/0582/0583/0584 已被 `xquan` 上的任务占用（0584 为 startup-safe-storage-block），BUG-0218 也被 startup safe-storage 占用；按下一四位编号，本智能体修复顺延为 TASK-0585，缺陷记录为 BUG-0219。PR #81 已关闭（`xquan` 已自行将记忆打包任务顺延为 TASK-0580）。
+- 编号与索引验证：`node scripts/quality/check-project-indexes.mjs`、`check:quick` 与 pre-commit guards 通过。TASK-0585 已被 `xquan` 的 packaged-host-port-e2e 占用，TASK-0586 由在途记忆布局修复占用；按下一四位编号，本智能体修复顺延为 TASK-0587，缺陷记录保持 BUG-0219。PR #81 已关闭（`xquan` 已自行将记忆打包任务顺延为 TASK-0580）。
 - 未运行与风险：未做 packaged 产物验证；风险低，改动仅限创建回退与卡片兜底文案。
 - 发布：未授权。
