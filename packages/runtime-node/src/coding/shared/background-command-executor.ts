@@ -212,7 +212,7 @@ export function appendDetachedProcessNote(text: string, task: BackgroundCommandS
 	return (
 		`${text}\n\n` +
 		`[The command left processes running after the shell exited. They are now tracked as background task ${task.detachedTaskId}, ` +
-		"visible to the user and kept running across sessions until stopped. Use task_output to read their output and task_stop to stop them. " +
+		"visible to the user and not stopped when the session closes. Use task_output to read their output and task_stop to stop them. " +
 		"For long-running processes, prefer run_in_background over shell backgrounding (&, nohup, disown).]"
 	);
 }

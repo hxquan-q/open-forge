@@ -36,7 +36,7 @@
 			"stop": "Stop",
 			"statusExited": "Exited",
 			"detachedBadge": "Detached",
-			"detachedHint": "Processes still running after their command finished (process group {{processGroupId}}). They keep running when Vetta quits; come back to this conversation to stop them."
+			"detachedHint": "Processes still running after their command finished (process group {{processGroupId}}). Vetta does not stop them when it quits, but processes still writing to the terminal may exit when that connection closes. Come back to this conversation to stop them."
 		},
 		"mcpTasks": {
 			"statusWorking": "Working",
