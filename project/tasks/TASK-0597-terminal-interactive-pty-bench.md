@@ -43,7 +43,7 @@ updated: 2026-12-01
 ## 合同
 
 - 来源与目标：REQ-0002 要求真实运行链路可测量；现有真实 PTY benchmark 只覆盖非 shell 子进程洪水，README 明确缺交互 shell 覆盖。
-- 输入 → 输出：真实登录 shell PTY + TerminalSession 写入命令与 exit → token 回显延迟、退出延迟、输出/退出顺序、exitCode、事件循环心跳与机器可读报告。
+- 输入 → 输出：真实登录 shell PTY + TerminalSession 写入命令与 exit → 启动后 token 端到端延迟、退出延迟、输出/退出顺序、exitCode、事件循环心跳与机器可读报告。
 - 做 / 不做：只新增 perf harness、测试与文档；不改生产实现、不启动 Electron/renderer、不覆盖 xterm。
 - Given / When / Then：给定 POSIX/PowerShell/cmd 对应的变量拼接命令 → benchmark → 输入 echo 不含完整 token，规范化输出恰好包含一次完整 token，输出先于 exit，exitCode 为 0；任一失败非零退出。
 - 保留：不把 shell 启动器差异当生产性能精确指标；跨平台 shell 命令按 resolver 选择的 shell 分支构造；等待有超时，失败时保证回收 PTY。

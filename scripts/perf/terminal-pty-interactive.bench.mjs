@@ -202,6 +202,7 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 			tokenAtMs,
 			exitMs,
 			dataEvents,
+			rawDataEvents: raw.dataEvents,
 			tokenEventIndex,
 			exitEventIndex,
 			exitCode,
@@ -225,10 +226,11 @@ export async function runBenchmark(options) {
 	const family = shellFamily(shell.file);
 	const token = options.holdout ? HOLDOUT_TOKEN : DEFAULT_TOKEN;
 	const ptyModule = loadNodePty();
-	const terminalEnvironment = createTerminalEnvironment({ PATH: process.env.PATH ?? "" });
+	const terminalEnvironment = createTerminalEnvironment();
 	const tokenTimes = [];
 	const exitTimes = [];
 	const dataEventCounts = [];
+	const rawDataEventCounts = [];
 	const heartbeatMedians = [];
 	const heartbeatMaxes = [];
 	let sample;
@@ -243,6 +245,7 @@ export async function runBenchmark(options) {
 		tokenTimes.push(sample.tokenAtMs);
 		exitTimes.push(sample.exitMs);
 		dataEventCounts.push(sample.dataEvents);
+		rawDataEventCounts.push(sample.rawDataEvents);
 		heartbeatMedians.push(sample.heartbeatDelayMedianMs);
 		heartbeatMaxes.push(sample.heartbeatDelayMaxMs);
 	}
@@ -262,14 +265,16 @@ export async function runBenchmark(options) {
 			shellFamily: family,
 			cols: PTY_COLS,
 			rows: PTY_ROWS,
+			shellArgs: [...shell.args],
 			tokenLength: token.length,
 			rounds: options.rounds,
 			holdout: options.holdout,
 		},
 		metrics: {
-			tokenMedianMs: median(tokenTimes),
+			startupTokenMedianMs: median(tokenTimes),
 			exitMedianMs: median(exitTimes),
 			dataEventCountMedian: median(dataEventCounts),
+			rawDataEventCountMedian: median(rawDataEventCounts),
 			heartbeatDelayMedianMs: median(heartbeatMedians),
 			heartbeatDelayMaxMs: Math.max(...heartbeatMaxes),
 		},

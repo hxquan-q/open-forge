@@ -154,7 +154,7 @@ node scripts/perf/terminal-pty-flood.bench.mjs --holdout
 
 ## Terminal 交互 shell PTY 基准
 
-`terminal-pty-interactive.bench.mjs` 用生产 shell 解析与终端环境启动真实交互 shell，经过 `TerminalSession` 写入变量拼接命令和 `exit`，测量完整 token 输出延迟、退出延迟、输出/退出顺序、exitCode 与事件循环心跳。输入 echo 不含完整 token；规范化输出必须恰好包含一次，否则非零退出。它覆盖交互 shell 边界，但不覆盖 renderer IPC 或 xterm 渲染。
+`terminal-pty-interactive.bench.mjs` 用生产 shell 解析与终端环境启动真实交互 shell，经过 `TerminalSession` 写入变量拼接命令和 `exit`，测量启动后立即写入命令到完整 token 输出的端到端延迟、退出延迟、输出/退出顺序、exitCode 与事件循环心跳；该 token 指标包含 shell 启动和 rc 初始化成本。输入 echo 不含完整 token；规范化输出必须恰好包含一次，否则非零退出。它覆盖交互 shell 边界，但不覆盖 renderer IPC 或 xterm 渲染。
 
 ```sh
 node scripts/perf/terminal-pty-interactive.bench.mjs --out /tmp/terminal-pty-interactive.json
