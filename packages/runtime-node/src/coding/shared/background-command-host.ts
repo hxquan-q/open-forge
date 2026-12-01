@@ -21,6 +21,8 @@ export interface DetachedProcessGroup extends BackgroundCommandProcess {
 	readonly adoptedAt: number;
 	/** Starts delivering output and exit; output produced before attaching is buffered. */
 	attach(listener: DetachedProcessGroupListener): void;
+	/** Marks inherited output pipes as closed; exit is reported only after both pipes and processes end. */
+	notifyOutputClosed(): void;
 	release(): void;
 }
 

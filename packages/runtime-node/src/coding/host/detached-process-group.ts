@@ -87,19 +87,27 @@ export interface WatchedDetachedProcessGroup extends DetachedProcessGroup {
 export function watchDetachedProcessGroup(
 	processGroupId: number,
 	adoptedAt: number,
-	options: { readonly pollMs?: number; readonly onRelease?: () => void } = {},
+	options: { readonly pollMs?: number; readonly onRelease?: () => void; readonly outputOpen?: boolean } = {},
 ): WatchedDetachedProcessGroup {
 	const pending: string[] = [];
 	let listener: DetachedProcessGroupListener | undefined;
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let finished = false;
+	let groupEmpty = false;
+	let outputClosed = options.outputOpen !== true;
 
 	const end = (): void => {
-		if (finished) return;
+		if (finished || !groupEmpty || !outputClosed) return;
 		finished = true;
 		if (timer) clearInterval(timer);
 		timer = undefined;
 		listener?.onExit();
+	};
+	const markGroupEmpty = (): void => {
+		groupEmpty = true;
+		if (timer) clearInterval(timer);
+		timer = undefined;
+		end();
 	};
 
 	return {
@@ -110,11 +118,11 @@ export function watchDetachedProcessGroup(
 			listener = next;
 			for (const text of pending.splice(0)) next.onOutput(text);
 			if (!isProcessGroupAlive(processGroupId)) {
-				end();
+				markGroupEmpty();
 				return;
 			}
 			timer = setInterval(() => {
-				if (!isProcessGroupAlive(processGroupId)) end();
+				if (!isProcessGroupAlive(processGroupId)) markGroupEmpty();
 			}, options.pollMs ?? DEFAULT_POLL_MS);
 			timer.unref?.();
 		},
@@ -122,6 +130,10 @@ export function watchDetachedProcessGroup(
 			if (finished) return;
 			if (listener) listener.onOutput(text);
 			else pending.push(text);
+		},
+		notifyOutputClosed() {
+			outputClosed = true;
+			end();
 		},
 		stop() {
 			terminateProcessGroup(processGroupId);

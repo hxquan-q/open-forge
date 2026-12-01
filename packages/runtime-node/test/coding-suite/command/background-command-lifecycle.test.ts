@@ -162,6 +162,7 @@ describe("background command lifecycle", () => {
 			processGroupId: 4242,
 			adoptedAt: Date.now(),
 			attach: () => undefined,
+			notifyOutputClosed: () => undefined,
 			stop: () => undefined,
 			release: () => {
 				released = true;

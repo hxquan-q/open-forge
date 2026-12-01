@@ -2,11 +2,12 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	isProcessGroupAlive,
 	parseProcessElapsedTime,
 	parseProcessGroupStartTimes,
+	watchDetachedProcessGroup,
 } from "../../src/coding/host/detached-process-group.js";
 import {
 	createNodeBackgroundCommandHost,
@@ -199,6 +200,38 @@ describe.runIf(posix)("processes a command leaves running", () => {
 		const service = createService(registry);
 		await until(() => registry.list().length === 0);
 		expect(service.list()).toEqual([]);
+	});
+});
+
+describe("detached process output completion", () => {
+	it("waits for inherited output pipes before reporting the group as exited", async () => {
+		let alive = true;
+		const killSpy = vi.spyOn(process, "kill").mockImplementation(((_pid: number, signal?: NodeJS.Signals | 0) => {
+			if (signal === 0 && !alive) throw new Error("ESRCH");
+			return true;
+		}) as typeof process.kill);
+		try {
+			const group = watchDetachedProcessGroup(424_242, Date.now(), { pollMs: 5, outputOpen: true });
+			const output: string[] = [];
+			let exited = false;
+			group.attach({
+				onOutput: (text) => output.push(text),
+				onExit: () => {
+					exited = true;
+				},
+			});
+
+			alive = false;
+			await new Promise((resolve) => setTimeout(resolve, 30));
+			expect(exited).toBe(false);
+
+			group.push("final-output");
+			group.notifyOutputClosed();
+			expect(exited).toBe(true);
+			expect(output.join("")).toContain("final-output");
+		} finally {
+			killSpy.mockRestore();
+		}
 	});
 });
 

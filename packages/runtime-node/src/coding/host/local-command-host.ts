@@ -173,6 +173,7 @@ function createBackgroundProcessOperations(
 			let shellExitCode: number | null | undefined;
 			let closeSeen = false;
 			let detachedState: "pending" | "none" | "adopted" | undefined;
+			let activeDetachedGroup: ReturnType<typeof watchDetachedProcessGroup> | undefined;
 			const cleanup = (): void => {
 				if (exitFlushHandle) clearTimeout(exitFlushHandle);
 				if (detachedProbe) clearTimeout(detachedProbe);
@@ -191,11 +192,13 @@ function createBackgroundProcessOperations(
 				if (adopt && request.onDetached && processGroupId !== undefined) {
 					const group = watchDetachedProcessGroup(processGroupId, Date.now(), {
 						pollMs: options.detachedPollMs,
+						outputOpen: !closeSeen,
 						// Keep draining inherited pipes: closing them would SIGPIPE a group that still prints.
 						onRelease: () => {
 							deliverOutput = () => {};
 						},
 					});
+					activeDetachedGroup = group;
 					deliverOutput = (text) => group.push(text);
 					detachedState = "adopted";
 					request.onDetached(group);
@@ -244,6 +247,7 @@ function createBackgroundProcessOperations(
 			});
 			child.once("close", (exitCode) => {
 				closeSeen = true;
+				activeDetachedGroup?.notifyOutputClosed();
 				if (shellExitCode === undefined) shellExitCode = exitCode;
 				if (detachedState !== "pending" && detachedState !== "adopted") finishExit();
 			});
