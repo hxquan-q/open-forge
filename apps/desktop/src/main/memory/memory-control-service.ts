@@ -2,7 +2,8 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MemoryScope } from "@vetta/runtime-memory";
-import { LexicalMemoryIndex, SqliteMemoryErasure, SqliteMemoryWorkerStore } from "@vetta/runtime-node/memory";
+import type { SqliteMemoryWorkerStore } from "@vetta/runtime-node/memory";
+import { acquireMemoryStoreLease, LexicalMemoryIndex, SqliteMemoryErasure } from "@vetta/runtime-node/memory";
 import type {
 	MemoryCorrectRequest,
 	MemoryCorrectResult,
@@ -62,14 +63,15 @@ export class MemoryControlService {
 		action: (store: SqliteMemoryWorkerStore) => Promise<T>,
 	): Promise<T> {
 		this.ensureMemoryDirectory();
-		const store = await SqliteMemoryWorkerStore.open({
+		const lease = await acquireMemoryStoreLease({
 			databasePath: this.databasePath,
 			allowedScopes,
+			owner: "desktop-memory-control",
 		});
 		try {
-			return await action(store);
+			return await action(lease.store);
 		} finally {
-			await store.close();
+			await lease.release();
 		}
 	}
 

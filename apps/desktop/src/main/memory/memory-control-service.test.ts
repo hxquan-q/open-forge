@@ -69,6 +69,18 @@ describe("记忆控制面服务", () => {
 		expect(existsSync(memoryDirectory)).toBe(true);
 	});
 
+	it("并发首次列表共享同一数据库连接，不触发 database is locked", async () => {
+		const concurrentService = new MemoryControlService({
+			memoryDirectory: join(workDir, "concurrent-control"),
+			allowedScopes: [FIXTURE_USER_SCOPE],
+		});
+		const results = await Promise.all([
+			concurrentService.list({ scope: "user" }),
+			concurrentService.list({ scope: "user" }),
+		]);
+		expect(results.map((result) => result.items)).toEqual([[], []]);
+	});
+
 	it("分页列表：按 recordedAt 倒序、scope 过滤与 hasMore", async () => {
 		for (let i = 0; i < 5; i += 1) {
 			await seed.write(FIXTURE_PROJECT_SCOPE, {

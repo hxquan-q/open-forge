@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0588` | `verifying` | — | [Desktop 记忆控制面并发打开数据库锁修复](TASK-0588-desktop-memory-control-concurrent-open.md)：记忆控制面复用进程内 store lease，避免首次/并发列表触发 database is locked。 |
 | `TASK-0587` | `verifying` | — | [Desktop 创建智能体空简介回归修复](TASK-0587-desktop-agent-create-empty-description.md)：修复空白创建覆盖默认简介并让卡片不再误报配置缺失。 |
 | `TASK-0586` | `verifying` | — | [Desktop 记忆模式控件不可点击布局修复](TASK-0586-desktop-memory-mode-layout.md)：让记忆页根节点占满内容区，恢复模式切换点击。 |
 | `TASK-0585` | `verifying` | — | [Packaged Desktop Host MessagePort E2E 覆盖](TASK-0585-packaged-host-port-e2e.md)：真实 packaged renderer 验证 Host 端口握手到达协议层。 |
