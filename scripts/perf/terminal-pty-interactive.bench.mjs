@@ -339,6 +339,7 @@ export async function runBenchmark(options) {
 		fixture: {
 			shell: shell.file,
 			shellFamily: family,
+			home: "isolated",
 			cols: PTY_COLS,
 			rows: PTY_ROWS,
 			shellArgs: [...shell.args],
