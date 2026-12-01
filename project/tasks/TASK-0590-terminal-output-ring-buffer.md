@@ -1,5 +1,5 @@
 ---
-id: TASK-0589
+id: TASK-0590
 type: task
 status: verifying
 priority: P1
@@ -27,8 +27,8 @@ write_paths:
   - scripts/perf/terminal-output.bench.mjs
   - scripts/perf/terminal-output.bench.test.mjs
   - scripts/perf/README.md
-  - .github/release-notes/fragments/v0.1.6/task-0589-terminal-output-ring-buffer.md
-  - project/tasks/TASK-0589-terminal-output-ring-buffer.md
+  - .github/release-notes/fragments/v0.1.6/task-0590-terminal-output-ring-buffer.md
+  - project/tasks/TASK-0590-terminal-output-ring-buffer.md
   - project/tasks/README.md
 exclusive_paths: []
 depends_on: []
@@ -50,6 +50,8 @@ updated: 2026-12-01
 - 验证：ring buffer 定向单测、perf bench 自测、影响面测试、完整 `bun run check`。
 
 ## 交付
+
+`xquan` 并行合入记忆控制面修复后占用 TASK-0589，本任务按下一四位编号顺延为 TASK-0590；分支名保留创建时的 TASK-0589 以维持 PR 引用。
 
 - 实际修改与验证：新增 `terminal-output.bench.mjs` 确定性输出洪水基准；`OutputRingBuffer` 溢出淘汰改为 head 游标加摊销压缩，不再逐次 `Array.shift()`。本地定向 10/10、影响面 desktop 35/35 与 quick gate 通过；默认夹具 flood push 中位数由改动前 1.418ms 降至 0.960ms（约 32%），holdout 夹具 correctness 通过。
 - 发布：未授权。
