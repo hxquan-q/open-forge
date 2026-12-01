@@ -118,7 +118,7 @@ func (s *Server) procSpawn(p spawnParams) (any, *protocol.Error) {
 	}
 	defer output.Close()
 
-	cmd := exec.Command("/bin/sh", "-c", wrapperScript, "openforge-task", p.Command, filepath.Join(dir, "exit"))
+	cmd := exec.Command("/bin/sh", "-c", wrapperScript, "openforge-task", taskLoginCommand(p.Command, p.Cwd), filepath.Join(dir, "exit"))
 	cmd.Dir = p.Cwd
 	cmd.Env = os.Environ()
 	for key, value := range p.Env {
@@ -143,6 +143,16 @@ func (s *Server) procSpawn(p spawnParams) (any, *protocol.Error) {
 	// Reap it if it ends while we are still here; if we go first, init adopts it.
 	go func() { _ = cmd.Wait() }()
 	return s.statusOf(meta), nil
+}
+
+// taskLoginCommand re-enters the project directory inside the login shell command.
+// Login initialization files may cd elsewhere after the process has started.
+func taskLoginCommand(command, cwd string) string {
+	return "cd " + posixShellQuote(cwd) + " && " + command
+}
+
+func posixShellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 func newTaskID() (string, error) {
