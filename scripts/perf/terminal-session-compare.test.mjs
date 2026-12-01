@@ -222,8 +222,8 @@ describe("terminal session benchmark comparison", () => {
 	});
 
 	it("rejects interactive reports without a shell binary digest", () => {
-		const missing = interactiveReport({}, { tools: { shellSha256: undefined } });
-		expect(() => compareTerminalSessionReports(interactiveReport(), missing)).toThrow("tools.shellSha256");
+		const malformed = interactiveReport({}, { tools: { shellSha256: "not-a-digest" } });
+		expect(() => compareTerminalSessionReports(interactiveReport(), malformed)).toThrow("tools.shellSha256");
 	});
 
 	it("rejects malformed interactive fixtures and missing interactive metrics", () => {
