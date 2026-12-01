@@ -503,3 +503,4 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 - 并行批次启动前运行 `bun run worktree:check --all`；检查报告 scope 冲突时先缩小范围或登记冲突，再创建 Worktree。
 - `bun run worktree:status` 用于确认真实 Git Worktree 状态；若与 Task frontmatter 不一致，先找 Owner 核实，不移动、覆盖或清理可能含有工作的 Worktree。
 - Task 与 Project 索引检查会由 `bun run check` 执行；集成前另运行 `bun run worktree:check --task TASK-xxxx`。
+| [TASK-0611](TASK-0611-background-process-adoption.md) | 后台进程收编为后台任务 | in_progress | P1 | packages/runtime-node |
