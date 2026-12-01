@@ -12,6 +12,7 @@ import type {
 	DetachedProcessRegistry,
 } from "../shared/background-command-host.js";
 import type { ForegroundCommandExecutorOptions } from "../shared/foreground-command-executor.js";
+import { StreamingCommandOutputDecoder } from "../shared/text-decoding.js";
 import { isProcessGroupAlive, isSameProcessGroup, watchDetachedProcessGroup } from "./detached-process-group.js";
 import { scheduleProcessExitFlushFallback } from "./process-exit-flush.js";
 import { killNodeProcessTree } from "./process-tree.js";
@@ -158,11 +159,11 @@ function createBackgroundProcessOperations(
 				stdio: ["ignore", "pipe", "pipe"],
 				windowsHide: true,
 			});
-			const decoder = new TextDecoder();
+			const decoder = new StreamingCommandOutputDecoder();
 			// Output goes to the command task, then to the adopted group once the shell is gone.
 			let deliverOutput = request.onOutput;
 			const onData = (data: Buffer): void => {
-				const decoded = decoder.decode(data, { stream: true });
+				const decoded = decoder.decode(data);
 				const text = (options.normalizeOutput?.(decoded) ?? decoded).replaceAll("\r", "");
 				if (text) deliverOutput(text);
 			};
@@ -180,10 +181,21 @@ function createBackgroundProcessOperations(
 				child.stdout?.destroy();
 				child.stderr?.destroy();
 			};
+			let decoderFlushed = false;
+			const flushDecoder = (): void => {
+				if (decoderFlushed) return;
+				decoderFlushed = true;
+				const decoded = decoder.end();
+				const text = (options.normalizeOutput?.(decoded) ?? decoded).replaceAll("\r", "");
+				if (text) deliverOutput(text);
+			};
 			const finishExit = (keepPipesOpen = false): void => {
 				if (settled) return;
 				settled = true;
-				if (!keepPipesOpen) cleanup();
+				if (!keepPipesOpen) {
+					flushDecoder();
+					cleanup();
+				}
 				request.onExit(shellExitCode ?? undefined);
 			};
 			const finishDetachedProbe = (adopt: boolean): void => {
@@ -248,6 +260,7 @@ function createBackgroundProcessOperations(
 			});
 			child.once("close", (exitCode) => {
 				closeSeen = true;
+				if (detachedState === "adopted") flushDecoder();
 				activeDetachedGroup?.notifyOutputClosed();
 				if (shellExitCode === undefined) shellExitCode = exitCode;
 				if (detachedState !== "pending" && detachedState !== "adopted") finishExit();

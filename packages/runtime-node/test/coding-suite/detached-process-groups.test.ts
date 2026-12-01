@@ -22,6 +22,7 @@ import type {
 	BackgroundCommandService,
 	BackgroundCommandSnapshot,
 } from "../../src/coding/shared/background-command-service.js";
+import { StreamingCommandOutputDecoder } from "../../src/coding/shared/text-decoding.js";
 
 const posix = process.platform !== "win32";
 const shell = () => ({ executable: "/bin/sh", args: ["-c"] });
@@ -237,6 +238,16 @@ describe("detached process output completion", () => {
 });
 
 describe("detached process helpers", () => {
+	it("keeps split UTF-8 sequences intact and falls back to GB18030", () => {
+		const utf8 = new StreamingCommandOutputDecoder();
+		const snowman = Buffer.from("☃", "utf8");
+		expect(utf8.decode(snowman.subarray(0, 1))).toBe("");
+		expect(utf8.decode(snowman.subarray(1))).toBe("☃");
+
+		const gb18030 = new StreamingCommandOutputDecoder();
+		expect(gb18030.decode(Buffer.from([0xce, 0xc4, 0xbc, 0xfe]))).toBe("文件");
+	});
+
 	it("parses ps elapsed times", () => {
 		expect(parseProcessElapsedTime("00:05")).toBe(5_000);
 		expect(parseProcessElapsedTime("01:02:03")).toBe(3_723_000);
