@@ -1,3 +1,4 @@
+// Copyright The Open Forge contributors.
 import { Value } from "@sinclair/typebox/value";
 import type { Api, Model } from "@vetta/ai";
 import {
