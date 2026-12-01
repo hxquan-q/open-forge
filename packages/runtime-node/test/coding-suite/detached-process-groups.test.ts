@@ -106,6 +106,15 @@ describe.runIf(posix)("processes a command leaves running", () => {
 		expect(isProcessGroupAlive(daemon.processGroupId ?? 0)).toBe(false);
 	});
 
+	it("keeps UTF-8 output printed before adoption with the original command", async () => {
+		const service = createService();
+		const origin = await runForeground(service, "printf '中文输出\\n'; sleep 5 > /dev/null 2>&1 &");
+
+		expect(origin.tail).toContain("中文输出");
+		const daemon = adopted(service, origin);
+		service.stop(daemon.id, "user");
+	});
+
 	it("keeps collecting what the daemon prints and reports when it exits on its own", async () => {
 		const service = createService();
 		const ended: BackgroundCommandSnapshot[] = [];

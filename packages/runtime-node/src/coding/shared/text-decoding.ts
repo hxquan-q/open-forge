@@ -54,6 +54,18 @@ export class StreamingCommandOutputDecoder {
 		return output;
 	}
 
+	/** Locks the current sample at an ownership boundary so already-read bytes are not lost. */
+	flushUndecidedForBoundary(): string {
+		if (this.decoder || this.undecided.length === 0) return "";
+		const bytes = Uint8Array.from(this.undecided);
+		try {
+			new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+			return this.selectDecoder("utf-8");
+		} catch {
+			return this.selectDecoder("gb18030");
+		}
+	}
+
 	end(): string {
 		if (!this.decoder) {
 			const bytes = Uint8Array.from(this.undecided);

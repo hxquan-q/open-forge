@@ -185,7 +185,7 @@ function createBackgroundProcessOperations(
 			const flushDecoder = (): void => {
 				if (decoderFlushed) return;
 				decoderFlushed = true;
-				const decoded = decoder.end();
+				const decoded = decoder.flushUndecidedForBoundary() || decoder.end();
 				const text = (options.normalizeOutput?.(decoded) ?? decoded).replaceAll("\r", "");
 				if (text) deliverOutput(text);
 			};
@@ -211,6 +211,7 @@ function createBackgroundProcessOperations(
 						},
 					});
 					activeDetachedGroup = group;
+					flushDecoder();
 					deliverOutput = (text) => group.push(text);
 					detachedState = "adopted";
 					request.onDetached(group);
