@@ -17,6 +17,8 @@ import type { PathLiteralCorrection } from "./quoted-path-correction.js";
 import { DEFAULT_MAX_BYTES, formatSize, type TruncationResult, truncateTail } from "./truncation.js";
 
 export interface BackgroundCommandExecutorOptions extends CommandExecutionContextOptions {
+	/** @deprecated Explicit timeouts are enforced through the background service; this executor is no longer used. */
+	readonly foregroundExecutor?: CommandToolExecutor;
 	readonly backgroundService: BackgroundCommandService;
 	readonly blockUntilSec?: number;
 	readonly protectedDirectories?: readonly string[];
