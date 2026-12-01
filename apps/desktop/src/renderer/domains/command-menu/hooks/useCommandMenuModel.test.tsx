@@ -158,14 +158,19 @@ it("suppresses the marker animation on typing but not on arrow navigation", asyn
 	expect(result.current.suppressSelectionAnimation).toBe(true);
 });
 
-it("wraps around at both ends of the flattened row order", () => {
+it("stops at both ends of the flattened row order instead of wrapping around", () => {
 	const { result } = render();
 	act(() => result.current.onQueryChange("alp"));
 
+	const first = result.current.selectedId;
 	press("arrowup");
+	expect(result.current.selectedId).toBe(first);
+
+	for (let i = 0; i < 50; i += 1) press("arrowdown");
 	const last = result.current.selectedId;
+	expect(last).not.toBe(first);
 	press("arrowdown");
-	expect(result.current.selectedId).not.toBe(last);
+	expect(result.current.selectedId).toBe(last);
 });
 
 it("opens a project on its latest session rather than the project overview", async () => {

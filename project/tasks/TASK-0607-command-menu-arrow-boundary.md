@@ -1,0 +1,54 @@
+---
+id: TASK-0607
+type: task
+status: in_progress
+priority: P2
+owner: apps/desktop
+requirement: []
+source: upstream-follow-up
+related_requirement: [REQ-0028]
+related_plan: []
+related_tasks: []
+related_issues: []
+related_bugs: []
+execution: serial
+branch: task/TASK-0607-command-menu-arrow-boundary
+worktree: 主工作区串行
+base_commit: 5b3aab5
+read_paths:
+  - AGENTS.md
+  - apps/desktop/AGENTS.md
+  - apps/desktop/src/renderer/domains/command-menu/hooks/useCommandMenuModel.ts
+  - apps/desktop/src/renderer/domains/command-menu/hooks/useCommandMenuModel.test.tsx
+write_paths:
+  - apps/desktop/src/renderer/domains/command-menu/hooks/useCommandMenuModel.ts
+  - apps/desktop/src/renderer/domains/command-menu/hooks/useCommandMenuModel.test.tsx
+  - .github/release-notes/fragments/v0.1.6/task-0607-command-menu-arrow-boundary.md
+  - project/tasks/TASK-0607-command-menu-arrow-boundary.md
+  - project/tasks/README.md
+exclusive_paths: []
+depends_on: []
+conflicts_with: []
+integration_status: pending
+created: 2026-12-01
+updated: 2026-12-01
+---
+<!-- Copyright The Open Forge contributors. -->
+
+# 启动器方向键边界 UX 修正
+
+## 合同
+
+- 来源与目标：适配上游 `1e6a7c5c7` 的键盘交互修复；启动器/命令菜单方向键目前在列表顶端或底端回绕，连按方向键冲过头时选中项突然跳到另一端，用户容易迷失位置。
+- 输入 → 输出：选中第一行按 `arrowup` 或选中最后一行按 `arrowdown` → 选中项停在原边界行；列表中间仍按方向键逐行移动。
+- 做 / 不做：只改命令菜单扁平行选择的边界移动逻辑与回归测试/交付记录；不改启动器条目排序、查询、打开行为、视觉样式或快捷键体系。
+- Given / When / Then：给定过滤后的扁平行列表，When 在第一行按 `arrowup`，Then 仍选中第一行；When 连续按 `arrowdown` 到达最后一行后继续按，Then 仍选中最后一行。
+- 保留：空列表无选中、锚定行消失后的回退、输入时抑制选中动画、方向键仍通过既有 shortcut scope 处理。
+- 验证：命令菜单定向测试、影响面、`test:changed` 与完整 `bun run check`。
+
+## 交付
+
+- 实际修改与验证：待实施。
+- 评审与集成：待 PR Review。
+- 未运行与风险：待记录。
+- 发布：未授权。
