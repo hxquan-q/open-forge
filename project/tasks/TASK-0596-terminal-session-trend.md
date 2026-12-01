@@ -50,5 +50,5 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：新增 `terminal-session-compare.mjs`，自动识别 fanout/真实 PTY 报告类型，校验机器、运行时/PTY 依赖版本与 fixture shape 后比较 fanout emit/drain/event count 或真实 PTY drain/session event count；新增 11 个定向测试覆盖参数、正反向 verdict、raw PTY 分块噪声、类型/环境/工具版本/夹具不匹配、非法报告和 CLI report-only。真实 macOS CLI 验证：fanout 双报告 stable（emit 6.47→5.33ms、drain 9.92→8.82ms、events 13→13）；真实 PTY 4,096-chunk 双报告 stable（drain 33.91→40.11ms、session events 6→7、compression 682.67→585.14，均在 25% 容差内）；定向 16/16、影响面 980/980、quick gate 与完整 `bun run check` 通过。
+- 实际修改与验证：新增 `terminal-session-compare.mjs`，自动识别 fanout/真实 PTY 报告类型，校验机器、运行时/PTY 依赖版本与 fixture shape 后比较 fanout emit/drain/event count 或真实 PTY drain/session event count；新增 11 个定向测试覆盖参数、正反向 verdict、raw PTY 分块噪声、类型/环境/工具版本/夹具不匹配、非法报告和 CLI report-only。真实 macOS CLI 验证：fanout 双报告 stable（emit 6.47→5.33ms、drain 9.92→8.82ms、events 13→13）；真实 PTY 4,096-chunk 双报告 stable（verdict 指标 drain 33.91→40.11ms、session events 6→7，均在 25% 容差内；write/session compression 仅作报告上下文）；定向 16/16、影响面 980/980、quick gate 与完整 `bun run check` 通过。
 - 发布：未授权。
