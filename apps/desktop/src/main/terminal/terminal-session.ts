@@ -1,4 +1,5 @@
 // Modified by The Open Forge contributors.
+import { type Disposable, MutableDisposable, toDisposable } from "@vetta/toolkit";
 import type { TerminalEvent } from "../../shared/terminal-ipc.js";
 import { OutputRingBuffer } from "./output-ring-buffer.js";
 import type { TerminalBackend } from "./terminal-backend.js";
@@ -12,7 +13,7 @@ const BUSY_IDLE_DELAY_MS = 1500;
 /** 输出合批窗口：交互 echo 先立即发出，随后把洪水中的后续小块合并，降低 IPC 事件数。 */
 const OUTPUT_BATCH_WINDOW_MS = 8;
 
-/** 单个待发送批次的上限，避免极端洪水在窗口内积累无界字符串。 */
+/** 聚合批次的上限，避免极端洪水在窗口内积累无界字符串；单个 backend chunk 保持原子转发，不为其拆分字符边界。 */
 const OUTPUT_BATCH_LENGTH_LIMIT = 64 * 1024;
 
 export type TerminalEventListener = (event: TerminalEvent) => void;
@@ -45,7 +46,7 @@ export class TerminalSession {
 
 	private busy = false;
 	private idleTimer: ReturnType<typeof setTimeout> | undefined;
-	private outputWindowTimer: ReturnType<typeof setTimeout> | undefined;
+	private readonly outputWindowTimer = new MutableDisposable<Disposable>();
 	private outputWindowOpen = false;
 	private pendingOutput: string[] = [];
 	private pendingOutputLength = 0;
@@ -85,8 +86,9 @@ export class TerminalSession {
 		return this.busy;
 	}
 
-	/** 新订阅者先拿到缓冲快照，再接增量。 */
+	/** 新订阅者先拿到缓冲快照，再接增量；快照前先落定待发批次，避免同一输出既进快照又被稍后 flush。 */
 	replay(): { data: string; truncated: boolean } {
+		this.flushPendingOutput();
 		return { data: this.buffer.read(), truncated: this.buffer.isTruncated() };
 	}
 
@@ -138,13 +140,17 @@ export class TerminalSession {
 	private emitOutput(chunk: string): void {
 		if (!this.outputWindowOpen) {
 			this.outputWindowOpen = true;
-			this.outputWindowTimer = this.setTimeoutFn(() => {
-				this.outputWindowTimer = undefined;
+			const timer = this.setTimeoutFn(() => {
+				this.outputWindowTimer.clear();
 				this.outputWindowOpen = false;
 				this.flushPendingOutput();
 			}, OUTPUT_BATCH_WINDOW_MS);
+			this.outputWindowTimer.value = toDisposable(() => this.clearTimeoutFn(timer));
 			this.emit({ kind: "data", data: chunk });
 			return;
+		}
+		if (this.pendingOutputLength > 0 && this.pendingOutputLength + chunk.length > OUTPUT_BATCH_LENGTH_LIMIT) {
+			this.flushPendingOutput();
 		}
 		this.pendingOutput.push(chunk);
 		this.pendingOutputLength += chunk.length;
@@ -160,8 +166,7 @@ export class TerminalSession {
 	}
 
 	private clearOutputWindow(): void {
-		if (this.outputWindowTimer !== undefined) this.clearTimeoutFn(this.outputWindowTimer);
-		this.outputWindowTimer = undefined;
+		this.outputWindowTimer.clear();
 		this.outputWindowOpen = false;
 		this.pendingOutput = [];
 		this.pendingOutputLength = 0;
