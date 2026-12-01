@@ -366,8 +366,8 @@ describe("runtime edit tool", () => {
 			expect(details?.diff).not.toContain("-const after");
 		});
 
-		it("replaceAll covers the same exact and fuzzy occurrences counted by the uniqueness error", async () => {
-			const initial = "say('hi')\nsay(\u2018hi\u2019)\n";
+		it("counts and replaces the same exact occurrences when exact matches take precedence", async () => {
+			const initial = "say('hi')\nsay(\u2018hi\u2019)\nsay('hi')\n";
 			const input = { oldText: "say('hi')", newText: "say('bye')" };
 			const withoutReplaceAll = await runEdit(initial, input, "f.txt");
 			const message = await errorMessage(withoutReplaceAll.run());
@@ -377,7 +377,20 @@ describe("runtime edit tool", () => {
 			const result = await withReplaceAll.run();
 
 			expect(result.content[0]).toMatchObject({ text: expect.stringContaining("replaced 2 occurrences") });
-			expect(withReplaceAll.readBack()).toBe("say('bye')\nsay('bye')\n");
+			expect(withReplaceAll.readBack()).toBe("say('bye')\nsay(\u2018hi\u2019)\nsay('bye')\n");
+		});
+
+		it("keeps trailing whitespace in an exact oldText boundary", async () => {
+			const { run, readBack } = await runEdit(
+				"target \ntarget\n",
+				{ oldText: "target ", newText: "changed", replaceAll: true },
+				"f.txt",
+			);
+
+			const result = await run();
+
+			expect(result.content[0]).toMatchObject({ text: expect.stringContaining("replaced 1 occurrence") });
+			expect(readBack()).toBe("changed\ntarget\n");
 		});
 
 		it("rejects empty oldText and anchor-mode combinations without writing", async () => {

@@ -19,53 +19,71 @@ export function restoreLineEndings(text: string, ending: "\r\n" | "\n"): string 
 	return ending === "\r\n" ? text.replace(/\n/g, "\r\n") : text;
 }
 
-export function normalizeForFuzzyMatch(text: string): string {
+function normalizeFuzzyCharacters(text: string): string {
 	return text
-		.split("\n")
-		.map((line) => line.trimEnd())
-		.join("\n")
 		.replace(/[\u2018\u2019\u201A\u201B]/g, "'")
 		.replace(/[\u201C\u201D\u201E\u201F]/g, '"')
 		.replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, "-")
 		.replace(/[\u00A0\u2002-\u200A\u202F\u205F\u3000]/g, " ");
 }
 
-function normalizeFuzzyCharacter(character: string): string {
-	const code = character.charCodeAt(0);
-	if (code >= 0x2018 && code <= 0x201b) return "'";
-	if (code >= 0x201c && code <= 0x201f) return '"';
-	if ((code >= 0x2010 && code <= 0x2015) || code === 0x2212) return "-";
-	if (code === 0x00a0 || (code >= 0x2002 && code <= 0x200a) || code === 0x202f || code === 0x205f || code === 0x3000) {
-		return " ";
-	}
-	return character;
+export function normalizeForFuzzyMatch(text: string): string {
+	return normalizeFuzzyCharacters(
+		text
+			.split("\n")
+			.map((line) => line.trimEnd())
+			.join("\n"),
+	);
 }
 
 interface FuzzyContentMap {
 	readonly text: string;
-	/** Original UTF-16 offset for every character in text. */
-	readonly originalOffsets: readonly number[];
+	readonly lineOriginalStarts: readonly number[];
+	readonly lineNormalizedStarts: readonly number[];
+	readonly lineOriginalLengths: readonly number[];
+	readonly lineNormalizedLengths: readonly number[];
 }
 
 function normalizeForFuzzyMatchWithMap(text: string): FuzzyContentMap {
-	const normalized: string[] = [];
-	const originalOffsets: number[] = [];
+	const normalizedLines: string[] = [];
+	const lineOriginalStarts: number[] = [];
+	const lineNormalizedStarts: number[] = [];
+	const lineOriginalLengths: number[] = [];
+	const lineNormalizedLengths: number[] = [];
 	const lines = text.split("\n");
-	let lineStart = 0;
+	let originalStart = 0;
+	let normalizedStart = 0;
 	for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
 		const line = lines[lineIndex];
-		const trimmed = line.trimEnd();
-		for (let index = 0; index < trimmed.length; index++) {
-			normalized.push(normalizeFuzzyCharacter(trimmed[index]));
-			originalOffsets.push(lineStart + index);
-		}
-		if (lineIndex < lines.length - 1) {
-			normalized.push("\n");
-			originalOffsets.push(lineStart + line.length);
-		}
-		lineStart += line.length + 1;
+		const normalizedLine = normalizeFuzzyCharacters(line.trimEnd());
+		normalizedLines.push(normalizedLine);
+		lineOriginalStarts.push(originalStart);
+		lineNormalizedStarts.push(normalizedStart);
+		lineOriginalLengths.push(line.length);
+		lineNormalizedLengths.push(normalizedLine.length);
+		originalStart += line.length + 1;
+		normalizedStart += normalizedLine.length + 1;
 	}
-	return { text: normalized.join(""), originalOffsets };
+	return {
+		text: normalizedLines.join("\n"),
+		lineOriginalStarts,
+		lineNormalizedStarts,
+		lineOriginalLengths,
+		lineNormalizedLengths,
+	};
+}
+
+function originalOffsetAt(map: FuzzyContentMap, normalizedOffset: number): number {
+	let low = 0;
+	let high = map.lineNormalizedStarts.length - 1;
+	while (low < high) {
+		const middle = Math.ceil((low + high) / 2);
+		if (map.lineNormalizedStarts[middle] <= normalizedOffset) low = middle;
+		else high = middle - 1;
+	}
+	const column = normalizedOffset - map.lineNormalizedStarts[low];
+	if (column < map.lineNormalizedLengths[low]) return map.lineOriginalStarts[low] + column;
+	return map.lineOriginalStarts[low] + map.lineOriginalLengths[low];
 }
 
 export function stripBom(content: string): { readonly bom: string; readonly text: string } {
@@ -105,28 +123,34 @@ interface FuzzySearchResult {
 }
 
 function findFuzzyOccurrences(content: string, oldText: string): FuzzySearchResult {
+	const exactOffsets = occurrenceOffsets(content, oldText);
+	if (exactOffsets.length > 0) {
+		return {
+			found: true,
+			needle: oldText,
+			normalizedText: content,
+			occurrences: exactOffsets.map((originalIndex) => ({ originalIndex, originalLength: oldText.length })),
+		};
+	}
+
 	const fuzzyContent = normalizeForFuzzyMatchWithMap(content);
 	const needle = normalizeForFuzzyMatch(oldText);
 	const normalizedOffsets = occurrenceOffsets(fuzzyContent.text, needle);
 	const occurrences = normalizedOffsets.map((normalizedIndex) => {
-		const originalIndex = fuzzyContent.originalOffsets[normalizedIndex] ?? content.length;
+		const originalIndex = originalOffsetAt(fuzzyContent, normalizedIndex);
 		const lastNormalizedIndex = normalizedIndex + needle.length - 1;
-		const originalEnd =
-			needle.length === 0
-				? originalIndex
-				: (fuzzyContent.originalOffsets[lastNormalizedIndex] ?? content.length - 1) + 1;
+		const originalEnd = needle.length === 0 ? originalIndex : originalOffsetAt(fuzzyContent, lastNormalizedIndex) + 1;
 		return { originalIndex, originalLength: originalEnd - originalIndex };
 	});
 	if (occurrences.length > 0) {
 		return { found: true, needle, normalizedText: fuzzyContent.text, occurrences };
 	}
 	if (needle.length === 0) {
-		const exactIndex = oldText.length === 0 ? 0 : content.indexOf(oldText);
 		return {
 			found: true,
 			needle,
 			normalizedText: fuzzyContent.text,
-			occurrences: [{ originalIndex: exactIndex === -1 ? 0 : exactIndex, originalLength: 0 }],
+			occurrences: [{ originalIndex: 0, originalLength: 0 }],
 		};
 	}
 	return { found: false, needle, normalizedText: fuzzyContent.text, occurrences: [] };
