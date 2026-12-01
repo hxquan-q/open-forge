@@ -62,13 +62,7 @@ export function useMemoryPageModel() {
 		}
 	}, [forgetAlsoSources, listModel, overlay]);
 
-	const setMode = useCallback(
-		(mode: MemoryPolicyState["mode"]) => {
-			const current = listModel.policy;
-			void listModel.setMode(current ? { ...current, mode } : { mode });
-		},
-		[listModel],
-	);
+	const setMode = useCallback((mode: MemoryPolicyState["mode"]) => void listModel.setMode(mode), [listModel]);
 
 	return useMemo(
 		() => ({

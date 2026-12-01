@@ -92,23 +92,27 @@ export function useMemoryListModel() {
 		};
 	}, []);
 
-	const setMode = useCallback(async (state: MemoryPolicyState) => {
-		setModeSaving(true);
-		setModeError(null);
-		try {
-			const saved = await memoryControlClient.setMemoryPolicy(state);
-			setPolicyState(saved);
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			setModeError(
-				/automatic 模式必须配置抽取模型|extraction model|抽取模型/i.test(message)
-					? "automaticNeedsModel"
-					: "saveFailed",
-			);
-		} finally {
-			setModeSaving(false);
-		}
-	}, []);
+	const setMode = useCallback(
+		async (mode: MemoryPolicyState["mode"]) => {
+			setModeSaving(true);
+			setModeError(null);
+			try {
+				const current = policy ?? (await memoryControlClient.getMemoryPolicy());
+				const saved = await memoryControlClient.setMemoryPolicy({ ...current, mode });
+				setPolicyState(saved);
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				setModeError(
+					/automatic 模式必须配置抽取模型|extraction model|抽取模型/i.test(message)
+						? "automaticNeedsModel"
+						: "saveFailed",
+				);
+			} finally {
+				setModeSaving(false);
+			}
+		},
+		[policy],
+	);
 
 	const openDetail = useCallback(async (memoryId: string) => {
 		setDetail({ memoryId, loading: true, revisions: [], sources: [] });

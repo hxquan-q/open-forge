@@ -103,7 +103,8 @@ describe("记忆管理页面（TASK-0377）", () => {
 			expect(screen.getByRole("button", { name: /明确记住/ }).getAttribute("aria-pressed")).toBe("true"),
 		);
 		await userEvent.click(screen.getByRole("button", { name: /自动整理/ }));
-		expect(await screen.findByText(/自动整理需要先配置抽取模型/)).toBeTruthy();
+		const alert = await screen.findByRole("alert");
+		expect(alert.textContent).toContain("自动整理需要先配置抽取模型");
 		expect(screen.getByRole("button", { name: /明确记住/ }).getAttribute("aria-pressed")).toBe("true");
 	});
 
@@ -125,6 +126,31 @@ describe("记忆管理页面（TASK-0377）", () => {
 			expect(screen.getByRole("button", { name: /自动整理/ }).getAttribute("aria-pressed")).toBe("true"),
 		);
 		await userEvent.click(screen.getByRole("button", { name: /明确记住/ }));
+		await waitFor(() =>
+			expect(savedState).toEqual({
+				mode: "explicit",
+				extractionModel: "local/extractor-1",
+				dailyRequestLimit: 50,
+			}),
+		);
+	});
+
+	it("策略加载完成前切换模式仍保留已配置预算", async () => {
+		let resolvePolicy: (value: MemoryPolicyState) => void = () => {};
+		const policyPromise = new Promise<MemoryPolicyState>((resolve) => {
+			resolvePolicy = (value) => resolve(value);
+		});
+		let savedState: MemoryPolicyState | undefined;
+		installApi({
+			getMemoryPolicy: vi.fn(() => policyPromise),
+			setMemoryPolicy: vi.fn(async (state: MemoryPolicyState): Promise<MemoryPolicyState> => {
+				savedState = state;
+				return state;
+			}),
+		});
+		render(<MemoryPage />);
+		await userEvent.click(screen.getByRole("button", { name: /明确记住/ }));
+		resolvePolicy({ mode: "automatic", extractionModel: "local/extractor-1", dailyRequestLimit: 50 });
 		await waitFor(() =>
 			expect(savedState).toEqual({
 				mode: "explicit",
