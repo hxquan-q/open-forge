@@ -156,6 +156,15 @@ describe.each(["bash", "shell"] as const)("runtime %s background command", (tool
 		).rejects.toThrow("Failed to spawn command");
 	});
 
+	it("decodes explicit-timeout GB18030 output instead of producing replacement characters", async () => {
+		const command = localNodeCommand("process.stdout.write(Buffer.from([0xce,0xc4,0xbc,0xfe,0x2e,0x74,0x78,0x74]))");
+		const { tool } = createRuntimeCommandTool(toolName, 5);
+
+		const result = await tool.execute(runtimeRequest({ command, timeout: 5 }));
+		expect(result.content[0]).toMatchObject({ text: expect.stringContaining("文件.txt") });
+		expect(result.content[0]).toMatchObject({ text: expect.not.stringContaining("�") });
+	});
+
 	it("preserves failure and truncation behavior", async () => {
 		const failing = createRuntimeCommandTool(toolName, 5);
 		await expect(
