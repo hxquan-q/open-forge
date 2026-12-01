@@ -248,6 +248,32 @@ describe("detached process helpers", () => {
 		expect(gb18030.decode(Buffer.from([0xce, 0xc4, 0xbc, 0xfe]))).toBe("文件");
 	});
 
+	it("ends after a bounded grace when an unrelated process keeps inherited pipes open", async () => {
+		let alive = true;
+		const killSpy = vi.spyOn(process, "kill").mockImplementation(((_pid: number, signal?: NodeJS.Signals | 0) => {
+			if (signal === 0 && !alive) throw new Error("ESRCH");
+			return true;
+		}) as typeof process.kill);
+		try {
+			const group = watchDetachedProcessGroup(424_243, Date.now(), {
+				pollMs: 5,
+				outputOpen: true,
+				outputCloseGraceMs: 25,
+			});
+			let exited = false;
+			group.attach({
+				onOutput: () => {},
+				onExit: () => {
+					exited = true;
+				},
+			});
+			alive = false;
+			await vi.waitFor(() => expect(exited).toBe(true), { timeout: 1_000 });
+		} finally {
+			killSpy.mockRestore();
+		}
+	});
+
 	it("parses ps elapsed times", () => {
 		expect(parseProcessElapsedTime("00:05")).toBe(5_000);
 		expect(parseProcessElapsedTime("01:02:03")).toBe(3_723_000);

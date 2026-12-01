@@ -4,6 +4,7 @@ import type { DetachedProcessGroup, DetachedProcessGroupListener } from "../shar
 
 const DEFAULT_POLL_MS = 1_000;
 const TERMINATE_GRACE_MS = 2_000;
+const OUTPUT_CLOSE_GRACE_MS = 2_000;
 /** `ps` reports elapsed time with one-second resolution. */
 const START_TIME_TOLERANCE_MS = 2_000;
 
@@ -87,11 +88,17 @@ export interface WatchedDetachedProcessGroup extends DetachedProcessGroup {
 export function watchDetachedProcessGroup(
 	processGroupId: number,
 	adoptedAt: number,
-	options: { readonly pollMs?: number; readonly onRelease?: () => void; readonly outputOpen?: boolean } = {},
+	options: {
+		readonly pollMs?: number;
+		readonly onRelease?: () => void;
+		readonly outputOpen?: boolean;
+		readonly outputCloseGraceMs?: number;
+	} = {},
 ): WatchedDetachedProcessGroup {
 	const pending: string[] = [];
 	let listener: DetachedProcessGroupListener | undefined;
 	let timer: ReturnType<typeof setInterval> | undefined;
+	let outputGraceTimer: ReturnType<typeof setTimeout> | undefined;
 	let finished = false;
 	let groupEmpty = false;
 	let outputClosed = options.outputOpen !== true;
@@ -101,12 +108,23 @@ export function watchDetachedProcessGroup(
 		finished = true;
 		if (timer) clearInterval(timer);
 		timer = undefined;
+		if (outputGraceTimer) clearTimeout(outputGraceTimer);
+		outputGraceTimer = undefined;
 		listener?.onExit();
 	};
 	const markGroupEmpty = (): void => {
 		groupEmpty = true;
 		if (timer) clearInterval(timer);
 		timer = undefined;
+		// Out-of-group processes can keep inherited pipes open forever. They are outside the
+		// process-group contract, so keep a short final-output grace instead of pinning the task.
+		if (!outputClosed) {
+			outputGraceTimer = setTimeout(() => {
+				outputClosed = true;
+				end();
+			}, options.outputCloseGraceMs ?? OUTPUT_CLOSE_GRACE_MS);
+			outputGraceTimer.unref?.();
+		}
 		end();
 	};
 
@@ -143,6 +161,8 @@ export function watchDetachedProcessGroup(
 			finished = true;
 			if (timer) clearInterval(timer);
 			timer = undefined;
+			if (outputGraceTimer) clearTimeout(outputGraceTimer);
+			outputGraceTimer = undefined;
 			listener = undefined;
 			options.onRelease?.();
 		},

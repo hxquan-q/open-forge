@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";

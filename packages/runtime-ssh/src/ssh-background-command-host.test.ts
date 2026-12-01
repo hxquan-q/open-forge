@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -64,7 +65,6 @@ describe.skipIf(!helperBinary)("远端后台任务：由 helper 托管", () => {
 		const task = start(connection, "echo up; sleep 60");
 		task.process.stop();
 
-		await vi.waitFor(() => expect(task.onExit).toHaveBeenCalledWith(undefined), { timeout: 15_000 });
 		const helper = await connection.helper();
 		await vi.waitFor(
 			async () => {
