@@ -82,7 +82,7 @@ export function useAgentCenterModel(copy: AgentLibraryCopy) {
 				const updated = await window.vetta.agentTeams.updateAgent(created.id, {
 					expectedRevision: created.revision,
 					name: input.name.trim() || created.name,
-					description: input.description,
+					description: input.description.trim() || created.description,
 					avatar: input.avatar,
 					mentionHandle: created.mentionHandle,
 					systemPrompt: input.systemPrompt,
