@@ -19,13 +19,17 @@ read_paths:
   - AGENTS.md
   - apps/desktop/AGENTS.md
   - apps/desktop/src/renderer/domains/conversation/components/new-session/useNewSessionSend.ts
+  - apps/desktop/src/renderer/domains/conversation/components/new-session/useNewSessionSend.test.tsx
   - apps/desktop/src/renderer/domains/conversation/services/staged-new-session-send.ts
+  - apps/desktop/src/renderer/domains/conversation/services/staged-new-session-send.test.ts
   - apps/desktop/src/renderer/domains/conversation/hooks/useSessionOpener.ts
   - apps/desktop/src/renderer/domains/conversation/hooks/useSessionManager.session-switch.test.ts
 write_paths:
   - apps/desktop/src/renderer/domains/conversation/hooks/useSessionOpener.ts
   - apps/desktop/src/renderer/domains/conversation/components/new-session/useNewSessionSend.ts
+  - apps/desktop/src/renderer/domains/conversation/components/new-session/useNewSessionSend.test.tsx
   - apps/desktop/src/renderer/domains/conversation/services/staged-new-session-send.ts
+  - apps/desktop/src/renderer/domains/conversation/services/staged-new-session-send.test.ts
   - apps/desktop/src/renderer/domains/conversation/hooks/useSessionManager.session-switch.test.ts
   - .github/release-notes/fragments/v0.1.6/task-0609-new-session-send-recovery.md
   - project/tasks/TASK-0609-new-session-send-recovery.md
@@ -52,7 +56,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：新会话首发由发起方按 messageId 释放全局忙碌态；打开被取代且 prompt 未派发时恢复原输入，prompt 已派发后交给发送链路收尾。草稿恢复增加作用域保护：切走后不清当前会话消息、不覆盖当前输入，而是写回原新会话草稿 key；同一草稿中用户已输入新内容时不覆盖。定向 4 文件 31/31 通过，其中 session-switch 集成测试覆盖 `session.create` 未完成时切到既有会话、创建稍后完成、prompt 未派发、忙碌态清空且原草稿保留；`test:impact` 49/49 文件、261/261 测试通过；`test:changed` 通过（ desktop 1187/1189 文件、6950/6957 测试，2 文件/7 测试按既有 skip）；完整 `bun run check` 通过。
-- 评审与集成：待 PR Review。
+- 实际修改与验证：新会话首发由发起方按 messageId 释放全局忙碌态；打开被取代且 prompt 未派发时恢复原输入，prompt 已派发后交给发送链路收尾。草稿恢复增加作用域保护：切走后不清当前会话消息、不覆盖当前输入，而是写回原新会话草稿 key；创建等待期间继续输入并切换保存了较新草稿时，旧首发不覆盖较新内容。创建失败发生在打开令牌过期后时，只回调发起方恢复草稿，不再清空当前会话或导航回新会话页。定向 3 文件 31/31 通过；session-switch 集成测试覆盖创建途中切走、创建成功/失败、prompt 未派发、忙碌态清空、较新草稿优先与失败不导航。`test:impact` 49/49 文件、263/263 测试通过；`test:changed` 通过（desktop 1187/1189 文件、6952/6959 测试，2 文件/7 测试按既有 skip）；完整 `bun run check` 通过。
+- 评审与集成：PR Review 首轮 1 bug、4 flag 已全部修复并待提交验证；待新一轮 Review 与 CI。
 - 未运行与风险：未做真实 Desktop GUI 复现；该竞态依赖 Runtime 创建途中的人工切换，真实环境无法用无费本地接口稳定控制时序，已用 newest-wins 集成测试覆盖关键状态迁移。
 - 发布：未授权。
