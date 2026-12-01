@@ -83,6 +83,15 @@ describe("terminal-pty-interactive benchmark", () => {
 	it("keeps startup, tail and post-tail exit metrics distinct", () => {
 		const metrics = summarizeInteractiveMetrics([
 			{
+				tokenAtMs: 30,
+				tailExitMs: 50,
+				postTailExitMs: 7,
+				dataEvents: 9,
+				rawDataEvents: 40,
+				heartbeatDelayMedianMs: 0.8,
+				heartbeatDelayMaxMs: 3,
+			},
+			{
 				tokenAtMs: 10,
 				tailExitMs: 30,
 				postTailExitMs: 3,
@@ -100,19 +109,16 @@ describe("terminal-pty-interactive benchmark", () => {
 				heartbeatDelayMedianMs: 0.6,
 				heartbeatDelayMaxMs: 2,
 			},
-			{
-				tokenAtMs: 30,
-				tailExitMs: 50,
-				postTailExitMs: 7,
-				dataEvents: 9,
-				rawDataEvents: 40,
-				heartbeatDelayMedianMs: 0.8,
-				heartbeatDelayMaxMs: 3,
-			},
 		]);
-		expect(metrics.startupTokenMedianMs).toBe(20);
-		expect(metrics.tailExitMedianMs).toBe(40);
-		expect(metrics.postTailExitMedianMs).toBe(5);
+		expect(metrics).toEqual({
+			startupTokenMedianMs: 20,
+			tailExitMedianMs: 40,
+			postTailExitMedianMs: 5,
+			dataEventCountMedian: 7,
+			rawDataEventCountMedian: 30,
+			heartbeatDelayMedianMs: 0.6,
+			heartbeatDelayMaxMs: 3,
+		});
 		expect(metrics.postTailExitMedianMs).toBeLessThan(metrics.tailExitMedianMs);
 	});
 
