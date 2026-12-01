@@ -268,6 +268,16 @@ describe("terminal session benchmark comparison", () => {
 			expect(JSON.parse(readFileSync(out, "utf8")).verdict).toBe("regression");
 			expect(existsSync(join(root, "run"))).toBe(false);
 			expect(run(...args, "--report-only").status).toBe(0);
+
+			const interactiveBaselinePath = join(root, "interactive-baseline.json");
+			const interactiveCurrentPath = join(root, "interactive-current.json");
+			writeFileSync(interactiveBaselinePath, JSON.stringify(interactiveReport()));
+			writeFileSync(interactiveCurrentPath, JSON.stringify(interactiveReport({ tailExitMedianMs: 200 })));
+			const interactiveArgs = [`--baseline=${interactiveBaselinePath}`, `--current=${interactiveCurrentPath}`];
+			const interactiveRegression = run(...interactiveArgs);
+			expect(interactiveRegression.status).toBe(1);
+			expect(interactiveRegression.stdout).toContain('"kind":"pty-interactive"');
+			expect(run(...interactiveArgs, "--report-only").status).toBe(0);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
