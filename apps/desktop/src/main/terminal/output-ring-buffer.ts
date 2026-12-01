@@ -9,9 +9,14 @@
  * 按整块丢而不是按字节切：PTY 的 chunk 是 UTF-16 字符串，从中间切会切断代理对，
  * 补发时就会出现乱码方块。宁可比上限多留一点。
  */
+type OutputChunk = {
+	readonly chunk: string;
+	next?: OutputChunk;
+};
+
 export class OutputRingBuffer {
-	private chunks: string[] = [];
-	private head = 0;
+	private head: OutputChunk | undefined;
+	private tail: OutputChunk | undefined;
 	private size = 0;
 	private truncated = false;
 
@@ -19,25 +24,24 @@ export class OutputRingBuffer {
 
 	push(chunk: string): void {
 		if (!chunk) return;
-		this.chunks.push(chunk);
+		const appended: OutputChunk = { chunk };
+		if (this.tail) this.tail.next = appended;
+		else this.head = appended;
+		this.tail = appended;
 		this.size += chunk.length;
-		while (this.size > this.limit && this.chunks.length - this.head > 1) {
-			const dropped = this.chunks[this.head];
-			this.head += 1;
-			this.size -= dropped?.length ?? 0;
+		while (this.size > this.limit && this.head?.next) {
+			this.size -= this.head.chunk.length;
+			this.head = this.head.next;
 			this.truncated = true;
 		}
-		// 小块洪水下不能用 shift()：每次溢出都重排整个尾部窗口，成本随洪水时长放大。
-		// head 只前进；为了避免长期运行时数组左侧无限堆积，过半废弃后做一次摊销压缩。
-		if (this.head >= 64 && this.head * 2 >= this.chunks.length) {
-			this.chunks = this.chunks.slice(this.head);
-			this.head = 0;
-		}
+		if (!this.head) this.tail = undefined;
 	}
 
 	/** 补发用的完整尾部内容。 */
 	read(): string {
-		return this.chunks.slice(this.head).join("");
+		let result = "";
+		for (let current = this.head; current; current = current.next) result += current.chunk;
+		return result;
 	}
 
 	/** 是否已经丢过内容；补发时据此提示用户前面有省略。 */
@@ -50,8 +54,8 @@ export class OutputRingBuffer {
 	}
 
 	clear(): void {
-		this.chunks = [];
-		this.head = 0;
+		this.head = undefined;
+		this.tail = undefined;
 		this.size = 0;
 		this.truncated = false;
 	}
