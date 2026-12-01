@@ -43,11 +43,13 @@ describe("terminal-pty-interactive benchmark", () => {
 		for (const family of ["posix", "powershell", "cmd", "fish", "csh"]) {
 			const plan = interactiveInputPlan(family, TOKEN);
 			expect(plan.commandInput).not.toContain(TOKEN);
+			expect(plan.tailInput).not.toContain("OPENFORGE_INTERACTIVE_TAIL_SENTINEL");
 			expect(plan.exitInput).toBe("exit\r");
 		}
-		expect(interactiveInputPlan("cmd", TOKEN).commandInput.split("\r").slice(0, 3)).toEqual([
+		expect(interactiveInputPlan("cmd", TOKEN).commandInput.split("\r").slice(0, 4)).toEqual([
 			"set of_a=OPENFORGE_INTERACTIVE",
 			"set of_b=_SENTINEL",
+			"set of_c=OPENFORGE_INTERACTIVE_TAIL",
 			"echo %of_a%%of_b%",
 		]);
 	});

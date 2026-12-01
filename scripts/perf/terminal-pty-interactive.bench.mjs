@@ -80,38 +80,50 @@ function splitToken(token) {
 	return [token.slice(0, -TOKEN_SUFFIX.length), TOKEN_SUFFIX];
 }
 
+function tailTokenFor(token) {
+	splitToken(token);
+	return token.replace(new RegExp(`${TOKEN_SUFFIX}$`), `_TAIL${TOKEN_SUFFIX}`);
+}
+
 /**
  * 生成不会在输入 echo 中出现完整 token 的命令：shell 变量片段在源码里分开，
  * 只有执行后的 stdout 拼成完整 token。cmd 必须逐行写入，避免同一行提前展开百分号变量。
  */
-export function interactiveInputPlan(family, token) {
+export function interactiveInputPlan(family, token, tailToken = tailTokenFor(token)) {
 	const [left, right] = splitToken(token);
+	const [tailLeft, tailRight] = splitToken(tailToken);
+	if (tailRight !== right) throw new Error("interactive tail token must share the token suffix");
 	if (family === "powershell") {
 		return {
-			commandInput: `$of_a='${left}';$of_b='${right}';Write-Output ($of_a+$of_b)\r`,
+			commandInput: `$of_a='${left}';$of_b='${right}';$of_c='${tailLeft}';Write-Output ($of_a+$of_b)\r`,
+			tailInput: "Write-Output ($of_c+$of_b)\r",
 			exitInput: "exit\r",
 		};
 	}
 	if (family === "cmd") {
 		return {
-			commandInput: `set of_a=${left}\rset of_b=${right}\recho %of_a%%of_b%\r`,
+			commandInput: `set of_a=${left}\rset of_b=${right}\rset of_c=${tailLeft}\recho %of_a%%of_b%\r`,
+			tailInput: "echo %of_c%%of_b%\r",
 			exitInput: "exit\r",
 		};
 	}
 	if (family === "fish") {
 		return {
-			commandInput: `set of_a '${left}'; set of_b '${right}'; printf '%s%s\\n' $of_a $of_b\r`,
+			commandInput: `set of_a '${left}'; set of_b '${right}'; set of_c '${tailLeft}'; printf '%s%s\n' $of_a $of_b\r`,
+			tailInput: "printf '%s%s\n' $of_c $of_b\r",
 			exitInput: "exit\r",
 		};
 	}
 	if (family === "csh") {
 		return {
-			commandInput: `set of_a = '${left}'; set of_b = '${right}'; printf '%s%s\\n' "$of_a" "$of_b"\r`,
+			commandInput: `set of_a = '${left}'; set of_b = '${right}'; set of_c = '${tailLeft}'; printf '%s%s\n' "$of_a" "$of_b"\r`,
+			tailInput: `printf '%s%s\n' "$of_c" "$of_b"\r`,
 			exitInput: "exit\r",
 		};
 	}
 	return {
-		commandInput: `of_a='${left}'; of_b='${right}'; printf '%s%s\\n' "$of_a" "$of_b"\r`,
+		commandInput: `of_a='${left}'; of_b='${right}'; of_c='${tailLeft}'; printf '%s%s\n' "$of_a" "$of_b"\r`,
+		tailInput: `printf '%s%s\n' "$of_c" "$of_b"\r`,
 		exitInput: "exit\r",
 	};
 }
@@ -184,7 +196,7 @@ export function isolateInteractiveEnvironment(environment, home) {
 	return isolated;
 }
 
-async function measureInteractiveRound(TerminalSession, ptyModule, shell, terminalEnvironment, token) {
+async function measureInteractiveRound(TerminalSession, ptyModule, shell, terminalEnvironment, token, tailToken) {
 	const isolatedHome = await mkdtemp(join(tmpdir(), "openforge-pty-interactive-"));
 	let session;
 	let heartbeat;
@@ -203,6 +215,7 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 		let output = "";
 		let tokenEventIndex = -1;
 		let tokenAtMs = 0;
+		let tailEventIndex = -1;
 		let exitEventIndex = -1;
 		let exitCode = null;
 		let dataEvents = 0;
@@ -216,6 +229,8 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 					tokenEventIndex = events.length - 1;
 					tokenAtMs = performance.now() - commandStartedAtMs;
 				}
+				if (tailEventIndex === -1 && normalizedTokenCount(output, tailToken) > 0)
+					tailEventIndex = events.length - 1;
 				return;
 			}
 			if (event.kind === "exit") {
@@ -224,12 +239,17 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 			}
 		});
 		heartbeat = startHeartbeat();
-		const plan = interactiveInputPlan(shellFamily(shell.file), token);
+		const plan = interactiveInputPlan(shellFamily(shell.file), token, tailToken);
 		assert.ok(!plan.commandInput.includes(token), "input echo must not contain the complete token");
+		assert.ok(
+			!plan.commandInput.includes(tailToken) && !plan.tailInput.includes(tailToken),
+			"input echo must not contain the complete tail token",
+		);
 		commandStartedAtMs = performance.now();
 		session.write(plan.commandInput);
 		await waitFor(() => tokenEventIndex !== -1, "interactive shell token");
 		const exitStartedAt = performance.now();
+		session.write(plan.tailInput);
 		session.write(plan.exitInput);
 		await waitFor(() => exitEventIndex !== -1, "interactive shell exit");
 		const exitMs = performance.now() - exitStartedAt;
@@ -241,6 +261,7 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 			dataEvents,
 			rawDataEvents: raw.dataEvents,
 			tokenEventIndex,
+			tailEventIndex,
 			exitEventIndex,
 			exitCode,
 			events,
@@ -263,6 +284,7 @@ export async function runBenchmark(options) {
 	const shell = resolveTerminalShell();
 	const family = shellFamily(shell.file);
 	const token = options.holdout ? HOLDOUT_TOKEN : DEFAULT_TOKEN;
+	const tailToken = tailTokenFor(token);
 	const ptyModule = loadNodePty();
 	const terminalEnvironment = benchmarkTerminalEnvironment(createTerminalEnvironment);
 	const tokenTimes = [];
@@ -273,11 +295,20 @@ export async function runBenchmark(options) {
 	const heartbeatMaxes = [];
 	let sample;
 	for (let index = 0; index < options.rounds; index += 1) {
-		sample = await measureInteractiveRound(TerminalSession, ptyModule, shell, terminalEnvironment, token);
+		sample = await measureInteractiveRound(TerminalSession, ptyModule, shell, terminalEnvironment, token, tailToken);
 		assert.equal(normalizedTokenCount(sample.output, token), 1, "interactive token must appear exactly once");
+		assert.equal(
+			normalizedTokenCount(sample.output, tailToken),
+			1,
+			"interactive tail token must appear exactly once",
+		);
 		assert.ok(
 			sample.tokenEventIndex !== -1 && sample.exitEventIndex > sample.tokenEventIndex,
 			"token output must arrive before the exit event",
+		);
+		assert.ok(
+			sample.tailEventIndex !== -1 && sample.exitEventIndex > sample.tailEventIndex,
+			"tail output must arrive before the exit event",
 		);
 		assert.equal(sample.exitCode, 0, "interactive shell must exit successfully");
 		tokenTimes.push(sample.tokenAtMs);
@@ -288,7 +319,14 @@ export async function runBenchmark(options) {
 		heartbeatMaxes.push(sample.heartbeatDelayMaxMs);
 	}
 	return {
-		correctness: { ok: true, tokenExactlyOnce: true, outputBeforeExit: true, exitCodeZero: true },
+		correctness: {
+			ok: true,
+			tokenExactlyOnce: true,
+			tailExactlyOnce: true,
+			outputBeforeExit: true,
+			tailBeforeExit: true,
+			exitCodeZero: true,
+		},
 		machine: {
 			platform: process.platform,
 			osRelease: release(),
@@ -305,6 +343,7 @@ export async function runBenchmark(options) {
 			rows: PTY_ROWS,
 			shellArgs: [...shell.args],
 			tokenLength: token.length,
+			tailTokenLength: tailToken.length,
 			rounds: options.rounds,
 			holdout: options.holdout,
 		},
