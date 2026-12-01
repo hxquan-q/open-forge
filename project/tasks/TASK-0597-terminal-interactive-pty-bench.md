@@ -1,7 +1,7 @@
 ---
 id: TASK-0597
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: scripts/perf
 requirement: []
@@ -51,5 +51,5 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：待交付。
+- 实际修改与验证：新增 `terminal-pty-interactive.bench.mjs`，用生产 shell 解析与终端环境构造函数启动真实交互 shell（额外剔除明显凭据变量），经 `TerminalSession` 写入按 POSIX/fish/PowerShell/cmd 分族的变量拼接命令与 `exit`，验证完整 token 恰好一次、输出先于退出、exitCode 为 0，并报告启动后 token 端到端延迟、退出延迟、raw/session 事件数与心跳；导出 flood benchmark 的 node-pty helper 复用，不新增依赖。真实 macOS `/bin/zsh -l` 3 轮 verdict ok，startupToken median 36.40ms、exit median 4.17ms、session events 5、raw events 28、heartbeat max 0.90ms；holdout 1 轮通过。定向 12/12、影响面 987/987、quick gate 与完整 `bun run check` 通过。
 - 发布：未授权。
