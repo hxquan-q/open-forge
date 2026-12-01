@@ -1,0 +1,56 @@
+---
+id: TASK-0599
+type: task
+status: in_progress
+priority: P1
+owner: packages/coding-agent
+requirement: []
+source: user-request
+related_requirement: [REQ-0002]
+related_plan: []
+related_tasks: [TASK-0584]
+related_issues: []
+related_bugs: []
+execution: serial
+branch: task/TASK-0599-custom-provider-credential-error
+worktree: 主工作区串行
+base_commit: e56bc6702
+read_paths:
+  - AGENTS.md
+  - packages/coding-agent/AGENTS.md
+  - packages/coding-agent/src/models/model-runtime.ts
+  - packages/coding-agent/src/models/configuration/local-model-config.ts
+  - packages/coding-agent/src/models/configuration/model-config-schema.ts
+  - packages/coding-agent/test/model-registry.test.ts
+write_paths:
+  - packages/coding-agent/src/models/model-runtime.ts
+  - packages/coding-agent/src/models/configuration/local-model-config.ts
+  - packages/coding-agent/src/models/configuration/model-config-schema.ts
+  - packages/coding-agent/test/model-registry.test.ts
+  - .github/release-notes/fragments/v0.1.6/task-0599-custom-provider-credential-ref.md
+  - project/tasks/TASK-0599-custom-provider-credential-ref.md
+  - project/tasks/README.md
+exclusive_paths: []
+depends_on: []
+conflicts_with: []
+integration_status: pending
+created: 2026-12-01
+updated: 2026-12-01
+---
+<!-- Copyright The Open Forge contributors. -->
+
+# 自定义 Provider 凭据引用缺失判定
+
+## 合同
+
+- 来源与目标：实机接管子会话验证时发现 Desktop 写入 `credentialRef` 后，直接 CLI 无法注入 safeStorage 凭据，却仍把自定义 provider 当本地免密服务并发送占位串，最终表现为远端 401，用户无法判断真正原因。
+- 输入 → 输出：自定义 provider 仅有 `credentialRef` 且运行时未注入凭据 → 模型不可用且凭据解析返回 undefined；运行时注入或 auth storage 已有 key → 正常可用。
+- 做 / 不做：只修 coding-agent 模型凭据判定与测试；不读取 safeStorage、不改变 env/cmd 外部引用既有 fallback、不改变无 apiKey/credentialRef 的本地免密 provider 行为。
+- Given / When / Then：给定 models.json provider 有 credentialRef 而无运行时 key → resolve/getApiKey → 不返回 `no-auth-needed-for-local-provider`；给定运行时 `setRuntimeApiKey` → 返回真实 key 且模型可用。
+- 保留：不改变 Provider 协议、模型列表合并和已有外部引用解析；不新增依赖。
+- 验证：model registry 定向测试、coding-agent 影响面、完整 check；必要时用隔离临时 agent 目录复核 CLI 不再发占位串。
+
+## 交付
+
+- 实际修改与验证：待实施。
+- 发布：未授权。
