@@ -29,6 +29,8 @@ write_paths:
   - packages/coding-agent/test/model-registry.test.ts
   - packages/coding-agent/src/models/model-contracts.ts
   - apps/cli-host/src/rpc/runtime-host/runtime-host.ts
+  - packages/coding-agent/src/bootstrap/coding-agent-bootstrap.ts
+  - packages/coding-agent/test/coding-agent-bootstrap.test.ts
   - .github/release-notes/fragments/v0.1.6/task-0599-custom-provider-credential-ref.md
   - project/tasks/TASK-0599-custom-provider-credential-ref.md
   - project/tasks/README.md

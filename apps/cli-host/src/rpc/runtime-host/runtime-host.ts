@@ -166,15 +166,16 @@ async function prepareRuntimeHost(
 		sessionId = migration.targetSessionId;
 	}
 
-	const customProviders = [...bootstrap.modelRegistry.getCustomProviders()];
-	if (
-		parsed.apiKey &&
-		!parsed.model &&
-		!parsed.models?.length &&
-		!bootstrap.settingsManager.getDefaultProvider() &&
-		customProviders.length === 1
-	) {
-		bootstrap.authStorage.setRuntimeApiKey(customProviders[0], parsed.apiKey);
+	if (parsed.apiKey) {
+		const customProviders = [...bootstrap.modelRegistry.getCustomProviders()];
+		const explicitProvider = parsed.provider
+			? (bootstrap.modelRegistry
+					.getAll()
+					.find((model) => model.provider.toLowerCase() === parsed.provider?.toLowerCase())?.provider ??
+				parsed.provider)
+			: undefined;
+		const provider = explicitProvider ?? (customProviders.length === 1 ? customProviders[0] : undefined);
+		if (provider) bootstrap.authStorage.setRuntimeApiKey(provider, parsed.apiKey);
 	}
 	const initial = await resolveCodingAgentInitialModel(bootstrap, {
 		includeUnavailableModelsForScope: parsed.apiKey !== undefined,
