@@ -100,13 +100,13 @@ export function probeNodePty() {
 	}
 }
 
-function loadNodePty() {
+export function loadNodePty() {
 	const probe = probeNodePty();
 	if (!probe.available) throw new Error(`node-pty unavailable: ${probe.reason}`);
 	return desktopRequire("@lydell/node-pty");
 }
 
-function nodePtyVersion() {
+export function nodePtyVersion() {
 	const packageJson = desktopRequire("@lydell/node-pty/package.json");
 	if (typeof packageJson.version !== "string" || packageJson.version.length === 0) {
 		throw new Error("@lydell/node-pty package version is unavailable");
@@ -122,7 +122,7 @@ function childEnvironment() {
 	return env;
 }
 
-function createPtyBackend(pty, raw) {
+export function createPtyBackend(pty, raw) {
 	return {
 		write(data) {
 			pty.write(data);

@@ -1,0 +1,298 @@
+// Copyright The Open Forge contributors.
+/**
+ * 真实交互 shell PTY 基准：使用生产 shell 解析/终端环境与 TerminalSession，
+ * 验证命令写入、变量拼接 token 输出、退出顺序和事件循环余量。
+ * 正确性 oracle 不计入计时。
+ */
+import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
+import { cpus, release, totalmem } from "node:os";
+import { performance } from "node:perf_hooks";
+import { tsImport } from "tsx/esm/api";
+import { isDirectRun } from "./direct-run.mjs";
+import { median } from "./terminal-output.bench.mjs";
+import {
+	createPtyBackend,
+	loadNodePty,
+	nodePtyVersion,
+	normalizeTerminalPayload,
+	probeNodePty,
+} from "./terminal-pty-flood.bench.mjs";
+
+const DEFAULT_TOKEN = "OPENFORGE_INTERACTIVE_SENTINEL";
+const HOLDOUT_TOKEN = "OPENFORGE_INTERACTIVE_HOLDOUT_SENTINEL";
+const TOKEN_SUFFIX = "_SENTINEL";
+const PTY_COLS = 120;
+const PTY_ROWS = 30;
+
+export function parseArgs(argv) {
+	const options = { rounds: 3, out: null, holdout: false, help: false };
+	for (let index = 0; index < argv.length; index += 1) {
+		const arg = argv[index];
+		if (arg === "--help") {
+			options.help = true;
+			continue;
+		}
+		const equalsIndex = arg.indexOf("=");
+		const [flag, inline] =
+			equalsIndex === -1 ? [arg, undefined] : [arg.slice(0, equalsIndex), arg.slice(equalsIndex + 1)];
+		const readValue = () => {
+			if (inline !== undefined) return inline;
+			index += 1;
+			if (index >= argv.length || argv[index].startsWith("--")) throw new Error(`${flag} requires a value`);
+			return argv[index];
+		};
+		if (flag === "--out") {
+			options.out = readValue();
+			continue;
+		}
+		if (flag === "--holdout") {
+			options.holdout = true;
+			continue;
+		}
+		if (flag !== "--rounds") throw new Error(`unknown argument: ${arg}`);
+		const value = Number(readValue());
+		if (!Number.isInteger(value) || value < 1) throw new Error("--rounds must be a positive integer");
+		options.rounds = value;
+	}
+	return options;
+}
+
+function shellFileName(file) {
+	const separator = Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\"));
+	return (separator === -1 ? file : file.slice(separator + 1)).toLowerCase();
+}
+
+export function shellFamily(file) {
+	const name = shellFileName(file);
+	if (["pwsh", "pwsh.exe", "powershell", "powershell.exe"].includes(name)) return "powershell";
+	if (name === "cmd.exe" || name === "cmd") return "cmd";
+	return "posix";
+}
+
+function splitToken(token) {
+	if (!/^[A-Z0-9_]+$/.test(token) || !token.endsWith(TOKEN_SUFFIX) || token.length <= TOKEN_SUFFIX.length) {
+		throw new Error("interactive token must be an uppercase shell-safe token ending in _SENTINEL");
+	}
+	return [token.slice(0, -TOKEN_SUFFIX.length), TOKEN_SUFFIX];
+}
+
+/**
+ * 生成不会在输入 echo 中出现完整 token 的命令：shell 变量片段在源码里分开，
+ * 只有执行后的 stdout 拼成完整 token。cmd 必须逐行写入，避免同一行提前展开百分号变量。
+ */
+export function interactiveInputPlan(family, token) {
+	const [left, right] = splitToken(token);
+	if (family === "powershell") {
+		return {
+			commandInput: `$of_a='${left}';$of_b='${right}';Write-Output ($of_a+$of_b)\r`,
+			exitInput: "exit\r",
+		};
+	}
+	if (family === "cmd") {
+		return {
+			commandInput: `set of_a=${left}\rset of_b=${right}\recho %of_a%%of_b%\r`,
+			exitInput: "exit\r",
+		};
+	}
+	return {
+		commandInput: `of_a='${left}'; of_b='${right}'; printf '%s%s\\n' "$of_a" "$of_b"\r`,
+		exitInput: "exit\r",
+	};
+}
+
+export function countOccurrences(value, needle) {
+	if (!needle) return 0;
+	let count = 0;
+	let offset = 0;
+	while (true) {
+		const index = value.indexOf(needle, offset);
+		if (index === -1) return count;
+		count += 1;
+		offset = index + needle.length;
+	}
+}
+
+export function normalizedTokenCount(output, token) {
+	return countOccurrences(normalizeTerminalPayload(output), token);
+}
+
+function delay(ms) {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitFor(condition, label, timeoutMs = 8_000) {
+	const startedAt = performance.now();
+	while (!condition()) {
+		if (performance.now() - startedAt > timeoutMs) throw new Error(`timed out waiting for ${label}`);
+		await delay(1);
+	}
+}
+
+function startHeartbeat(intervalMs = 5) {
+	let running = true;
+	let maxDelayMs = 0;
+	const delays = [];
+	let expected = performance.now() + intervalMs;
+	const timer = setInterval(() => {
+		const now = performance.now();
+		const delayMs = Math.max(0, now - expected);
+		delays.push(delayMs);
+		maxDelayMs = Math.max(maxDelayMs, delayMs);
+		expected = now + intervalMs;
+	}, intervalMs);
+	return {
+		stop() {
+			if (!running) return { heartbeatDelayMedianMs: 0, heartbeatDelayMaxMs: 0 };
+			running = false;
+			clearInterval(timer);
+			return { heartbeatDelayMedianMs: median(delays), heartbeatDelayMaxMs: maxDelayMs };
+		},
+	};
+}
+
+async function measureInteractiveRound(TerminalSession, ptyModule, shell, terminalEnvironment, token) {
+	const spawned = ptyModule.spawn(shell.file, [...shell.args], {
+		cwd: process.cwd(),
+		cols: PTY_COLS,
+		rows: PTY_ROWS,
+		env: terminalEnvironment,
+		name: "xterm-256color",
+	});
+	const raw = { dataEvents: 0, dataBytes: 0, chunks: [] };
+	const backend = createPtyBackend(spawned, raw);
+	const session = new TerminalSession({ id: "pty-interactive-bench", backend, backendKind: "local" });
+	const events = [];
+	let output = "";
+	let tokenEventIndex = -1;
+	let tokenAtMs = 0;
+	let exitEventIndex = -1;
+	let exitCode = null;
+	let dataEvents = 0;
+	const startedAt = performance.now();
+	session.subscribe((event) => {
+		events.push(event.kind);
+		if (event.kind === "data") {
+			dataEvents += 1;
+			output += event.data;
+			if (tokenEventIndex === -1 && normalizedTokenCount(output, token) > 0) {
+				tokenEventIndex = events.length - 1;
+				tokenAtMs = performance.now() - startedAt;
+			}
+			return;
+		}
+		if (event.kind === "exit") {
+			exitEventIndex = events.length - 1;
+			exitCode = event.exitCode;
+		}
+	});
+	const heartbeat = startHeartbeat();
+	try {
+		const plan = interactiveInputPlan(shellFamily(shell.file), token);
+		assert.ok(!plan.commandInput.includes(token), "input echo must not contain the complete token");
+		session.write(plan.commandInput);
+		await waitFor(() => tokenEventIndex !== -1, "interactive shell token");
+		const exitStartedAt = performance.now();
+		session.write(plan.exitInput);
+		await waitFor(() => exitEventIndex !== -1, "interactive shell exit");
+		const exitMs = performance.now() - exitStartedAt;
+		const heartbeatMetrics = heartbeat.stop();
+		return {
+			output,
+			tokenAtMs,
+			exitMs,
+			dataEvents,
+			tokenEventIndex,
+			exitEventIndex,
+			exitCode,
+			events,
+			...heartbeatMetrics,
+		};
+	} finally {
+		heartbeat.stop();
+		session.dispose();
+	}
+}
+
+export async function runBenchmark(options) {
+	const probe = probeNodePty();
+	if (!probe.available) throw new Error(`node-pty unavailable: ${probe.reason}`);
+	const [{ TerminalSession }, { createTerminalEnvironment, resolveTerminalShell }] = await Promise.all([
+		tsImport("../../apps/desktop/src/main/terminal/terminal-session.ts", import.meta.url),
+		tsImport("../../apps/desktop/src/main/terminal/resolve-terminal-shell.ts", import.meta.url),
+	]);
+	const shell = resolveTerminalShell();
+	const family = shellFamily(shell.file);
+	const token = options.holdout ? HOLDOUT_TOKEN : DEFAULT_TOKEN;
+	const ptyModule = loadNodePty();
+	const terminalEnvironment = createTerminalEnvironment({ PATH: process.env.PATH ?? "" });
+	const tokenTimes = [];
+	const exitTimes = [];
+	const dataEventCounts = [];
+	const heartbeatMedians = [];
+	const heartbeatMaxes = [];
+	let sample;
+	for (let index = 0; index < options.rounds; index += 1) {
+		sample = await measureInteractiveRound(TerminalSession, ptyModule, shell, terminalEnvironment, token);
+		assert.equal(normalizedTokenCount(sample.output, token), 1, "interactive token must appear exactly once");
+		assert.ok(
+			sample.tokenEventIndex !== -1 && sample.exitEventIndex > sample.tokenEventIndex,
+			"token output must arrive before the exit event",
+		);
+		assert.equal(sample.exitCode, 0, "interactive shell must exit successfully");
+		tokenTimes.push(sample.tokenAtMs);
+		exitTimes.push(sample.exitMs);
+		dataEventCounts.push(sample.dataEvents);
+		heartbeatMedians.push(sample.heartbeatDelayMedianMs);
+		heartbeatMaxes.push(sample.heartbeatDelayMaxMs);
+	}
+	return {
+		correctness: { ok: true, tokenExactlyOnce: true, outputBeforeExit: true, exitCodeZero: true },
+		machine: {
+			platform: process.platform,
+			osRelease: release(),
+			arch: process.arch,
+			cpuModel: cpus()[0]?.model || "unknown",
+			logicalCpuCount: cpus().length,
+			totalMemoryBytes: totalmem(),
+		},
+		tools: { runtime: `node ${process.version}`, nodePty: `@lydell/node-pty ${nodePtyVersion()}` },
+		fixture: {
+			shell: shell.file,
+			shellFamily: family,
+			cols: PTY_COLS,
+			rows: PTY_ROWS,
+			tokenLength: token.length,
+			rounds: options.rounds,
+			holdout: options.holdout,
+		},
+		metrics: {
+			tokenMedianMs: median(tokenTimes),
+			exitMedianMs: median(exitTimes),
+			dataEventCountMedian: median(dataEventCounts),
+			heartbeatDelayMedianMs: median(heartbeatMedians),
+			heartbeatDelayMaxMs: Math.max(...heartbeatMaxes),
+		},
+		verdict: "ok",
+	};
+}
+
+function usage() {
+	return "node scripts/perf/terminal-pty-interactive.bench.mjs [--rounds 3] [--holdout] [--out file]";
+}
+
+if (isDirectRun(import.meta.url)) {
+	try {
+		const options = parseArgs(process.argv.slice(2));
+		if (options.help) {
+			console.log(usage());
+			process.exit(0);
+		}
+		const result = await runBenchmark(options);
+		if (options.out) await writeFile(options.out, `${JSON.stringify(result, null, 2)}\n`, "utf8");
+		console.log(`METRIC terminal-pty-interactive ${JSON.stringify(result)}`);
+	} catch (error) {
+		console.error(error instanceof Error ? error.message : error);
+		process.exit(1);
+	}
+}

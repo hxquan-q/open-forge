@@ -152,6 +152,14 @@ node scripts/perf/terminal-pty-flood.bench.mjs --holdout
 
 核心结果：`drainMedianMs`、`rawPtyDataEventCountMedian`、`sessionDataEventCountMedian`、`sessionVsRawEventRatio`、`writeToSessionCompressionRatio`、`heartbeatDelayMedianMs/MaxMs`。正确性要求子进程 exitCode 为 0、输出都在退出事件前送达、session 事件数不超过 raw PTY 事件数、replay 与按真实 raw chunk 模拟的 ring buffer 完全一致；子进程把每个 fixture chunk 写成短于 120 列 PTY 宽度的一行，避免终端自动换行在原始流中引入“重印边界字符+控制序列”的屏幕语义；fixture filler 使用无连续重复字符的循环字母表，避免终端 repeat-character 压缩干扰线性传输 oracle；所有平台先用成熟库 `strip-ansi` 与可打印字符过滤规范化 ConPTY/终端控制序列和行分隔符，再要求 fixture payload/hash 精确匹配；额外重复、缺字或乱序都会失败。`--holdout` 改变块数与块长，用于避免按固定夹具调参。
 
+## Terminal 交互 shell PTY 基准
+
+`terminal-pty-interactive.bench.mjs` 用生产 shell 解析与终端环境启动真实交互 shell，经过 `TerminalSession` 写入变量拼接命令和 `exit`，测量完整 token 输出延迟、退出延迟、输出/退出顺序、exitCode 与事件循环心跳。输入 echo 不含完整 token；规范化输出必须恰好包含一次，否则非零退出。它覆盖交互 shell 边界，但不覆盖 renderer IPC 或 xterm 渲染。
+
+```sh
+node scripts/perf/terminal-pty-interactive.bench.mjs --out /tmp/terminal-pty-interactive.json
+node scripts/perf/terminal-pty-interactive.bench.mjs --holdout
+```
 
 `terminal-session-compare.mjs` 比较两份 fanout 或真实 PTY 报告，要求报告类型、机器、运行时/工具版本与夹具形状一致；fanout 比较 `emitMedianMs`、`drainMedianMs`、`dataEventCountMedian`，真实 PTY 比较 `drainMedianMs`、`sessionDataEventCountMedian`，输出 `stable` / `improved` / `regression`。默认容差 25%，回归默认非零退出，`--report-only` 只生成报告；raw PTY 分块数只作上下文，不作为生产实现好坏指标。
 
