@@ -5,8 +5,9 @@
  * 正确性 oracle 不计入计时。
  */
 import assert from "node:assert/strict";
-import { writeFile } from "node:fs/promises";
-import { cpus, release, totalmem } from "node:os";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cpus, release, tmpdir, totalmem } from "node:os";
+import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { tsImport } from "tsx/esm/api";
 import { isDirectRun } from "./direct-run.mjs";
@@ -169,43 +170,53 @@ export function benchmarkTerminalEnvironment(createTerminalEnvironment) {
 	return environment;
 }
 
+/** 交互 shell 会按 HOME/HISTFILE 写历史；benchmark 使用一次性 HOME，并显式摘掉历史文件配置。 */
+export function isolateInteractiveEnvironment(environment, home) {
+	const isolated = { ...environment, HOME: home };
+	for (const key of ["HISTFILE", "HISTFILESIZE", "SAVEHIST"]) delete isolated[key];
+	return isolated;
+}
+
 async function measureInteractiveRound(TerminalSession, ptyModule, shell, terminalEnvironment, token) {
-	const spawned = ptyModule.spawn(shell.file, [...shell.args], {
-		cwd: process.cwd(),
-		cols: PTY_COLS,
-		rows: PTY_ROWS,
-		env: terminalEnvironment,
-		name: "xterm-256color",
-	});
-	const raw = { dataEvents: 0, dataBytes: 0, chunks: [] };
-	const backend = createPtyBackend(spawned, raw);
-	const session = new TerminalSession({ id: "pty-interactive-bench", backend, backendKind: "local" });
-	const events = [];
-	let output = "";
-	let tokenEventIndex = -1;
-	let tokenAtMs = 0;
-	let exitEventIndex = -1;
-	let exitCode = null;
-	let dataEvents = 0;
-	let commandStartedAtMs = 0;
-	session.subscribe((event) => {
-		events.push(event.kind);
-		if (event.kind === "data") {
-			dataEvents += 1;
-			output += event.data;
-			if (tokenEventIndex === -1 && normalizedTokenCount(output, token) > 0) {
-				tokenEventIndex = events.length - 1;
-				tokenAtMs = performance.now() - commandStartedAtMs;
-			}
-			return;
-		}
-		if (event.kind === "exit") {
-			exitEventIndex = events.length - 1;
-			exitCode = event.exitCode;
-		}
-	});
-	const heartbeat = startHeartbeat();
+	const isolatedHome = await mkdtemp(join(tmpdir(), "openforge-pty-interactive-"));
+	let session;
+	let heartbeat;
 	try {
+		const spawned = ptyModule.spawn(shell.file, [...shell.args], {
+			cwd: process.cwd(),
+			cols: PTY_COLS,
+			rows: PTY_ROWS,
+			env: isolateInteractiveEnvironment(terminalEnvironment, isolatedHome),
+			name: "xterm-256color",
+		});
+		const raw = { dataEvents: 0, dataBytes: 0, chunks: [] };
+		const backend = createPtyBackend(spawned, raw);
+		session = new TerminalSession({ id: "pty-interactive-bench", backend, backendKind: "local" });
+		const events = [];
+		let output = "";
+		let tokenEventIndex = -1;
+		let tokenAtMs = 0;
+		let exitEventIndex = -1;
+		let exitCode = null;
+		let dataEvents = 0;
+		let commandStartedAtMs = 0;
+		session.subscribe((event) => {
+			events.push(event.kind);
+			if (event.kind === "data") {
+				dataEvents += 1;
+				output += event.data;
+				if (tokenEventIndex === -1 && normalizedTokenCount(output, token) > 0) {
+					tokenEventIndex = events.length - 1;
+					tokenAtMs = performance.now() - commandStartedAtMs;
+				}
+				return;
+			}
+			if (event.kind === "exit") {
+				exitEventIndex = events.length - 1;
+				exitCode = event.exitCode;
+			}
+		});
+		heartbeat = startHeartbeat();
 		const plan = interactiveInputPlan(shellFamily(shell.file), token);
 		assert.ok(!plan.commandInput.includes(token), "input echo must not contain the complete token");
 		commandStartedAtMs = performance.now();
@@ -229,8 +240,9 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 			...heartbeatMetrics,
 		};
 	} finally {
-		heartbeat.stop();
-		session.dispose();
+		heartbeat?.stop();
+		session?.dispose();
+		await rm(isolatedHome, { recursive: true, force: true });
 	}
 }
 

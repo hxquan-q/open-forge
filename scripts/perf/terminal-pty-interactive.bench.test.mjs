@@ -4,6 +4,7 @@ import {
 	benchmarkTerminalEnvironment,
 	countOccurrences,
 	interactiveInputPlan,
+	isolateInteractiveEnvironment,
 	normalizedTokenCount,
 	parseArgs,
 	shellFamily,
@@ -71,5 +72,13 @@ describe("terminal-pty-interactive benchmark", () => {
 			SSH_AUTH_SOCK: "/tmp/agent.sock",
 		}));
 		expect(environment).toEqual({ PATH: "/bin", HOME: "/tmp/home" });
+	});
+
+	it("isolates shell history inside a disposable HOME", () => {
+		const environment = isolateInteractiveEnvironment(
+			{ PATH: "/bin", HOME: "/Users/real", HISTFILE: "/Users/real/.bash_history", SAVEHIST: "1000" },
+			"/tmp/disposable-home",
+		);
+		expect(environment).toEqual({ PATH: "/bin", HOME: "/tmp/disposable-home" });
 	});
 });
