@@ -325,6 +325,9 @@ func (s *Server) procKill(p taskIDParams) (any, *protocol.Error) {
 		}
 		if processGroupAlive(meta.Pid) {
 			_ = syscall.Kill(-meta.Pid, syscall.SIGKILL)
+			for i := 0; i < 10 && processGroupAlive(meta.Pid); i++ {
+				time.Sleep(50 * time.Millisecond)
+			}
 		}
 	}
 	return s.statusOf(meta), nil
