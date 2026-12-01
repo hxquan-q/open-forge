@@ -81,9 +81,9 @@ function cliKeySelectionCatalog(
 	const customProviders = [...modelRegistry.getCustomProviders()];
 	const soleCustomProvider = !explicitProvider && customProviders.length === 1 ? customProviders[0] : undefined;
 	if (!explicitProvider && !soleCustomProvider) return modelRegistry;
-	const baseAvailable = modelRegistry.getAvailable();
 	const getAvailable = () => {
 		if (explicitProvider) return all.filter((model) => model.provider === explicitProvider);
+		const baseAvailable = modelRegistry.getAvailable();
 		const additions = all.filter(
 			(model) => model.provider === soleCustomProvider && !baseAvailable.some((entry) => entry === model),
 		);
