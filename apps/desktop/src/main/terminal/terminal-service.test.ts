@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it, vi } from "vitest";
 import type { TerminalEvent } from "../../shared/terminal-ipc.js";
 import type { TerminalBackend, TerminalBackendFactory, TerminalExitEvent } from "./terminal-backend.js";
@@ -106,19 +107,96 @@ describe("TerminalSession", () => {
 	}
 
 	it("把输出同时汇进缓冲和订阅者，新订阅者先拿到快照", () => {
-		const backend = new FakeBackend();
-		const target = session(backend);
-		backend.emitData("first\n");
+		vi.useFakeTimers();
+		try {
+			const backend = new FakeBackend();
+			const target = session(backend);
+			backend.emitData("first\n");
 
-		const seen: TerminalEvent[] = [];
-		const unsubscribe = target.subscribe((event) => seen.push(event));
-		backend.emitData("second\n");
+			const seen: TerminalEvent[] = [];
+			const unsubscribe = target.subscribe((event) => seen.push(event));
+			backend.emitData("second\n");
+			vi.advanceTimersByTime(8);
 
-		expect(target.replay().data).toBe("first\nsecond\n");
-		expect(seen).toContainEqual({ kind: "data", data: "second\n" });
-		// 订阅之前的输出只从快照里来，不会被重复推一遍。
-		expect(seen.filter((event) => event.kind === "data")).toHaveLength(1);
-		unsubscribe();
+			expect(target.replay().data).toBe("first\nsecond\n");
+			expect(seen).toContainEqual({ kind: "data", data: "second\n" });
+			// 订阅之前的输出只从快照里来，不会被重复推一遍。
+			expect(seen.filter((event) => event.kind === "data")).toHaveLength(1);
+			unsubscribe();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("短时间窗口内的连续小块保序合批", () => {
+		vi.useFakeTimers();
+		try {
+			const backend = new FakeBackend();
+			const target = session(backend);
+			const seen: TerminalEvent[] = [];
+			target.subscribe((event) => seen.push(event));
+
+			backend.emitData("a");
+			backend.emitData("b");
+			backend.emitData("c");
+
+			expect(seen.filter((event) => event.kind === "data")).toEqual([{ kind: "data", data: "a" }]);
+			vi.advanceTimersByTime(8);
+			expect(seen.filter((event) => event.kind === "data")).toEqual([
+				{ kind: "data", data: "a" },
+				{ kind: "data", data: "bc" },
+			]);
+			expect(target.replay().data).toBe("abc");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("进程退出前先补发未合批输出", () => {
+		vi.useFakeTimers();
+		try {
+			const backend = new FakeBackend();
+			const target = session(backend);
+			const seen: TerminalEvent[] = [];
+			target.subscribe((event) => seen.push(event));
+
+			backend.emitData("first");
+			backend.emitData("tail");
+			backend.emitExit({ exitCode: 0 });
+
+			const dataEvents = seen.filter((event) => event.kind === "data");
+			expect(dataEvents).toEqual([
+				{ kind: "data", data: "first" },
+				{ kind: "data", data: "tail" },
+			]);
+			const eventKinds = seen.map((event) => event.kind);
+			expect(eventKinds.indexOf("exit")).toBeGreaterThan(eventKinds.lastIndexOf("data"));
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("达到单批上限时立即 flush，避免洪水在窗口内无界积累", () => {
+		vi.useFakeTimers();
+		try {
+			const backend = new FakeBackend();
+			const target = session(backend);
+			const seen: TerminalEvent[] = [];
+			target.subscribe((event) => seen.push(event));
+			const left = "x".repeat(32 * 1024);
+			const right = "y".repeat(32 * 1024);
+
+			backend.emitData("first");
+			backend.emitData(left);
+			backend.emitData(right);
+
+			expect(seen.filter((event) => event.kind === "data")).toEqual([
+				{ kind: "data", data: "first" },
+				{ kind: "data", data: left + right },
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("忙/闲只在跨越时发事件，不逐帧广播", () => {
