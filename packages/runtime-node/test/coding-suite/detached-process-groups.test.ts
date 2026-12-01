@@ -129,7 +129,7 @@ describe.runIf(posix)("processes a command leaves running", () => {
 			sessionId: "session-1",
 			turnId: "turn-1",
 			toolCallId: "tool-call-1",
-			input: { command: "sleep 30 > /dev/null 2>&1 &", timeout: 5 },
+			input: { command: "sleep 30 > /dev/null 2>&1 &", timeout: 0.4 },
 			signal: new AbortController().signal,
 		});
 

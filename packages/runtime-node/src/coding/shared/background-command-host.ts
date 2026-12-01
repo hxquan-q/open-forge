@@ -33,6 +33,8 @@ export interface SpawnBackgroundCommandProcessOptions {
 	readonly onOutput: (text: string) => void;
 	readonly onExit: (exitCode: number | undefined) => void;
 	readonly onError: (error: Error) => void;
+	/** Called when the command shell itself exits, before any post-exit adoption/finalization work. */
+	readonly onShellExit?: () => void;
 	/** Called right before `onExit` when processes of the command outlived the shell. */
 	readonly onDetached?: (group: DetachedProcessGroup) => void;
 }

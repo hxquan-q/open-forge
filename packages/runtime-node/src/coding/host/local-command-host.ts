@@ -238,6 +238,7 @@ function createBackgroundProcessOperations(
 			child.stderr?.on("data", onData);
 			child.once("exit", (exitCode) => {
 				shellExitCode = exitCode;
+				request.onShellExit?.();
 				beginDetachedProbe();
 				exitFlushHandle = scheduleProcessExitFlushFallback(() => {
 					if (detachedState === "pending" && child.pid !== undefined)

@@ -75,11 +75,15 @@ export function createBackgroundCommandToolExecutor(options: BackgroundCommandEx
 				toolCallId: request.toolCallId,
 				notifyOnlyIfPromoted: true,
 			});
+			let shellExited = false;
 			const unsubscribe = subscribeToTaskUpdates(
 				options.backgroundService,
 				task.id,
 				pathCorrections,
 				request.onUpdate,
+				() => {
+					shellExited = true;
+				},
 			);
 
 			const hardTimeoutSec =
@@ -93,7 +97,7 @@ export function createBackgroundCommandToolExecutor(options: BackgroundCommandEx
 
 			try {
 				let waitResult: { readonly stillRunning: boolean; readonly snapshot: BackgroundCommandSnapshot };
-				let timedOut = false;
+				let timedOutBeforeShellExit = false;
 				if (hardTimeoutSec === undefined) {
 					waitResult = await waitForEnd;
 				} else {
@@ -104,8 +108,8 @@ export function createBackgroundCommandToolExecutor(options: BackgroundCommandEx
 						}),
 					]);
 					if (raced.type === "timeout") {
-						timedOut = true;
-						options.backgroundService.stop(task.id);
+						timedOutBeforeShellExit = !shellExited;
+						if (timedOutBeforeShellExit) options.backgroundService.stop(task.id);
 						waitResult = await waitForEnd;
 					} else {
 						waitResult = raced.value;
@@ -118,7 +122,7 @@ export function createBackgroundCommandToolExecutor(options: BackgroundCommandEx
 					protectedDirectories,
 				);
 				const snapshot = waitResult.snapshot;
-				if (timedOut && hardTimeoutSec !== undefined) {
+				if (timedOutBeforeShellExit && hardTimeoutSec !== undefined) {
 					throw createHardTimeoutError(
 						options.backgroundService.readOutput(snapshot.id, { fromStart: true, advanceCursor: false }),
 						hardTimeoutSec,
@@ -154,10 +158,15 @@ function subscribeToTaskUpdates(
 	taskId: string,
 	pathCorrections: readonly PathLiteralCorrection[],
 	onUpdate: ((result: RuntimeToolResult) => void) | undefined,
+	onShellExited?: () => void,
 ): () => void {
 	return service.subscribe((event) => {
-		if (event.type === "tasks_cleared" || !onUpdate || event.task.id !== taskId) return;
-		if (event.type !== "task_output" && event.type !== "task_ended") return;
+		if (event.type === "tasks_cleared" || event.task.id !== taskId) return;
+		if (event.type === "task_shell_exited") {
+			onShellExited?.();
+			return;
+		}
+		if (!onUpdate || (event.type !== "task_output" && event.type !== "task_ended")) return;
 		const truncation = truncateTail(event.task.tail || "");
 		onUpdate({
 			content: [{ type: "text", text: truncation.content || "" }],

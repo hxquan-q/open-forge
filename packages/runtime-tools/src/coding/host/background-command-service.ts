@@ -32,6 +32,7 @@ export interface BackgroundCommandSnapshot {
 
 export type BackgroundCommandEvent =
 	| { readonly type: "task_started"; readonly task: BackgroundCommandSnapshot }
+	| { readonly type: "task_shell_exited"; readonly task: BackgroundCommandSnapshot }
 	| { readonly type: "task_output"; readonly task: BackgroundCommandSnapshot }
 	| { readonly type: "task_ended"; readonly task: BackgroundCommandSnapshot }
 	| { readonly type: "tasks_cleared" };

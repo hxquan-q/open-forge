@@ -312,6 +312,10 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 					appendOutput(task, `\nFailed to spawn command: ${error.message}\n`);
 					finish(task, "failed", undefined);
 				},
+				onShellExit: () => {
+					if (!task) return;
+					emit({ type: "task_shell_exited", task: { ...task.snapshot } });
+				},
 				onDetached: (group) => {
 					if (task && !task.stopReason) adoptDetachedGroup(task, group);
 					else group.release();
