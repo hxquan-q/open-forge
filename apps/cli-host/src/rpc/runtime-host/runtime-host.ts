@@ -27,7 +27,6 @@ import {
 	createCliSessionAssembly,
 } from "./cli-session-assembly.js";
 import { createRpcRuntimeCapabilities } from "./rpc-runtime-capabilities.js";
-import { injectRuntimeApiKeyArgument } from "./runtime-api-key.js";
 import type {
 	CreateImRuntimeHostOptions,
 	PrepareRuntimeHostOptions,
@@ -167,14 +166,19 @@ async function prepareRuntimeHost(
 		sessionId = migration.targetSessionId;
 	}
 
-	injectRuntimeApiKeyArgument({
-		parsed,
-		models: bootstrap.modelRegistry.getAll(),
-		defaultProvider: bootstrap.settingsManager.getDefaultProvider(),
-		customProviders: [...bootstrap.modelRegistry.getCustomProviders()],
-		authStorage: bootstrap.authStorage,
+	const customProviders = [...bootstrap.modelRegistry.getCustomProviders()];
+	if (
+		parsed.apiKey &&
+		!parsed.model &&
+		!parsed.models?.length &&
+		!bootstrap.settingsManager.getDefaultProvider() &&
+		customProviders.length === 1
+	) {
+		bootstrap.authStorage.setRuntimeApiKey(customProviders[0], parsed.apiKey);
+	}
+	const initial = await resolveCodingAgentInitialModel(bootstrap, {
+		includeUnavailableModelsForScope: parsed.apiKey !== undefined,
 	});
-	const initial = await resolveCodingAgentInitialModel(bootstrap);
 	if (initial.warning) console.warn(initial.warning);
 	if (initial.error) throw new Error(initial.error);
 	if (!initial.model) throw new Error("No models available for Agent Runtime");

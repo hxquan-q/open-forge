@@ -70,6 +70,30 @@ describe("Coding Agent bootstrap", () => {
 			error: undefined,
 		});
 	});
+
+	it("resolves scoped models before credential injection when a CLI key override exists", async () => {
+		const settingsManager = createInMemorySettingsRuntime();
+		const authStorage = AuthStorage.inMemory();
+		const modelRegistry = createCodingAgentModelRuntime(authStorage, {
+			modelsJsonPath: "unused",
+			configFileSource: { exists: () => false, read: () => "" },
+			builtInModels: [plainModel],
+		});
+		const bootstrap = await createCodingAgentBootstrap({
+			args: ["--mode", "rpc", "--models", "test/plain-model"],
+			cwd: "/workspace",
+			agentDir: "/state",
+			settingsManager,
+			authStorage,
+			modelRegistry,
+			createResourceRuntime: () => emptyResourceRuntime(),
+		});
+
+		const initial = await resolveCodingAgentInitialModel(bootstrap, { includeUnavailableModelsForScope: true });
+
+		expect(initial.scopedModels[0]?.model).toMatchObject({ provider: "test", id: "plain-model" });
+		expect(initial.model).toMatchObject({ provider: "test", id: "plain-model" });
+	});
 });
 
 function emptyResourceRuntime(): SessionResourceRuntime {

@@ -129,11 +129,15 @@ export async function createCodingAgentBootstrap(options: CodingAgentBootstrapOp
 
 export async function resolveCodingAgentInitialModel(
 	bootstrap: CodingAgentBootstrap,
+	options: { readonly includeUnavailableModelsForScope?: boolean } = {},
 ): Promise<CodingAgentInitialModelResolution> {
 	const { parsed, modelRegistry, settingsManager } = bootstrap;
 	const modelPatterns = parsed.models ?? settingsManager.getEnabledModels();
+	const scopeCatalog = options.includeUnavailableModelsForScope
+		? { getAvailable: () => modelRegistry.getAll() }
+		: modelRegistry;
 	const scopedModels =
-		modelPatterns && modelPatterns.length > 0 ? await resolveModelScope(modelPatterns, modelRegistry) : [];
+		modelPatterns && modelPatterns.length > 0 ? await resolveModelScope(modelPatterns, scopeCatalog) : [];
 	let warning: string | undefined;
 	let error: string | undefined;
 	let model: Model<Api> | undefined;

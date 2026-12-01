@@ -28,9 +28,7 @@ write_paths:
   - packages/coding-agent/src/models/configuration/model-config-schema.ts
   - packages/coding-agent/test/model-registry.test.ts
   - packages/coding-agent/src/models/model-contracts.ts
-  - apps/cli-host/src/rpc/runtime-host/runtime-api-key.ts
   - apps/cli-host/src/rpc/runtime-host/runtime-host.ts
-  - apps/cli-host/test/runtime-api-key.test.ts
   - .github/release-notes/fragments/v0.1.6/task-0599-custom-provider-credential-ref.md
   - project/tasks/TASK-0599-custom-provider-credential-ref.md
   - project/tasks/README.md
@@ -56,5 +54,5 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：`models.json` schema 与本地模型配置现在保留 `credentialRef` 事实；ModelRuntime 对仅 credentialRef 且未注入 runtime/auth key 的 provider 不再返回本地免密占位串，也不把模型列入 available，注入 runtime key 后恢复可用。新增 2 个回归测试，既有 env/cmd 外部引用与本地免密 provider 行为保持通过。真实 CLI 隔离 agent 目录复核：Desktop 形态 credentialRef 配置现在明确失败为 `No credentials configured for provider: cpa-gateway`，不再发出占位串导致的远端 401；传入 `--api-key` 时同一配置可真实返回 `AGENT_OK`。Review 硬化补充：`--api-key` 在可用性过滤前按显式模型、默认 provider 或唯一自定义 provider 注入；空 credentialRef 按未配置忽略且不影响其他 provider。定向 47/47、runtime contract 139/139、coding-agent 影响面 222/222、完整 `bun run check` 通过。
+- 实际修改与验证：`models.json` schema 与本地模型配置现在保留 `credentialRef` 事实；ModelRuntime 对仅 credentialRef 且未注入 runtime/auth key 的 provider 不再返回本地免密占位串，也不把模型列入 available，注入 runtime key 后恢复可用。新增 2 个回归测试，既有 env/cmd 外部引用与本地免密 provider 行为保持通过。真实 CLI 隔离 agent 目录复核：Desktop 形态 credentialRef 配置现在明确失败为 `No credentials configured for provider: cpa-gateway`，不再发出占位串导致的远端 401；传入 `--api-key` 时同一配置可真实返回 `AGENT_OK`。Review 硬化补充：`--api-key`  scoped 模型先按用户指定模式解析再精确注入；无显式/默认/scoped 模型时仅唯一自定义 provider 可提前注入；空 credentialRef 按未配置忽略且不影响其他 provider。定向 bootstrap/runtime-host 19/19、runtime contract 139/139、coding-agent 影响面 222/222、完整 `bun run check` 通过。
 - 发布：未授权。
