@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it } from "vitest";
 import { OutputRingBuffer } from "./output-ring-buffer.js";
 
@@ -19,6 +20,31 @@ describe("OutputRingBuffer", () => {
 
 		expect(buffer.read()).toBe("bbbbbccccc");
 		expect(buffer.isTruncated()).toBe(true);
+	});
+
+	it("清空后可再次写入且不残留旧游标状态", () => {
+		const buffer = new OutputRingBuffer(6);
+		buffer.push("aaaa");
+		buffer.push("bbbb");
+		buffer.clear();
+
+		buffer.push("cc");
+		buffer.push("dd");
+
+		expect(buffer.read()).toBe("ccdd");
+		expect(buffer.isTruncated()).toBe(false);
+		expect(buffer.length).toBe(4);
+	});
+
+	it("持续小块洪水按顺序保留尾部窗口", () => {
+		const buffer = new OutputRingBuffer(16);
+		const chunks = Array.from({ length: 40 }, (_, index) => `${index % 10}${Math.floor(index / 10) % 10}`);
+
+		for (const chunk of chunks) buffer.push(chunk);
+
+		expect(buffer.read()).toBe(chunks.slice(-8).join(""));
+		expect(buffer.isTruncated()).toBe(true);
+		expect(buffer.length).toBe(16);
 	});
 
 	it("单块超过上限时保留它，不从中间切断字符", () => {

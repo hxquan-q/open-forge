@@ -111,6 +111,17 @@ node scripts/perf/desktop-resource-compare.mjs --baseline old.json --current new
 
 启动指标包括实际启动方法的 external/internal p50 与可用的 first-renderer p50；内存指标包括 idle 各进程类型和 total 的 working set p50、平台可用时的 total private bytes p50。`--sessions > 0` 采集的报告还会比较会话状态下的同类内存指标。进程计数不是性能指标：任一类型计数在同一报告多次运行间漂移，或两份报告计数不同，都说明进程负载不可比并拒绝比较。空进程类型的 zero-zero 内存指标不参与 verdict。启动耗时趋势默认容差 20%，可用 `--tolerance` 调整。POSIX 的 working set 包含共享页且受系统内存状态影响，内存趋势默认使用更宽的 50% 容差，可用 `--memory-tolerance` 调整；该容差只表示噪声容忍，不是性能承诺。回归默认退出 1，`--report-only` 只输出报告。
 
+## Terminal 输出洪水基准
+
+`terminal-output.bench.mjs` 借鉴 pi-desktop managed-process flood 的压测思路，用确定性小块输出洪水测量 Desktop 主进程 terminal 尾部 ring buffer 的 push/replay 成本。它不启动 PTY 或 Electron，只量化缓冲算法本身；正确性 oracle 校验尾部内容、截断标记与 clear 复位，失败直接非零退出。
+
+```sh
+node scripts/perf/terminal-output.bench.mjs --out /tmp/terminal-output.json
+node scripts/perf/terminal-output.bench.mjs --holdout
+```
+
+核心结果：`floodPushMedianMs`、`floodPushPerChunkMedianMs`、`replayMedianMs` 与夹具 `retainedCount/retainedLength`。`--holdout` 只改变块数与块长，用于避免按固定夹具调参；趋势比较应在同一机器与相同参数下进行。
+
 ## 会话历史增量读取基准
 
 `session-history.bench.mjs` 借鉴 pi-desktop `bench-sessions` 的大会话测量方式，针对 Open Forge native conversation 目录索引、整份解析、缓存命中与 append-only 增量读取输出机器可读 `METRIC` JSON。夹具生成和正确性 oracle 不计入计时；`--holdout` 只改变尺寸与载荷，用于避免按固定夹具调参。
