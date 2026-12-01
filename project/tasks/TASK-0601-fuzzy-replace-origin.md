@@ -11,7 +11,7 @@ related_plan: []
 related_tasks: [TASK-0600]
 related_issues: []
 related_bugs: []
-execution: serial
+execution: parallel
 branch: task/TASK-0601-fuzzy-replace-origin
 worktree: /Users/devin/repos/open-forge-wt/task-0601-fuzzy-replace-origin
 base_commit: 74d1e1534

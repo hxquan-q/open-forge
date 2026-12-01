@@ -9,6 +9,7 @@ import {
 	EDIT_TOOL_DESCRIPTION,
 	type EditOperations,
 	type EditPathPolicy,
+	type EditToolDetails,
 	type EditToolInput,
 	EditToolInputSchema,
 } from "../../../src/coding/index.js";
@@ -360,8 +361,9 @@ describe("runtime edit tool", () => {
 			const result = await run();
 
 			expect(readBack()).toBe(initial.replaceAll("say('hi')", "say('bye')"));
-			expect(result.details?.diff).not.toContain("-const before");
-			expect(result.details?.diff).not.toContain("-const after");
+			const details = result.details as EditToolDetails | undefined;
+			expect(details?.diff).not.toContain("-const before");
+			expect(details?.diff).not.toContain("-const after");
 		});
 
 		it("replaceAll covers the same exact and fuzzy occurrences counted by the uniqueness error", async () => {
