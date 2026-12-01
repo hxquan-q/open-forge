@@ -1,3 +1,4 @@
+// Copyright The Open Forge contributors.
 export const EDIT_TOOL_DESCRIPTION = [
 	"Edit a file surgically. Two modes — anchor mode (preferred) and exact-text mode.",
 	"",
