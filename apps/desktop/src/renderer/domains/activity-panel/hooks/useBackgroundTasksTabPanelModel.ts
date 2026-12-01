@@ -21,6 +21,15 @@ import { useActivityRuntimeIds } from "../registry/context";
 import { formatDuration, toBashItem } from "../services/background-task-items";
 import { collectRuntimeScoped } from "../services/runtime-scope";
 
+function runtimeActionId(runtimeId: string, itemId: string): string {
+	return JSON.stringify([runtimeId, itemId]);
+}
+
+interface RuntimeActionTarget {
+	readonly runtimeId: string;
+	readonly itemId: string;
+}
+
 function subagentStatusMeta(
 	status: SubagentTask["status"],
 	t: TFunction<"chat">,
@@ -183,10 +192,20 @@ export function useBackgroundTasksTabPanelModel(): BackgroundTasksTabPanelModel 
 	const bashTasks = useMemo(() => scopedBashTasks.map((row) => row.item), [scopedBashTasks]);
 	const subagents = useMemo(() => scopedSubagents.map((row) => row.item), [scopedSubagents]);
 	const mcpTasks = useMemo(() => scopedMcpTasks.map((row) => row.item), [scopedMcpTasks]);
-	const runtimeIdByItemId = useMemo(() => {
-		const map = new Map<string, string>();
-		for (const row of scopedBashTasks) map.set(`bash:${row.item.id}`, row.runtimeId);
-		for (const row of scopedSubagents) map.set(`subagent:${row.item.id}`, row.runtimeId);
+	const actionTargetByActionId = useMemo(() => {
+		const map = new Map<string, RuntimeActionTarget>();
+		for (const row of scopedBashTasks) {
+			map.set(`bash:${runtimeActionId(row.runtimeId, row.item.id)}`, {
+				runtimeId: row.runtimeId,
+				itemId: row.item.id,
+			});
+		}
+		for (const row of scopedSubagents) {
+			map.set(`subagent:${runtimeActionId(row.runtimeId, row.item.id)}`, {
+				runtimeId: row.runtimeId,
+				itemId: row.item.id,
+			});
+		}
 		return map;
 	}, [scopedBashTasks, scopedSubagents]);
 
@@ -224,32 +243,32 @@ export function useBackgroundTasksTabPanelModel(): BackgroundTasksTabPanelModel 
 				void window.vetta.session.cancelMcpTask(id);
 				return;
 			}
-			const runtimeId = runtimeIdByItemId.get(`${kind}:${id}`);
-			if (!runtimeId) return;
+			const target = actionTargetByActionId.get(`${kind}:${id}`);
+			if (!target) return;
 			if (kind === "bash") {
-				void window.vetta.session.killBackgroundTask(runtimeId, id);
+				void window.vetta.session.killBackgroundTask(target.runtimeId, target.itemId);
 			} else {
-				void window.vetta.session.interruptSubagent?.(runtimeId, id);
+				void window.vetta.session.interruptSubagent?.(target.runtimeId, target.itemId);
 			}
 		},
-		[runtimeIdByItemId],
+		[actionTargetByActionId],
 	);
 
 	const items = useMemo(() => {
-		const bashItems = bashTasks.map((task) => ({
-			sortAt: task.startedAt,
-			item: toBashItem(task, now, t),
+		const bashItems = scopedBashTasks.map((row) => ({
+			sortAt: row.item.startedAt,
+			item: { ...toBashItem(row.item, now, t), actionId: runtimeActionId(row.runtimeId, row.item.id) },
 		}));
-		const subItems = subagents.map((agent) => ({
-			sortAt: agent.startedAt,
-			item: toSubagentItem(agent, now, t),
+		const subItems = scopedSubagents.map((row) => ({
+			sortAt: row.item.startedAt,
+			item: { ...toSubagentItem(row.item, now, t), actionId: runtimeActionId(row.runtimeId, row.item.id) },
 		}));
 		const mcpItems = mcpTasks.map((task) => ({
 			sortAt: Date.parse(task.createdAt),
 			item: toMcpTaskItem(task, now, t),
 		}));
 		return [...bashItems, ...subItems, ...mcpItems].sort((a, b) => b.sortAt - a.sortAt).map((row) => row.item);
-	}, [bashTasks, subagents, mcpTasks, now, t]);
+	}, [scopedBashTasks, scopedSubagents, mcpTasks, now, t]);
 
 	return {
 		items,

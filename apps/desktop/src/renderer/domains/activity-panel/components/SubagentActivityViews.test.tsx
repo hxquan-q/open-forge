@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -75,6 +76,42 @@ describe("Subagent activity views", () => {
 		expect(html).toContain("duration-200");
 		expect(html).toContain('aria-label="Stop"');
 		expect(html).toContain("icon-[solar--stop-circle-linear]");
+	});
+
+	it("renders a detached bash badge and uses the opaque action identity for duplicate task ids", () => {
+		const onStop = vi.fn();
+		const task = {
+			kind: "bash" as const,
+			id: "b1",
+			command: "sleep 30 &",
+			status: "running" as const,
+			tail: "",
+			statusIcon: "icon-[solar--refresh-linear] animate-spin",
+			statusLabel: "Running",
+			statusClassName: "text-emerald-400",
+			durationLabel: "12s",
+			badgeLabel: "后台进程",
+			badgeTitle: "命令结束后仍在运行的进程",
+		};
+		render(
+			<BackgroundTasksTabPanelView
+				items={[
+					{ ...task, actionId: '["runtime-a","b1"]' },
+					{ ...task, actionId: '["runtime-b","b1"]' },
+				]}
+				emptyLabel="No tasks"
+				clearFinishedLabel={null}
+				onClearFinished={vi.fn()}
+				stopLabel="Stop"
+				onStop={onStop}
+			/>,
+		);
+
+		const badges = screen.getAllByText("后台进程");
+		expect(badges).toHaveLength(2);
+		expect(badges[0]?.getAttribute("title")).toBe("命令结束后仍在运行的进程");
+		fireEvent.click(screen.getAllByRole("button", { name: "Stop" })[1] as HTMLElement);
+		expect(onStop.mock.calls).toEqual([[`["runtime-b","b1"]`, "bash"]]);
 	});
 
 	it("renders and cancels an active MCP protocol Task without presenting it as bash work", () => {

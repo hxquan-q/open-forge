@@ -12,6 +12,8 @@ export type McpTaskWorkStatus = "working" | "input_required" | "completed" | "fa
 export interface BackgroundTaskViewItem {
 	kind?: "bash";
 	id: string;
+	/** Opaque row/action identity used when several runtimes expose the same task id. */
+	actionId?: string;
 	command: string;
 	status: BackgroundTaskStatus;
 	tail: string;
@@ -29,6 +31,8 @@ export interface BackgroundTaskViewItem {
 export interface SubagentWorkViewItem {
 	kind: "subagent";
 	id: string;
+	/** Opaque row/action identity used when several runtimes expose the same child id. */
+	actionId?: string;
 	agentType: string;
 	taskName: string;
 	path: string;
@@ -49,6 +53,8 @@ export interface SubagentWorkViewItem {
 export interface McpTaskWorkViewItem {
 	kind: "mcp";
 	id: string;
+	/** Opaque row/action identity used when the same protocol task id is aggregated twice. */
+	actionId?: string;
 	serverName: string;
 	toolName: string;
 	status: McpTaskWorkStatus;
@@ -233,7 +239,7 @@ function BashTaskCard({
 						</span>
 					) : undefined
 				}
-				action={running ? <StopButton label={stopLabel} iconOnly={false} onClick={() => onStop(task.id)} /> : undefined}
+				action={running ? <StopButton label={stopLabel} iconOnly={false} onClick={() => onStop(task.actionId ?? task.id)} /> : undefined}
 			/>
 			<div className="mt-2 flex min-w-0 items-start gap-1.5 rounded-lg bg-muted/40 px-2 py-1.5">
 				<span aria-hidden className="shrink-0 select-none font-mono text-[11px] text-muted-foreground/50">
@@ -278,7 +284,7 @@ function SubagentCard({
 						{item.taskName}
 					</span>
 				}
-				action={active ? <StopButton label={stopLabel} iconOnly onClick={() => onStop(item.id)} /> : undefined}
+				action={active ? <StopButton label={stopLabel} iconOnly onClick={() => onStop(item.actionId ?? item.id)} /> : undefined}
 			/>
 			<div className="mt-2 min-w-0 line-clamp-2 text-[11px] leading-relaxed text-foreground" title={item.taskPreview}>
 				{item.taskPreview}
@@ -324,7 +330,7 @@ function McpTaskCard({
 						{item.serverName}: {item.toolName}
 					</span>
 				}
-				action={active ? <StopButton label={stopLabel} iconOnly onClick={() => onStop(item.id)} /> : undefined}
+				action={active ? <StopButton label={stopLabel} iconOnly onClick={() => onStop(item.actionId ?? item.id)} /> : undefined}
 			/>
 			{item.statusMessage && (
 				<div className="mt-1.5 line-clamp-3 break-words text-[11px] leading-relaxed text-muted-foreground">
@@ -372,21 +378,21 @@ export function BackgroundTasksTabPanelView({
 				{items.map((item) =>
 					item.kind === "subagent" ? (
 						<SubagentCard
-							key={`subagent:${item.id}`}
+							key={`subagent:${item.actionId ?? item.id}`}
 							item={item}
 							stopLabel={stopLabel}
 							onStop={(id) => onStop(id, "subagent")}
 						/>
 					) : item.kind === "mcp" ? (
 						<McpTaskCard
-							key={`mcp:${item.id}`}
+							key={`mcp:${item.actionId ?? item.id}`}
 							item={item}
 							stopLabel={stopLabel}
 							onStop={(id) => onStop(id, "mcp")}
 						/>
 					) : (
 						<BashTaskCard
-							key={`bash:${item.id}`}
+							key={`bash:${item.actionId ?? item.id}`}
 							task={item}
 							stopLabel={stopLabel}
 							onStop={(id) => onStop(id, "bash")}
