@@ -1,8 +1,13 @@
+<!-- Modified by The Open Forge contributors. -->
 # Changelog
 
 All notable changes to `@vetta-org/plugin-cli` are documented in this file.
 
 ## Unreleased
+
+### Fixed
+
+- `init hub` help and validation examples now use the Open Forge Desktop `0.1.3` version line instead of the upstream `0.55.0` example, which does not exist in this fork and would make copied marketplace manifests unavailable to current clients.
 
 ### Changed
 
