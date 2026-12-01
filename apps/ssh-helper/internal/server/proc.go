@@ -148,7 +148,7 @@ func (s *Server) procSpawn(p spawnParams) (any, *protocol.Error) {
 // taskLoginCommand re-enters the project directory inside the login shell command.
 // Login initialization files may cd elsewhere after the process has started.
 func taskLoginCommand(command, cwd string) string {
-	return "cd " + posixShellQuote(cwd) + " && " + command
+	return "cd " + posixShellQuote(cwd) + " || exit\n" + command
 }
 
 func posixShellQuote(value string) string {
