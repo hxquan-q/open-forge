@@ -1,6 +1,7 @@
 // Copyright The Open Forge contributors.
 import { describe, expect, it } from "vitest";
 import {
+	benchmarkTerminalEnvironment,
 	countOccurrences,
 	interactiveInputPlan,
 	normalizedTokenCount,
@@ -33,10 +34,11 @@ describe("terminal-pty-interactive benchmark", () => {
 		expect(shellFamily("C:\\Windows\\System32\\cmd.exe")).toBe("cmd");
 		expect(shellFamily("C:\\Program Files\\PowerShell\\7\\pwsh.exe")).toBe("powershell");
 		expect(shellFamily("powershell")).toBe("powershell");
+		expect(shellFamily("/opt/homebrew/bin/fish")).toBe("fish");
 	});
 
 	it("builds shell input whose echo cannot contain the complete token", () => {
-		for (const family of ["posix", "powershell", "cmd"]) {
+		for (const family of ["posix", "powershell", "cmd", "fish"]) {
 			const plan = interactiveInputPlan(family, TOKEN);
 			expect(plan.commandInput).not.toContain(TOKEN);
 			expect(plan.exitInput).toBe("exit\r");
@@ -58,5 +60,16 @@ describe("terminal-pty-interactive benchmark", () => {
 		expect(normalizedTokenCount(inputEcho, TOKEN)).toBe(0);
 		expect(normalizedTokenCount(`\u001b[31m${TOKEN}\u001b[0m\r\n`, TOKEN)).toBe(1);
 		expect(countOccurrences(`${TOKEN}${TOKEN}`, TOKEN)).toBe(2);
+	});
+
+	it("removes obvious credential variables from the benchmark shell environment", () => {
+		const environment = benchmarkTerminalEnvironment(() => ({
+			PATH: "/bin",
+			HOME: "/tmp/home",
+			OPENAI_API_KEY: "redacted",
+			GITHUB_TOKEN: "redacted",
+			SSH_AUTH_SOCK: "/tmp/agent.sock",
+		}));
+		expect(environment).toEqual({ PATH: "/bin", HOME: "/tmp/home" });
 	});
 });

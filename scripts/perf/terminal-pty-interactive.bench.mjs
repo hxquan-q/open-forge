@@ -67,6 +67,7 @@ export function shellFamily(file) {
 	const name = shellFileName(file);
 	if (["pwsh", "pwsh.exe", "powershell", "powershell.exe"].includes(name)) return "powershell";
 	if (name === "cmd.exe" || name === "cmd") return "cmd";
+	if (name === "fish") return "fish";
 	return "posix";
 }
 
@@ -92,6 +93,12 @@ export function interactiveInputPlan(family, token) {
 	if (family === "cmd") {
 		return {
 			commandInput: `set of_a=${left}\rset of_b=${right}\recho %of_a%%of_b%\r`,
+			exitInput: "exit\r",
+		};
+	}
+	if (family === "fish") {
+		return {
+			commandInput: `set of_a '${left}'; set of_b '${right}'; printf '%s%s\\n' $of_a $of_b\r`,
 			exitInput: "exit\r",
 		};
 	}
@@ -151,6 +158,17 @@ function startHeartbeat(intervalMs = 5) {
 	};
 }
 
+const BENCHMARK_SECRET_KEY_PATTERN = /(?:TOKEN|SECRET|PASSWORD|CREDENTIAL|API_KEY|AUTH)/;
+
+/** shell 初始化需要接近生产环境，但 benchmark 命令不需要读取凭据；明显敏感的变量不进被测进程。 */
+export function benchmarkTerminalEnvironment(createTerminalEnvironment) {
+	const environment = createTerminalEnvironment();
+	for (const key of Object.keys(environment)) {
+		if (BENCHMARK_SECRET_KEY_PATTERN.test(key)) delete environment[key];
+	}
+	return environment;
+}
+
 async function measureInteractiveRound(TerminalSession, ptyModule, shell, terminalEnvironment, token) {
 	const spawned = ptyModule.spawn(shell.file, [...shell.args], {
 		cwd: process.cwd(),
@@ -169,7 +187,7 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 	let exitEventIndex = -1;
 	let exitCode = null;
 	let dataEvents = 0;
-	const startedAt = performance.now();
+	let commandStartedAtMs = 0;
 	session.subscribe((event) => {
 		events.push(event.kind);
 		if (event.kind === "data") {
@@ -177,7 +195,7 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 			output += event.data;
 			if (tokenEventIndex === -1 && normalizedTokenCount(output, token) > 0) {
 				tokenEventIndex = events.length - 1;
-				tokenAtMs = performance.now() - startedAt;
+				tokenAtMs = performance.now() - commandStartedAtMs;
 			}
 			return;
 		}
@@ -190,6 +208,7 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 	try {
 		const plan = interactiveInputPlan(shellFamily(shell.file), token);
 		assert.ok(!plan.commandInput.includes(token), "input echo must not contain the complete token");
+		commandStartedAtMs = performance.now();
 		session.write(plan.commandInput);
 		await waitFor(() => tokenEventIndex !== -1, "interactive shell token");
 		const exitStartedAt = performance.now();
@@ -226,7 +245,7 @@ export async function runBenchmark(options) {
 	const family = shellFamily(shell.file);
 	const token = options.holdout ? HOLDOUT_TOKEN : DEFAULT_TOKEN;
 	const ptyModule = loadNodePty();
-	const terminalEnvironment = createTerminalEnvironment();
+	const terminalEnvironment = benchmarkTerminalEnvironment(createTerminalEnvironment);
 	const tokenTimes = [];
 	const exitTimes = [];
 	const dataEventCounts = [];
