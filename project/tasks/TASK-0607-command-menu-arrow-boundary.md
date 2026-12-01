@@ -23,6 +23,7 @@ read_paths:
 write_paths:
   - apps/desktop/src/renderer/domains/command-menu/hooks/useCommandMenuModel.ts
   - apps/desktop/src/renderer/domains/command-menu/hooks/useCommandMenuModel.test.tsx
+  - apps/desktop/src/renderer/domains/conversation/connectors/team/TeamChatDelegationFlow.test.tsx
   - .github/release-notes/fragments/v0.1.6/task-0607-command-menu-arrow-boundary.md
   - project/tasks/TASK-0607-command-menu-arrow-boundary.md
   - project/tasks/README.md
