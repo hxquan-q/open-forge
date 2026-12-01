@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0588` | `verifying` | — | [Packaged Desktop 首条开发任务落地 E2E 覆盖](TASK-0588-packaged-first-task-e2e.md)：本地确定性模型下验证首条 prompt 到响应/文件落地。 |
 | `TASK-0587` | `verifying` | — | [Desktop 创建智能体空简介回归修复](TASK-0587-desktop-agent-create-empty-description.md)：修复空白创建覆盖默认简介并让卡片不再误报配置缺失。 |
 | `TASK-0586` | `verifying` | — | [Desktop 记忆模式控件不可点击布局修复](TASK-0586-desktop-memory-mode-layout.md)：让记忆页根节点占满内容区，恢复模式切换点击。 |
 | `TASK-0585` | `verifying` | — | [Packaged Desktop Host MessagePort E2E 覆盖](TASK-0585-packaged-host-port-e2e.md)：真实 packaged renderer 验证 Host 端口握手到达协议层。 |

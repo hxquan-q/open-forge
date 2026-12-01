@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { z } from "zod";
 
 export const RUNTIME_CANARY_MODEL_PROVIDER = "runtime-canary";
@@ -17,6 +18,10 @@ export const RUNTIME_CANARY_KNOWLEDGE_SOURCE_PATH = "runtime-canary/source.md";
 export const RUNTIME_CANARY_KNOWLEDGE_PENDING_SOURCE_PATH = "runtime-canary/pending.md";
 export const RUNTIME_CANARY_KNOWLEDGE_FAILURE_SOURCE_PATH = "runtime-canary/failure.md";
 export const RUNTIME_CANARY_KNOWLEDGE_COMPLETE = "DESKTOP_PROCESS_CANARY_KNOWLEDGE_COMPLETE";
+export const RUNTIME_CANARY_FIRST_WRITE_PROMPT = "Create the Runtime Canary first packaged task file.";
+export const RUNTIME_CANARY_FIRST_WRITE_PATH = "runtime-canary-first-task.txt";
+export const RUNTIME_CANARY_FIRST_WRITE_CONTENT = "PACKAGED_FIRST_TASK_OK\n";
+export const RUNTIME_CANARY_FIRST_WRITE_COMPLETE = "DESKTOP_PROCESS_CANARY_FIRST_TASK_COMPLETE";
 
 export const runtimeCanaryProcessingRecordFormatSchema = z.literal("conversation-v2-jsonl");
 

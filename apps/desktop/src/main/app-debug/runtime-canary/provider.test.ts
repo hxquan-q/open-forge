@@ -1,9 +1,13 @@
+// Modified by The Open Forge contributors.
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	RUNTIME_CANARY_FIRST_WRITE_COMPLETE,
+	RUNTIME_CANARY_FIRST_WRITE_PATH,
+	RUNTIME_CANARY_FIRST_WRITE_PROMPT,
 	RUNTIME_CANARY_KNOWLEDGE_COMPLETE,
 	RUNTIME_CANARY_KNOWLEDGE_FAILURE_SOURCE_PATH,
 	RUNTIME_CANARY_KNOWLEDGE_SOURCE_PATH,
@@ -41,6 +45,14 @@ describe("Runtime Canary Provider", () => {
 		expect(
 			await readFile(join(provider.fixture.knowledgeRoot, "raws", RUNTIME_CANARY_KNOWLEDGE_SOURCE_PATH), "utf8"),
 		).toBe("Runtime Canary Knowledge Source");
+		const modelsConfig = JSON.parse(await readFile(join(provider.fixture.agentDir, "models.json"), "utf8")) as {
+			providers: Record<string, { apiKey?: string }>;
+		};
+		expect(modelsConfig.providers["runtime-canary"]?.apiKey).toBeUndefined();
+		const authConfig = JSON.parse(await readFile(join(provider.fixture.agentDir, "auth.json"), "utf8")) as {
+			"runtime-canary"?: { key?: string };
+		};
+		expect(authConfig["runtime-canary"]?.key).toBe("runtime-canary-key");
 		const desktopConfig = JSON.parse(
 			await readFile(join(provider.fixture.vettaHome, "desktop-config.json"), "utf8"),
 		) as {
@@ -78,6 +90,21 @@ describe("Runtime Canary Provider", () => {
 			{ type: "function_call_output", call_id: "call_runtime_canary_mcp", output: RUNTIME_CANARY_MCP_RESULT },
 		]);
 		expect(mcpResultResponse).toContain("DESKTOP_PROCESS_CANARY_MCP");
+		const firstWriteResponse = await requestProvider(
+			provider.fixture.providerBaseUrl,
+			RUNTIME_CANARY_FIRST_WRITE_PROMPT,
+		);
+		expect(firstWriteResponse).toContain('"name":"write"');
+		expect(firstWriteResponse).toContain(RUNTIME_CANARY_FIRST_WRITE_PATH);
+		const firstWriteCompleteResponse = await requestProviderInput(provider.fixture.providerBaseUrl, [
+			{ role: "user", content: [{ type: "input_text", text: RUNTIME_CANARY_FIRST_WRITE_PROMPT }] },
+			{
+				type: "function_call_output",
+				call_id: "call_runtime_canary_write",
+				output: `Successfully wrote 21 bytes to /workspace/${RUNTIME_CANARY_FIRST_WRITE_PATH}`,
+			},
+		]);
+		expect(firstWriteCompleteResponse).toContain(RUNTIME_CANARY_FIRST_WRITE_COMPLETE);
 		const knowledgeWriteResponse = await requestProvider(
 			provider.fixture.providerBaseUrl,
 			`Process ${RUNTIME_CANARY_KNOWLEDGE_SOURCE_PATH}`,
