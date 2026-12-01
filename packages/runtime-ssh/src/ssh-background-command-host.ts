@@ -100,8 +100,10 @@ function superviseThroughHelper(
 			});
 			taskId = started.id;
 			if (stopped) {
-				void initialHelper.call("proc.kill", { id: taskId }).catch(() => {});
-				void initialHelper.call("proc.remove", { id: taskId }).catch(() => {});
+				void (async () => {
+					await initialHelper.call("proc.kill", { id: taskId }).catch(() => {});
+					await initialHelper.call("proc.remove", { id: taskId }).catch(() => {});
+				})();
 				return;
 			}
 			let helper: SshHelperClient | undefined = initialHelper;

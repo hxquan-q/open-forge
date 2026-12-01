@@ -69,7 +69,7 @@ describe.skipIf(!helperBinary)("远端后台任务：由 helper 托管", () => {
 		await vi.waitFor(
 			async () => {
 				const { tasks } = (await helper?.call<{ tasks: { state: string }[] }>("proc.list")) ?? { tasks: [] };
-				expect(tasks.filter((item) => item.state === "live")).toEqual([]);
+				expect(tasks).toEqual([]);
 			},
 			{ timeout: 15_000 },
 		);
