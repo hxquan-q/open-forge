@@ -44,9 +44,12 @@ afterEach(async () => {
 	for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
 
-function createService(registry?: DetachedProcessRegistry): BackgroundCommandService {
+function createService(
+	registry?: DetachedProcessRegistry,
+	timing: { readonly detachedGraceMs: number; readonly detachedPollMs: number } = FAST,
+): BackgroundCommandService {
 	const service = createBackgroundCommandService(
-		createNodeBackgroundCommandHost({ resolveShell: shell, detachedProcessRegistry: registry, ...FAST }),
+		createNodeBackgroundCommandHost({ resolveShell: shell, detachedProcessRegistry: registry, ...timing }),
 	);
 	services.push(service);
 	return service;
@@ -143,8 +146,8 @@ describe.runIf(posix)("processes a command leaves running", () => {
 	});
 
 	it("does not adopt children that exit right after the shell", async () => {
-		const service = createService();
-		const origin = await runForeground(service, "(sleep 0.05) & echo done");
+		const service = createService(undefined, { detachedGraceMs: 500, detachedPollMs: 50 });
+		const origin = await runForeground(service, "(sleep 0.01) & echo done");
 
 		expect(origin.detachedTaskId).toBeUndefined();
 		expect(service.list()).toHaveLength(1);
