@@ -1,5 +1,5 @@
 // Modified by The Open Forge contributors.
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
 	RUNTIME_CANARY_FIRST_WRITE_CONTENT,
@@ -117,6 +117,8 @@ describe("Vetta Desktop packaged host transport", () => {
 		expect(result).toEqual({ ok: true });
 	});
 	(packaged && !runtimeCanaryDisabled ? it : it.skip)("executes the first development prompt through the Host transport and lands its file", async () => {
+		const workspace = process.env.VETTA_E2E_RUNTIME_CANARY_WORKSPACE ?? "";
+		if (workspace) rmSync(join(workspace, RUNTIME_CANARY_FIRST_WRITE_PATH), { force: true });
 		const result = await browser.electron.execute(async (electron) => {
 			const appRoot = electron.app.getAppPath();
 			const workspace = process.env.VETTA_E2E_RUNTIME_CANARY_WORKSPACE ?? "";
@@ -220,7 +222,6 @@ describe("Vetta Desktop packaged host transport", () => {
 		});
 
 		expect(result).toEqual({ ok: true });
-		const workspace = process.env.VETTA_E2E_RUNTIME_CANARY_WORKSPACE ?? "";
 		expect(readFileSync(join(workspace, RUNTIME_CANARY_FIRST_WRITE_PATH), "utf8")).toBe(RUNTIME_CANARY_FIRST_WRITE_CONTENT);
 	});
 
