@@ -1,7 +1,7 @@
 ---
 id: TASK-0599
 type: task
-status: in_progress
+status: verifying
 priority: P1
 owner: packages/coding-agent
 requirement: []
@@ -52,5 +52,5 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：`models.json` schema 与本地模型配置现在保留 `credentialRef` 事实；ModelRuntime 对仅 credentialRef 且未注入 runtime/auth key 的 provider 不再返回本地免密占位串，也不把模型列入 available，注入 runtime key 后恢复可用。新增 2 个回归测试，既有 env/cmd 外部引用与本地免密 provider 行为保持通过。真实 CLI 隔离 agent 目录复核：Desktop 形态 credentialRef 配置现在明确失败为 `No credentials configured for provider: cpa-gateway`，不再发出占位串导致的远端 401。定向 42/42、coding-agent 影响面 221/221、quick gate 与完整 `bun run check` 通过。
 - 发布：未授权。
