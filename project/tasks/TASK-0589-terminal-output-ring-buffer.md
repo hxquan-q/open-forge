@@ -1,7 +1,7 @@
 ---
 id: TASK-0589
 type: task
-status: in_progress
+status: verifying
 priority: P1
 owner: apps/desktop
 requirement: []
@@ -51,5 +51,5 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：待记录。
+- 实际修改与验证：新增 `terminal-output.bench.mjs` 确定性输出洪水基准；`OutputRingBuffer` 溢出淘汰改为 head 游标加摊销压缩，不再逐次 `Array.shift()`。本地定向 10/10、影响面 desktop 35/35 与 quick gate 通过；默认夹具 flood push 中位数由改动前 1.418ms 降至 0.960ms（约 32%），holdout 夹具 correctness 通过。
 - 发布：未授权。
