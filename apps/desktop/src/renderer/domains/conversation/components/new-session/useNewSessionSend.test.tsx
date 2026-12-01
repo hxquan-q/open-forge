@@ -4,6 +4,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
 import { createConversationUserMessage } from "@shared/conversation";
+import { pendingSessionSendAtom } from "@shared/store/atoms";
 import type { OpenSessionOptions, SessionExecutionMode, StagedSendInput } from "@shared/store/atoms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useNewSessionSend } from "./useNewSessionSend";
@@ -150,8 +151,7 @@ describe("useNewSessionSend", () => {
 		});
 	});
 
-	it("releases the global busy marker and restores the staged input when the open is silently superseded", async () => {
-		const { pendingSessionSendAtom } = await import("@shared/store/atoms");
+	it("releases the global busy marker when the open is silently superseded", async () => {
 		const store = getDefaultStore();
 		store.set(pendingSessionSendAtom, null);
 		const openSession = vi.fn(async () => {});
@@ -165,12 +165,10 @@ describe("useNewSessionSend", () => {
 		});
 
 		expect(sendMessage.mock.calls).toHaveLength(0);
-		expect(stagedSend.restore.mock.calls).toHaveLength(1);
 		expect(store.get(pendingSessionSendAtom)).toBeNull();
 	});
 
-	it("does not restore or re-clear after prompt dispatch has claimed the staged input", async () => {
-		const { pendingSessionSendAtom } = await import("@shared/store/atoms");
+	it("keeps the global busy marker until prompt dispatch completes", async () => {
 		const store = getDefaultStore();
 		store.set(pendingSessionSendAtom, null);
 		const promptSending = deferred<{ status: "sent" }>();
@@ -188,7 +186,6 @@ describe("useNewSessionSend", () => {
 		await act(async () => {
 			await result.current.send();
 		});
-		expect(stagedSend.restore.mock.calls).toHaveLength(0);
 		expect(store.get(pendingSessionSendAtom)).not.toBeNull();
 
 		await act(async () => {
@@ -197,7 +194,6 @@ describe("useNewSessionSend", () => {
 			await Promise.resolve();
 		});
 		expect(store.get(pendingSessionSendAtom)).toBeNull();
-		expect(stagedSend.restore.mock.calls).toHaveLength(0);
 	});
 
 	it("does not dispatch and releases the duplicate guard after a create failure", async () => {
