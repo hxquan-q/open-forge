@@ -198,3 +198,32 @@ it("keeps an async result when a background session stays unchanged outside chat
 	});
 	expect(state.current).toBe("/s/a");
 });
+
+it("keeps a normal project nested inside a batch directory on its own root", async () => {
+	const batchProject = "/w/batch";
+	const nestedProject = "/w/batch/normal";
+	store.set(projectsAtom, [
+		{ cwd: batchProject, name: "batch", sessionCount: 1, type: "batch" },
+		{ cwd: nestedProject, name: "nested", sessionCount: 1, type: "normal" },
+	]);
+	store.set(sessionsMapAtom, new Map());
+	store.set(recentSessionVisitsAtom, [
+		{ path: "/s/b", openedAt: 2, cwd: nestedProject },
+		{ path: "/s/a", openedAt: 1, cwd: nestedProject },
+	]);
+	const listSessions = vi.fn(async (_cwd: string) => [{ ...session("/s/a"), cwd: nestedProject }]);
+	Object.defineProperty(window, "vetta", {
+		configurable: true,
+		value: { session: { listSessions } },
+	});
+	const { state, press } = render();
+	state.current = "/s/b";
+
+	expect(press()).toBe(true);
+	await act(async () => {
+		await Promise.resolve();
+		await Promise.resolve();
+	});
+	expect(listSessions.mock.calls[0]?.[0]).toBe(nestedProject);
+	expect(state.current).toBe("/s/a");
+});

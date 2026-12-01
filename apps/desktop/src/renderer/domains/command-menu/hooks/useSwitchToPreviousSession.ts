@@ -62,11 +62,13 @@ export function useSwitchToPreviousSession({
 			if (target && !missingBeforeTarget) return openSessionResult(target, { navigate, store, onOpenSession });
 
 			const lookupCwd = (cwd: string): string => {
-				const batchRoots = context.projects
-					.filter((project) => project.type === "batch" && isSubPath(cwd, project.cwd))
+				// 批量任务的会话按项目根列出；普通项目也可能嵌在批量目录里，所以不能只按 batch 类型
+				// 抢走 cwd。选择包含该 cwd 的最深已登记项目根，嵌套普通项目优先于外层批量项目。
+				const roots = context.projects
+					.filter((project) => isSubPath(cwd, project.cwd))
 					.map((project) => project.cwd)
 					.sort((left, right) => right.length - left.length);
-				return batchRoots[0] ?? cwd;
+				return roots[0] ?? cwd;
 			};
 			const cwds = [...new Set(resolvableMissing.flatMap((visit) => (visit.cwd ? [lookupCwd(visit.cwd)] : [])))];
 			if (cwds.length === 0) return false;
