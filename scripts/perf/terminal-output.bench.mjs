@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
+import { cpus, release, totalmem } from "node:os";
 import { performance } from "node:perf_hooks";
 import { tsImport } from "tsx/esm/api";
 import { isDirectRun } from "./direct-run.mjs";
@@ -130,10 +131,21 @@ export async function runBenchmark(options) {
 	flood.result.clear();
 	assert.equal(flood.result.read(), "");
 	assert.equal(flood.result.isTruncated(), false);
+	const cpuModel = cpus()[0]?.model || "unknown";
 	return {
 		correctness: { ok: true, tailMatchesOracle: true, truncationMarkerMatches: true, clearResets: true },
+		machine: {
+			platform: process.platform,
+			osRelease: release(),
+			arch: process.arch,
+			cpuModel,
+			logicalCpuCount: cpus().length,
+			totalMemoryBytes: totalmem(),
+		},
+		tools: { runtime: `node ${process.version}` },
 		fixture: {
 			chunks: options.chunks,
+			repeats: options.repeats,
 			chunkLength: options.chunkLength,
 			limit: options.limit,
 			retainedCount: fixture.retainedCount,

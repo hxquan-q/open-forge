@@ -31,6 +31,9 @@ describe("terminal output benchmark harness", () => {
 		expect(result.fixture.retainedCount).toBe(4);
 		expect(result.metrics.retainedLength).toBe(64);
 		expect(result.metrics.floodPushMedianMs).toBeGreaterThanOrEqual(0);
+		expect(result.fixture.repeats).toBe(1);
+		expect(result.machine.logicalCpuCount).toBeGreaterThan(0);
+		expect(result.tools.runtime).toMatch(/^node v/);
 	});
 
 	it("keeps median stable", () => {
