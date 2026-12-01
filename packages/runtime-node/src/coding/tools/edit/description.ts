@@ -11,7 +11,7 @@ export const EDIT_TOOL_DESCRIPTION = [
 	"- Line numbers in anchors are hints: if content merely moved a few lines, the edit finds it again automatically.",
 	"- After a successful edit, the result includes fresh anchors around each change — use them to continue editing without re-reading.",
 	"",
-	"EXACT-TEXT MODE (fallback): pass oldText/newText. oldText must match exactly (including whitespace) and be unique in the file. Use only when you have no anchors for the target region.",
+	"EXACT-TEXT MODE (fallback): pass oldText/newText. oldText must match exactly (including whitespace) and be unique in the file. Use only when you have no anchors for the target region. Add replaceAll: true only when every occurrence in this one file should receive the same replacement; the result reports how many places changed.",
 	"",
 	"When to use `edit` vs `write`:",
 	"- Use `edit` for modifying specific parts of an existing file (preferred for most changes)",
