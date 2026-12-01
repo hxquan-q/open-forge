@@ -24,6 +24,7 @@ write_paths:
   - scripts/release/release-notes.mjs
   - scripts/release/release-notes.test.mjs
   - .github/release-notes/README.md
+  - docs/dev/agent-rules/delivery.md
   - .github/release-notes/fragments/v0.1.6/task-0603-release-fragment-check.md
   - project/tasks/TASK-0603-release-fragment-check.md
   - project/tasks/README.md
