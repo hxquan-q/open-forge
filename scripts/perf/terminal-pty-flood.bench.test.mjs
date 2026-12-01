@@ -26,6 +26,7 @@ describe("terminal real PTY flood benchmark harness", () => {
 	it("rejects malformed sizes before benchmarking", () => {
 		expect(() => parseArgs(["--chunks", "31"])).toThrow("at least 32");
 		expect(() => parseArgs(["--chunk-length", "7"])).toThrow("at least 8");
+		expect(() => parseArgs(["--chunk-length", "120"])).toThrow("120-column PTY width");
 		expect(() => parseArgs(["--bogus"])).toThrow("unknown argument");
 	});
 

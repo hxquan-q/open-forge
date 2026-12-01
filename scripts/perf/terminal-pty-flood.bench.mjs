@@ -18,6 +18,7 @@ import { median } from "./terminal-output.bench.mjs";
 
 const desktopRequire = createRequire(new URL("../../apps/desktop/package.json", import.meta.url));
 const SENTINEL_SCAN_TAIL_LENGTH = 128 * 1024;
+const PTY_COLS = 120;
 
 export function parseArgs(argv) {
 	const options = { chunks: 32_768, chunkLength: 64, repeats: 1, out: null, holdout: false, help: false };
@@ -56,6 +57,7 @@ export function parseArgs(argv) {
 	}
 	if (options.chunks < 32) throw new Error("--chunks must be at least 32");
 	if (options.chunkLength < 8) throw new Error("--chunk-length must be at least 8");
+	if (options.chunkLength >= PTY_COLS) throw new Error("--chunk-length must be less than the 120-column PTY width");
 	if (options.repeats < 1) throw new Error("--repeats must be a positive integer");
 	return options;
 }
@@ -86,7 +88,7 @@ function makeFixture(options) {
 }
 
 function childSource(options, sentinel) {
-	return `const fs=require("fs");const chunks=${options.chunks};const length=${options.chunkLength};const alphabet=${JSON.stringify(FILLER_ALPHABET)};for(let index=0;index<chunks;index+=1){const encoded=index.toString(36)+"#";let filler="";for(let position=0;position<length-encoded.length;position+=1){filler+=alphabet[(index+position)%alphabet.length];}fs.writeSync(1,encoded+filler);}fs.writeSync(1,${JSON.stringify(sentinel)});`;
+	return `const fs=require("fs");const chunks=${options.chunks};const length=${options.chunkLength};const alphabet=${JSON.stringify(FILLER_ALPHABET)};for(let index=0;index<chunks;index+=1){const encoded=index.toString(36)+"#";let filler="";for(let position=0;position<length-encoded.length;position+=1){filler+=alphabet[(index+position)%alphabet.length];}fs.writeSync(1,encoded+filler+"\\n");}fs.writeSync(1,${JSON.stringify(sentinel)});`;
 }
 
 export function probeNodePty() {
@@ -225,7 +227,7 @@ async function measurePtyFlood(TerminalSession, pty, fixture, childScriptPath) {
 	try {
 		child = pty.spawn(process.execPath, [childScriptPath], {
 			cwd: process.cwd(),
-			cols: 120,
+			cols: PTY_COLS,
 			rows: 30,
 			env: childEnvironment(),
 			name: "xterm-256color",
