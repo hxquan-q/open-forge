@@ -36,10 +36,11 @@ describe("terminal-pty-interactive benchmark", () => {
 		expect(shellFamily("C:\\Program Files\\PowerShell\\7\\pwsh.exe")).toBe("powershell");
 		expect(shellFamily("powershell")).toBe("powershell");
 		expect(shellFamily("/opt/homebrew/bin/fish")).toBe("fish");
+		expect(shellFamily("/bin/tcsh")).toBe("csh");
 	});
 
 	it("builds shell input whose echo cannot contain the complete token", () => {
-		for (const family of ["posix", "powershell", "cmd", "fish"]) {
+		for (const family of ["posix", "powershell", "cmd", "fish", "csh"]) {
 			const plan = interactiveInputPlan(family, TOKEN);
 			expect(plan.commandInput).not.toContain(TOKEN);
 			expect(plan.exitInput).toBe("exit\r");

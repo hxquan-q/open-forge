@@ -69,6 +69,7 @@ export function shellFamily(file) {
 	if (["pwsh", "pwsh.exe", "powershell", "powershell.exe"].includes(name)) return "powershell";
 	if (name === "cmd.exe" || name === "cmd") return "cmd";
 	if (name === "fish") return "fish";
+	if (name === "csh" || name === "tcsh") return "csh";
 	return "posix";
 }
 
@@ -100,6 +101,12 @@ export function interactiveInputPlan(family, token) {
 	if (family === "fish") {
 		return {
 			commandInput: `set of_a '${left}'; set of_b '${right}'; printf '%s%s\\n' $of_a $of_b\r`,
+			exitInput: "exit\r",
+		};
+	}
+	if (family === "csh") {
+		return {
+			commandInput: `set of_a = '${left}'; set of_b = '${right}'; printf '%s%s\\n' "$of_a" "$of_b"\r`,
 			exitInput: "exit\r",
 		};
 	}
