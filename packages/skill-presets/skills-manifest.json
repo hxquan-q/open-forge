@@ -79,7 +79,7 @@
     "enabled": true,
     "type": "skill",
     "alias": "自适应流水线路由",
-    "description": "“做东西”类任务开始时判定任务轻重，输出一行工作流计划，并决定各环节本会话直做还是派子代理。"
+    "description": "默认 Code 会话开始开发任务时，判定轻重、输出工作流计划并安排直做或委派；已指定 Agent/团队时可按需参考，不覆盖自身流程、职责和明确约束。"
   },
   "ap-prototype": {
     "name": "ap-prototype",
@@ -106,7 +106,7 @@
     "enabled": true,
     "type": "skill",
     "alias": "开发执行",
-    "description": "按改动面清单先行、依赖序增量可验证地完成编码并自测，循既有模式、避开平台陷阱，输出结构化汇报。"
+    "description": "默认 Code 会话在开发环节按清单增量编码、自测并汇报；已指定 Agent/团队时可按需参考，不覆盖自身流程、职责和明确约束。"
   },
   "ap-test": {
     "name": "ap-test",
@@ -115,7 +115,7 @@
     "enabled": true,
     "type": "skill",
     "alias": "流水线测试",
-    "description": "以分钟级预算验证基本功能可运行：项目健康总检、可执行用例定向子集、用户视角核验表，产物 test-report.md 落盘。"
+    "description": "默认 Code 会话在测试环节以分钟级预算做定向验证并提供用户核验表；已指定 Agent/团队时可按需参考，不覆盖自身流程、职责和明确约束。"
   },
   "ap-contract": {
     "name": "ap-contract",
