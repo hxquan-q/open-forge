@@ -31,6 +31,10 @@ All notable changes to `@vetta/runtime-node` are documented in this file.
 
 - Node MCP supervisor 默认协议版本升级为 MCP 2025-11-25；协议包同时保留已支持版本列表供兼容策略使用。
 
+### Fixed
+
+- `edit` 在混用 LF/CRLF 的文件中只改写命中范围，未命中行保留原始换行字节；替换文本新增行仍按文件首选行尾写入。
+
 ### Breaking Changes
 
 - `glob` Tool 只返回文件路径，不再返回目录。后端从 node `glob` 换成 ripgrep（`rg --files`），因此结果

@@ -19,6 +19,37 @@ export function restoreLineEndings(text: string, ending: "\r\n" | "\n"): string 
 	return ending === "\r\n" ? text.replace(/\n/g, "\r\n") : text;
 }
 
+interface LineEndingNormalization {
+	readonly text: string;
+	readonly crlfNormalizedPositions: number[];
+}
+
+function normalizeToLFWithMap(text: string): LineEndingNormalization {
+	const crlfNormalizedPositions: number[] = [];
+	let normalizedIndex = 0;
+	for (let index = 0; index < text.length; index++) {
+		if (text.charCodeAt(index) === 13 && text.charCodeAt(index + 1) === 10) {
+			crlfNormalizedPositions.push(normalizedIndex);
+			normalizedIndex += 1;
+			index += 1;
+		} else {
+			normalizedIndex += 1;
+		}
+	}
+	return { text: normalizeToLF(text), crlfNormalizedPositions };
+}
+
+function rawOffsetAtNormalizedBoundary(map: LineEndingNormalization, normalizedOffset: number): number {
+	let low = 0;
+	let high = map.crlfNormalizedPositions.length;
+	while (low < high) {
+		const middle = Math.floor((low + high) / 2);
+		if (map.crlfNormalizedPositions[middle] < normalizedOffset) low = middle + 1;
+		else high = middle;
+	}
+	return normalizedOffset + low;
+}
+
 function normalizeFuzzyCharacters(text: string): string {
 	return text
 		.replace(/[\u2018\u2019\u201A\u201B]/g, "'")
@@ -168,7 +199,8 @@ export function prepareExactTextEdit(
 	}
 	const { bom, text: content } = stripBom(rawContent);
 	const originalEnding = detectLineEnding(content);
-	const normalizedContent = normalizeToLF(content);
+	const lineEndingNormalization = normalizeToLFWithMap(content);
+	const normalizedContent = lineEndingNormalization.text;
 	// The model was shown anchors for the lines it is replacing, so their hashes identify a
 	// prefix it copied into the replacement even after rewriting that line's content.
 	const replacedHashes = new Set(normalizeToLF(oldText).split("\n").map(anchorLineHash));
@@ -209,19 +241,28 @@ export function prepareExactTextEdit(
 	}
 
 	let replacedContent = "";
+	let rawReplacedContent = "";
 	let cursor = 0;
+	let rawCursor = 0;
+	const rawReplacementText = restoreLineEndings(normalizedNewText, originalEnding);
 	for (const occurrence of selectedOccurrences) {
+		const normalizedEnd = occurrence.originalIndex + occurrence.originalLength;
+		const rawStart = rawOffsetAtNormalizedBoundary(lineEndingNormalization, occurrence.originalIndex);
+		const rawEnd = rawOffsetAtNormalizedBoundary(lineEndingNormalization, normalizedEnd);
 		replacedContent += normalizedContent.substring(cursor, occurrence.originalIndex) + normalizedNewText;
-		cursor = occurrence.originalIndex + occurrence.originalLength;
+		rawReplacedContent += content.substring(rawCursor, rawStart) + rawReplacementText;
+		cursor = normalizedEnd;
+		rawCursor = rawEnd;
 	}
 	replacedContent += normalizedContent.substring(cursor);
+	rawReplacedContent += content.substring(rawCursor);
 	if (normalizedContent === replacedContent) {
 		throw new Error(
 			`No changes made to ${displayPath}. The replacement produced identical content. This might indicate an issue with special characters or the text not existing as expected.`,
 		);
 	}
 	return {
-		content: bom + restoreLineEndings(replacedContent, originalEnding),
+		content: bom + rawReplacedContent,
 		baseContent: normalizedContent,
 		newContent: replacedContent,
 		strippedPrefixCount: sanitizedNewText.strippedLines.length,

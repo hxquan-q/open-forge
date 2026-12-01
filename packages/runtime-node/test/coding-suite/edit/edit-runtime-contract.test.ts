@@ -119,6 +119,20 @@ describe("runtime edit tool", () => {
 			newText: "changed\n",
 			expected: "\uFEFFfirst\r\nchanged\r\nthird\r\n",
 		},
+		{
+			label: "mixed-line-endings",
+			initial: "first\r\nsecond\nthird\r\nfourth\n",
+			oldText: "second\n",
+			newText: "changed\n",
+			expected: "first\r\nchanged\r\nthird\r\nfourth\n",
+		},
+		{
+			label: "mixed-line-endings-fuzzy",
+			initial: "const before = ‘untouched—value’;\r\nsay('hi')  \nconst after = “unchanged—text”;\r\n",
+			oldText: "say(\u2018hi\u2019)",
+			newText: "say('bye')",
+			expected: "const before = ‘untouched—value’;\r\nsay('bye')  \nconst after = “unchanged—text”;\r\n",
+		},
 	])("preserves exact-text behavior for $label", compareExactEdit);
 
 	it.each([
@@ -391,6 +405,23 @@ describe("runtime edit tool", () => {
 
 			expect(result.content[0]).toMatchObject({ text: expect.stringContaining("replaced 1 occurrence") });
 			expect(readBack()).toBe("changed\ntarget\n");
+		});
+
+		it("preserves mixed line endings across repeated replacements", async () => {
+			const initial = "target\r\nkeep\ntarget\r\nend\n";
+			const { run, readBack } = await runEdit(
+				initial,
+				{ oldText: "target", newText: "changed", replaceAll: true },
+				"f.txt",
+			);
+
+			const result = await run();
+
+			expect(result.content[0]).toMatchObject({ text: expect.stringContaining("replaced 2 occurrences") });
+			expect(readBack()).toBe("changed\r\nkeep\nchanged\r\nend\n");
+			const details = result.details as EditToolDetails | undefined;
+			expect(details?.diff).not.toContain("-keep");
+			expect(details?.diff).not.toContain("-end");
 		});
 
 		it("rejects empty oldText and anchor-mode combinations without writing", async () => {
