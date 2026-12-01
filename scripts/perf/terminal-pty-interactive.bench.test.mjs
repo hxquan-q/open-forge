@@ -44,6 +44,8 @@ describe("terminal-pty-interactive benchmark", () => {
 			const plan = interactiveInputPlan(family, TOKEN);
 			expect(plan.commandInput).not.toContain(TOKEN);
 			expect(plan.tailInput).not.toContain("OPENFORGE_INTERACTIVE_TAIL_SENTINEL");
+			expect(plan.commandInput).not.toContain("\n");
+			expect(plan.tailInput).not.toContain("\n");
 			expect(plan.exitInput).toBe("exit\r");
 		}
 		expect(interactiveInputPlan("cmd", TOKEN).commandInput.split("\r").slice(0, 4)).toEqual([

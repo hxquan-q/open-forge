@@ -109,21 +109,21 @@ export function interactiveInputPlan(family, token, tailToken = tailTokenFor(tok
 	}
 	if (family === "fish") {
 		return {
-			commandInput: `set of_a '${left}'; set of_b '${right}'; set of_c '${tailLeft}'; printf '%s%s\n' $of_a $of_b\r`,
-			tailInput: "printf '%s%s\n' $of_c $of_b\r",
+			commandInput: `set of_a '${left}'; set of_b '${right}'; set of_c '${tailLeft}'; printf '%s%s\\n' $of_a $of_b\r`,
+			tailInput: "printf '%s%s\\n' $of_c $of_b\r",
 			exitInput: "exit\r",
 		};
 	}
 	if (family === "csh") {
 		return {
-			commandInput: `set of_a = '${left}'; set of_b = '${right}'; set of_c = '${tailLeft}'; printf '%s%s\n' "$of_a" "$of_b"\r`,
-			tailInput: `printf '%s%s\n' "$of_c" "$of_b"\r`,
+			commandInput: `set of_a = '${left}'; set of_b = '${right}'; set of_c = '${tailLeft}'; printf '%s%s\\n' "$of_a" "$of_b"\r`,
+			tailInput: `printf '%s%s\\n' "$of_c" "$of_b"\r`,
 			exitInput: "exit\r",
 		};
 	}
 	return {
-		commandInput: `of_a='${left}'; of_b='${right}'; of_c='${tailLeft}'; printf '%s%s\n' "$of_a" "$of_b"\r`,
-		tailInput: `printf '%s%s\n' "$of_c" "$of_b"\r`,
+		commandInput: `of_a='${left}'; of_b='${right}'; of_c='${tailLeft}'; printf '%s%s\\n' "$of_a" "$of_b"\r`,
+		tailInput: `printf '%s%s\\n' "$of_c" "$of_b"\r`,
 		exitInput: "exit\r",
 	};
 }
