@@ -11,6 +11,7 @@ import { memoryControlClient } from "./memoryControlClient";
  */
 
 export type MemoryScopeTab = "all" | "user" | "project";
+export type MemoryModeError = "automaticNeedsModel" | "saveFailed";
 
 export interface MemoryDetailState {
 	readonly memoryId: string;
@@ -24,6 +25,7 @@ export function useMemoryListModel() {
 	const [policy, setPolicyState] = useState<MemoryPolicyState | null>(null);
 	const [policyError, setPolicyError] = useState(false);
 	const [modeSaving, setModeSaving] = useState(false);
+	const [modeError, setModeError] = useState<MemoryModeError | null>(null);
 	const [scope, setScope] = useState<MemoryScopeTab>("all");
 	const [query, setQuery] = useState("");
 	const [items, setItems] = useState<readonly MemoryListItem[]>([]);
@@ -92,9 +94,17 @@ export function useMemoryListModel() {
 
 	const setMode = useCallback(async (state: MemoryPolicyState) => {
 		setModeSaving(true);
+		setModeError(null);
 		try {
 			const saved = await memoryControlClient.setMemoryPolicy(state);
 			setPolicyState(saved);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			setModeError(
+				/automatic 模式必须配置抽取模型|extraction model|抽取模型/i.test(message)
+					? "automaticNeedsModel"
+					: "saveFailed",
+			);
 		} finally {
 			setModeSaving(false);
 		}
@@ -141,6 +151,7 @@ export function useMemoryListModel() {
 			policy,
 			policyError,
 			modeSaving,
+			modeError,
 			setMode,
 			scope,
 			setScope,
@@ -172,6 +183,7 @@ export function useMemoryListModel() {
 			items,
 			loading,
 			modeSaving,
+			modeError,
 			openDetail,
 			page,
 			policy,
