@@ -1,7 +1,7 @@
 ---
 id: TASK-0605
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: packages/plugins
 requirement: []
@@ -51,7 +51,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：中文提示改为「设置 → 应用环境」，英文提示改为 “Settings → Environment”；新增 `engine-node-copy.test.ts` 锁定当前文案并拒绝旧「环境管理」/“Environments” 说法。定向 2/2；插件包完整测试 132/132、936/936；`test:impact` 132/132、936/936；`test:changed` 全量包测试通过（桌面 1187 passed、2 skipped；cli-host 52 passed、1 skipped）；完整 `bun run check` 通过。
 - 评审与集成：待 PR Review。
-- 未运行与风险：待记录。
+- 未运行与风险：未启动 Desktop 做人工点击验收；该切片只覆盖缺少托管 Node 时的静态提示文案，不改变设置导航或运行时安装行为。
 - 发布：未授权。
