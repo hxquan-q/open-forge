@@ -158,3 +158,23 @@ it("unmounts consumers of a dead port and restarts the design engine automatical
 	expect(mocks.startDesignServer).toHaveBeenCalledTimes(2);
 	expect(host.querySelector('[data-testid="design-canvas"]')?.getAttribute("data-port")).toBe("53120");
 });
+
+it("shows the managed Node settings guidance when the local Node command cannot start", async () => {
+	mocks.startDesignServer.mockRejectedValueOnce(new Error("Command failed to start: node (ENOENT)"));
+
+	await act(async () => root.render(<CanvasTab />));
+	await flush();
+
+	expect(host.textContent).toContain("engine.error.node");
+	expect(host.textContent).not.toContain("Command failed to start");
+});
+
+it("keeps the remote host detail when Node is missing on a remote machine", async () => {
+	mocks.startDesignServer.mockRejectedValueOnce(new Error("Command failed to start: node (ENOENT on remote host builder)"));
+
+	await act(async () => root.render(<CanvasTab />));
+	await flush();
+
+	expect(host.textContent).toContain("ENOENT on remote host builder");
+	expect(host.textContent).not.toContain("engine.error.node");
+});
