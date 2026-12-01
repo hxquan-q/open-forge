@@ -20,78 +20,83 @@ export function sanitizeBinaryOutput(value: string): string {
 		.join("");
 }
 
-/** Incremental command output decoder that preserves the foreground UTF-8/GB18030 fallback. */
+const ENCODING_SAMPLE_BYTES = 4096;
+
+/**
+ * Incremental command output decoder that approximates the foreground UTF-8/GB18030 fallback.
+ * ASCII is emitted immediately because it is identical in both encodings. Once non-ASCII
+ * bytes appear, a bounded sample is withheld until the fallback decision is unambiguous.
+ */
 export class StreamingCommandOutputDecoder {
 	private decoder: TextDecoder | undefined;
-	private pending: number[] = [];
-	private expectedContinuationBytes = 0;
-	private firstByteMinimum = 0x80;
-	private firstByteMaximum = 0xbf;
+	private undecided: number[] = [];
+	private seenNonAscii = false;
 
 	decode(data: Buffer): string {
+		if (this.decoder) return this.decoder.decode(data, { stream: true });
+
 		let output = "";
 		let index = 0;
-		while (index < data.length) {
-			if (this.decoder) {
-				output += this.decoder.decode(data.subarray(index), { stream: true });
-				break;
-			}
-			const byte = data[index];
-			if (this.expectedContinuationBytes === 0) {
-				if (byte < 0x80) {
-					output += String.fromCharCode(byte);
-					index += 1;
-					continue;
-				}
-				const sequenceLength = utf8SequenceLength(byte);
-				if (sequenceLength === 0) {
-					output += this.selectDecoder("gb18030", [byte]);
-					index += 1;
-					continue;
-				}
-				this.pending = [byte];
-				this.expectedContinuationBytes = sequenceLength - 1;
-				[this.firstByteMinimum, this.firstByteMaximum] = utf8FirstContinuationRange(byte);
+		if (!this.seenNonAscii) {
+			while (index < data.length && data[index] < 0x80) {
+				output += String.fromCharCode(data[index]);
 				index += 1;
-				continue;
 			}
+			if (index < data.length) this.seenNonAscii = true;
+		}
+		if (!this.seenNonAscii) return output;
 
-			const validContinuation =
-				byte >= 0x80 &&
-				byte <= 0xbf &&
-				(this.pending.length > 1 || (byte >= this.firstByteMinimum && byte <= this.firstByteMaximum));
-			this.pending.push(byte);
-			index += 1;
-			if (!validContinuation) {
-				output += this.selectDecoder("gb18030", this.pending);
-				continue;
-			}
-			this.expectedContinuationBytes -= 1;
-			if (this.expectedContinuationBytes === 0) {
-				output += this.selectDecoder("utf-8", this.pending);
-			}
+		for (const byte of data.subarray(index)) this.undecided.push(byte);
+		const status = utf8BufferStatus(this.undecided);
+		if (status === "invalid" || this.undecided.length >= ENCODING_SAMPLE_BYTES) {
+			output += this.selectDecoder(status === "invalid" ? "gb18030" : "utf-8");
 		}
 		return output;
 	}
 
 	end(): string {
-		const pending = this.pending;
-		this.pending = [];
-		this.expectedContinuationBytes = 0;
 		if (!this.decoder) {
-			if (pending.length === 0) return "";
-			return new TextDecoder("gb18030").decode(Uint8Array.from(pending));
+			const bytes = Uint8Array.from(this.undecided);
+			this.undecided = [];
+			if (bytes.length === 0) return "";
+			try {
+				return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+			} catch {
+				return new TextDecoder("gb18030").decode(bytes);
+			}
 		}
-		const decoder = this.decoder;
-		return decoder.decode(Uint8Array.from(pending)) + decoder.decode();
+		return this.decoder.decode();
 	}
 
-	private selectDecoder(encoding: "utf-8" | "gb18030", bytes: readonly number[]): string {
+	private selectDecoder(encoding: "utf-8" | "gb18030"): string {
 		this.decoder = new TextDecoder(encoding);
-		this.pending = [];
-		this.expectedContinuationBytes = 0;
-		return this.decoder.decode(Uint8Array.from(bytes), { stream: true });
+		const bytes = Uint8Array.from(this.undecided);
+		this.undecided = [];
+		return this.decoder.decode(bytes, { stream: true });
 	}
+}
+
+function utf8BufferStatus(bytes: readonly number[]): "valid" | "invalid" | "incomplete" {
+	let index = 0;
+	while (index < bytes.length) {
+		const firstByte = bytes[index];
+		if (firstByte < 0x80) {
+			index += 1;
+			continue;
+		}
+		const sequenceLength = utf8SequenceLength(firstByte);
+		if (sequenceLength === 0) return "invalid";
+		if (index + sequenceLength > bytes.length) return "incomplete";
+		const [firstMinimum, firstMaximum] = utf8FirstContinuationRange(firstByte);
+		for (let offset = 1; offset < sequenceLength; offset += 1) {
+			const continuation = bytes[index + offset];
+			const minimum = offset === 1 ? firstMinimum : 0x80;
+			const maximum = offset === 1 ? firstMaximum : 0xbf;
+			if (continuation < minimum || continuation > maximum) return "invalid";
+		}
+		index += sequenceLength;
+	}
+	return "valid";
 }
 
 function utf8SequenceLength(firstByte: number): number {

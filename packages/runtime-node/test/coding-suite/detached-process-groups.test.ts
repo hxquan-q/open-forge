@@ -245,10 +245,14 @@ describe("detached process helpers", () => {
 		const utf8 = new StreamingCommandOutputDecoder();
 		const snowman = Buffer.from("☃", "utf8");
 		expect(utf8.decode(snowman.subarray(0, 1))).toBe("");
-		expect(utf8.decode(snowman.subarray(1))).toBe("☃");
+		expect(utf8.decode(snowman.subarray(1))).toBe("");
+		expect(utf8.end()).toBe("☃");
 
 		const gb18030 = new StreamingCommandOutputDecoder();
 		expect(gb18030.decode(Buffer.from([0xce, 0xc4, 0xbc, 0xfe]))).toBe("文件");
+
+		const validUtf8PrefixedGb18030 = new StreamingCommandOutputDecoder();
+		expect(validUtf8PrefixedGb18030.decode(Buffer.from([0xc3, 0xbc, 0xd6, 0xd0]))).toBe("眉中");
 	});
 
 	it("ends after a bounded grace when an unrelated process keeps inherited pipes open", async () => {
