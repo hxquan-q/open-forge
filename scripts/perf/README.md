@@ -143,14 +143,14 @@ node scripts/perf/terminal-session-fanout.bench.mjs --holdout
 
 ## Terminal 真实 PTY 输出洪水基准
 
-`terminal-pty-flood.bench.mjs` 用 `node-pty` 直接 spawn 当前 Node 可执行文件（不经过 shell）同步写入确定性小块洪水，测量真实 PTY raw 事件数、`TerminalSession` 合批后事件数、字节顺序 hash、replay 精确后缀、退出码与事件循环心跳。它覆盖真实 PTY 边界，但不覆盖交互 shell、renderer IPC 或 xterm 渲染。
+`terminal-pty-flood.bench.mjs` 用 `node-pty` 直接 spawn 当前 Node 可执行文件（不经过 shell）同步写入确定性小块洪水，测量真实 PTY raw 事件数、`TerminalSession` 合批后事件数、完成哨兵、replay 精确 raw-chunk oracle、退出顺序与事件循环心跳。它覆盖真实 PTY 边界，但不覆盖交互 shell、renderer IPC 或 xterm 渲染。
 
 ```sh
 node scripts/perf/terminal-pty-flood.bench.mjs --out /tmp/terminal-pty-flood.json
 node scripts/perf/terminal-pty-flood.bench.mjs --holdout
 ```
 
-核心结果：`drainMedianMs`、`rawPtyDataEventCountMedian`、`sessionDataEventCountMedian`、`sessionVsRawEventRatio`、`writeToSessionCompressionRatio`、`heartbeatDelayMedianMs/MaxMs`。正确性要求子进程 exitCode 为 0、raw/session 字节完整、session hash 与输入一致、session 事件数不超过 raw PTY 事件数、replay 是完整输出的精确后缀且不超过 ring buffer 上限。`--holdout` 改变块数与块长，用于避免按固定夹具调参。
+核心结果：`drainMedianMs`、`rawPtyDataEventCountMedian`、`sessionDataEventCountMedian`、`sessionVsRawEventRatio`、`writeToSessionCompressionRatio`、`heartbeatDelayMedianMs/MaxMs`。正确性要求子进程 exitCode 为 0、输出都在退出事件前送达、session 事件数不超过 raw PTY 事件数、replay 与按真实 raw chunk 模拟的 ring buffer 完全一致；POSIX 要求 fixture payload/hash 精确匹配，Windows 允许 ConPTY 控制序列穿插但要求每个 fixture chunk 有序且完整。`--holdout` 改变块数与块长，用于避免按固定夹具调参。
 
 ## 会话历史增量读取基准
 
