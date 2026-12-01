@@ -94,6 +94,31 @@ describe("Coding Agent bootstrap", () => {
 		expect(initial.scopedModels[0]?.model).toMatchObject({ provider: "test", id: "plain-model" });
 		expect(initial.model).toMatchObject({ provider: "test", id: "plain-model" });
 	});
+
+	it("uses an explicit provider selection view without scanning unrelated credentials", async () => {
+		const settingsManager = createInMemorySettingsRuntime();
+		const authStorage = AuthStorage.inMemory();
+		const modelRegistry = createCodingAgentModelRuntime(authStorage, {
+			modelsJsonPath: "unused",
+			configFileSource: { exists: () => false, read: () => "" },
+			builtInModels: [plainModel],
+		});
+		const availableSpy = vi.spyOn(modelRegistry, "getAvailable");
+		const bootstrap = await createCodingAgentBootstrap({
+			args: ["--mode", "rpc", "--provider", "test", "--api-key", "cli-key"],
+			cwd: "/workspace",
+			agentDir: "/state",
+			settingsManager,
+			authStorage,
+			modelRegistry,
+			createResourceRuntime: () => emptyResourceRuntime(),
+		});
+
+		const initial = await resolveCodingAgentInitialModel(bootstrap);
+
+		expect(initial.model).toMatchObject({ provider: "test", id: "plain-model" });
+		expect(availableSpy).not.toHaveBeenCalled();
+	});
 });
 
 function emptyResourceRuntime(): SessionResourceRuntime {
