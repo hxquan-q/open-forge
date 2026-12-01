@@ -22,6 +22,7 @@ describe("terminal output benchmark harness", () => {
 		expect(() => parseArgs(["--chunk-length", "7"])).toThrow("at least 8");
 		expect(() => parseArgs(["--chunk-length", "32", "--limit", "63"])).toThrow("at least two chunks");
 		expect(() => parseArgs(["--bogus"])).toThrow("unknown argument");
+		expect(() => parseArgs(["--chunk-length", "16", "--limit", "32", "--holdout"])).toThrow("at least two chunks");
 	});
 
 	it("runs the correctness oracle on a small deterministic flood", async () => {

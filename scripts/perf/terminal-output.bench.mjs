@@ -53,14 +53,14 @@ export function parseArgs(argv) {
 		if (!Number.isInteger(value) || value < 1) throw new Error(`${flag} must be a positive integer`);
 		options[numeric] = value;
 	}
-	if (options.chunks < 8) throw new Error("--chunks must be at least 8");
-	if (options.chunkLength < 8) throw new Error("--chunk-length must be at least 8");
-	if (options.limit < options.chunkLength * 2) throw new Error("--limit must hold at least two chunks");
-	if (options.repeats < 1) throw new Error("--repeats must be a positive integer");
 	if (options.holdout) {
 		options.chunks += 97;
 		options.chunkLength += 3;
 	}
+	if (options.chunks < 8) throw new Error("--chunks must be at least 8");
+	if (options.chunkLength < 8) throw new Error("--chunk-length must be at least 8");
+	if (options.limit < options.chunkLength * 2) throw new Error("--limit must hold at least two chunks");
+	if (options.repeats < 1) throw new Error("--repeats must be a positive integer");
 	return options;
 }
 
@@ -70,7 +70,14 @@ export function median(values) {
 }
 
 function makeChunk(index, length) {
-	return `chunk-${index}:`.padEnd(length, "x").slice(0, length);
+	const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
+	let encoded = "";
+	for (let value = index; ; value = Math.floor(value / alphabet.length)) {
+		encoded = alphabet[value % alphabet.length] + encoded;
+		if (value < alphabet.length) break;
+	}
+	if (encoded.length > length) throw new Error("chunk length cannot encode the fixture index");
+	return encoded.padStart(length, alphabet[0]);
 }
 
 function makeFixture(options) {
