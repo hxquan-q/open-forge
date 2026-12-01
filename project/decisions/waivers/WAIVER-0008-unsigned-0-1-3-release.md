@@ -1,7 +1,7 @@
 ---
 id: WAIVER-0008
 rule: docs/dev/agent-rules/delivery.md 的发布合同（macOS 签名/公证与发布制品准入）
-status: active
+status: resolved
 owner: desktop-release
 reason: 仓库与 desktop-production 环境均未配置 macOS 签名/公证凭据；用户于 2026-10-26 明确要求先发布未签名的 0.1.3
 risk: macOS 产物未做 Developer ID 签名与公证，Gatekeeper 会拦截；Windows/Linux 产物未做代码签名；无法用签名证明来源与完整性
@@ -25,4 +25,4 @@ expires: 2026-11-30
 
 ## 结果
 
-待 0.1.3 发布后回填实际 workflow 运行、制品与残余风险。
+0.1.3 已按该有限例外完成 GitHub pre-release，制品页为 `hxquan-q/open-forge` 的 `v0.1.3` Release。0.1.4 的已发布说明也声明未签名/未公证并引用本条，制品页为同一仓库的 `v0.1.4` Release；仓库内未找到针对 0.1.4 的独立续期或重新授权记录，因此这里只把它作为历史引用事实登记，不 retroactively 扩大本条授权范围，也不修改已发布说明。本条一次性例外到期后不再续期，后续版本回到当前发布合同。`VETTA_ALLOW_UNSIGNED_RELEASE` 的仓库变量撤销结果无法由本仓库内容证明；后续发布前必须确认该变量未设置或不为 `true`。残余风险限历史 0.1.3/0.1.4 未签名制品及该变量若仍残留启用时的发布准入风险。
