@@ -200,7 +200,7 @@ describe("background command lifecycle", () => {
 
 		expect(settled).toBe(true);
 		expect(service.get(task.id)).toMatchObject({ status: "killed", endedBy: "dispose" });
-		expect(outputStore.removed).toContain(`memory://${task.id}`);
+		expect(outputStore.removed).not.toContain(`memory://${task.id}`);
 	});
 
 	it("keeps completion pending until asynchronous output close releases buffered writes", async () => {

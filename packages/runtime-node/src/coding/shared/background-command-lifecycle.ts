@@ -44,6 +44,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 	const registry = host.detachedProcessRegistry;
 	let counter = 0;
 	let disposed = false;
+	let discardFinalizedOutput = false;
 	const reservedTaskIds = new Set<string>();
 	const readDetachedRecords = (): readonly DetachedProcessRecord[] => {
 		if (!registry) return [];
@@ -124,7 +125,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 				task.notified = true;
 				notifyObservers(notificationListeners, { ...task.snapshot });
 			}
-			if (disposed) discardOutput(task);
+			if (discardFinalizedOutput) discardOutput(task);
 		};
 		try {
 			const closing = task.output.close();
@@ -449,6 +450,7 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 		stop,
 		dispose() {
 			disposed = true;
+			discardFinalizedOutput = true;
 			for (const [id, task] of tasks) {
 				if (task.ended) continue;
 				if (task.detachedGroup) void releaseDetachedTask(task);
@@ -480,10 +482,6 @@ export function createBackgroundCommandService(host: BackgroundCommandHost): Bac
 				if (!task.ended) stop(id, "dispose");
 			}
 			await Promise.all(completions);
-			for (const task of tasks.values()) {
-				// Live detached groups keep their file for the next host; finalized output is never read again.
-				if (task.finalized) discardOutput(task);
-			}
 		},
 	};
 }
