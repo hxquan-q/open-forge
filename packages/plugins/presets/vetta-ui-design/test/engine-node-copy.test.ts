@@ -1,9 +1,10 @@
 // Copyright The Open Forge contributors.
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 function locale(language: "zh" | "en"): Record<string, string> {
-	return JSON.parse(readFileSync(new URL(`../locales/${language}.json`, import.meta.url), "utf8")) as Record<string, string>;
+	return JSON.parse(readFileSync(join(__dirname, `../locales/${language}.json`), "utf8")) as Record<string, string>;
 }
 
 describe("design engine Node missing copy", () => {
