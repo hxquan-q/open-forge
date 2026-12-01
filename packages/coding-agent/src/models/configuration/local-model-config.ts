@@ -12,6 +12,7 @@ export interface LocalModelConfigResult {
 	readonly overrides: ReadonlyMap<string, ProviderOverride>;
 	readonly modelOverrides: ReadonlyMap<string, ReadonlyMap<string, ModelOverride>>;
 	readonly apiKeys: ReadonlyMap<string, string>;
+	readonly credentialRefs: ReadonlySet<string>;
 	readonly providerNames: ReadonlySet<string>;
 	readonly error: string | undefined;
 }
@@ -51,6 +52,7 @@ export function loadLocalModelConfig(
 		const overrides = new Map<string, ProviderOverride>();
 		const modelOverrides = new Map<string, ReadonlyMap<string, ModelOverride>>();
 		const apiKeys = new Map<string, string>();
+		const credentialRefs = new Set<string>();
 		for (const [providerName, provider] of Object.entries(validConfig.providers)) {
 			if (provider.baseUrl || provider.headers || provider.apiKey) {
 				overrides.set(providerName, {
@@ -60,6 +62,7 @@ export function loadLocalModelConfig(
 				});
 			}
 			if (provider.apiKey) apiKeys.set(providerName, provider.apiKey);
+			if (provider.credentialRef) credentialRefs.add(providerName);
 			if (provider.modelOverrides) {
 				modelOverrides.set(providerName, new Map(Object.entries(provider.modelOverrides)));
 			}
@@ -74,6 +77,7 @@ export function loadLocalModelConfig(
 			overrides,
 			modelOverrides,
 			apiKeys,
+			credentialRefs,
 			providerNames: parsedModels.providerNames,
 			error,
 		};
@@ -180,6 +184,7 @@ function emptyResult(error?: string): LocalModelConfigResult {
 		overrides: new Map(),
 		modelOverrides: new Map(),
 		apiKeys: new Map(),
+		credentialRefs: new Set(),
 		providerNames: new Set(),
 		error,
 	};
