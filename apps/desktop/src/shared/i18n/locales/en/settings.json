@@ -1712,6 +1712,8 @@
 	"shortcutOpenSettingsDesc": "Open the settings page",
 	"shortcutOpenCommandMenuLabel": "Open command menu",
 	"shortcutOpenCommandMenuDesc": "Centered palette for projects, sessions, abilities, settings and plugin views",
+	"shortcutPreviousSessionLabel": "Previous session",
+	"shortcutPreviousSessionDesc": "Jump back to the previously opened session; press again to return. Use the launcher to pick an older one.",
 	"shortcutSaveFileLabel": "Save File",
 	"shortcutSaveFileDesc": "Save the current file in the right-side editor",
 	"shortcutBrowserElementPickerLabel": "Pick page element",

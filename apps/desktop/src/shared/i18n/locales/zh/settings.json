@@ -1712,6 +1712,8 @@
 	"shortcutOpenSettingsDesc": "打开设置页面",
 	"shortcutOpenCommandMenuLabel": "打开命令面板",
 	"shortcutOpenCommandMenuDesc": "居中弹出，搜索项目、会话、能力、设置与插件视图",
+	"shortcutPreviousSessionLabel": "回到上一个会话",
+	"shortcutPreviousSessionDesc": "回到上一个打开的会话，再按一次切回来。想挑更早的会话用启动器。",
 	"shortcutSaveFileLabel": "保存文件",
 	"shortcutSaveFileDesc": "保存右侧文件编辑器中的当前文件",
 	"shortcutBrowserElementPickerLabel": "选取网页元素",
