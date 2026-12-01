@@ -38,7 +38,7 @@ function storageKey(cwd: string): string {
 
 function isLocalNodeStartFailure(error: unknown): boolean {
 	const message = error instanceof Error ? error.message : String(error);
-	return message.startsWith("Command failed to start: node (") && !message.includes("remote host");
+	return message.includes("Command failed to start: node (ENOENT)") && !message.includes("remote host");
 }
 
 export function CanvasTab() {
