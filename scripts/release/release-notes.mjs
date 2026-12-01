@@ -129,6 +129,17 @@ export function releaseNotesVersions(root = repositoryRoot) {
 		.sort();
 }
 
+/** 已有碎片目录的版本号；未来版本的暂存碎片也应纳入格式校验。 */
+function fragmentVersions(root = repositoryRoot) {
+	const dir = join(root, RELEASE_NOTES_DIR, "fragments");
+	if (!existsSync(dir)) return [];
+	return readdirSync(dir, { withFileTypes: true })
+		.filter((entry) => entry.isDirectory())
+		.map((entry) => /^v(\d+\.\d+\.\d+)$/.exec(entry.name)?.[1])
+		.filter((version) => version !== undefined)
+		.sort();
+}
+
 /** 某版本已有的碎片路径，按文件名排序，保证汇编顺序稳定。 */
 export function listFragmentPaths(version, root = repositoryRoot) {
 	const dir = join(root, fragmentsDir(version));
@@ -285,6 +296,12 @@ export function collectReleaseNotesProblems(version, root = repositoryRoot) {
 	}));
 	for (const fragment of fragments) {
 		problems.push(...fragmentProblems(fragment));
+	}
+	for (const fragmentVersion of fragmentVersions(root)) {
+		if (fragmentVersion === version) continue;
+		for (const fragmentPath of listFragmentPaths(fragmentVersion, root)) {
+			problems.push(...fragmentProblems({ path: fragmentPath, content: readFileSync(join(root, fragmentPath), "utf8") }));
+		}
 	}
 
 	// 内容层校验：允许小节之外的标题、小节外条目、占位记号判负；
