@@ -659,6 +659,18 @@ describe("CodingAgentModelRuntime", () => {
 			expect(registry.getAvailable().some((entry) => entry.provider === "custom-provider")).toBe(false);
 		});
 
+		test("empty credentialRef is ignored without invalidating other providers", () => {
+			writeRawModelsJson({
+				"empty-ref-provider": providerWithCredentialRef(""),
+				"other-provider": providerWithApiKey("TEST_KEY"),
+			});
+
+			const registry = createCodingAgentModelRuntime(authStorage, { modelsJsonPath });
+
+			expect(getModelsForProvider(registry, "empty-ref-provider")).toHaveLength(1);
+			expect(getModelsForProvider(registry, "other-provider")).toHaveLength(1);
+		});
+
 		test("credentialRef provider becomes available when runtime key is injected", async () => {
 			writeRawModelsJson({
 				"custom-provider": providerWithCredentialRef("desktop-credential-ref"),

@@ -70,7 +70,7 @@ export const ModelOverrideSchema = Type.Object({
 export const ProviderModelConfigSchema = Type.Object({
 	baseUrl: Type.Optional(Type.String({ minLength: 1 })),
 	apiKey: Type.Optional(Type.String({ minLength: 1 })),
-	credentialRef: Type.Optional(Type.String({ minLength: 1 })),
+	credentialRef: Type.Optional(Type.String()),
 	api: Type.Optional(Type.String({ minLength: 1 })),
 	headers: Type.Optional(Type.Record(Type.String(), Type.String())),
 	authHeader: Type.Optional(Type.Boolean()),
