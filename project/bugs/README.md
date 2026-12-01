@@ -22,6 +22,7 @@
 | `BUG-0216` | 自主发布 harness 测试泄漏宿主机 Git URL rewrite 配置 | verifying | P2 | — |
 | `BUG-0217` | 打包 Desktop Host 端口与空会话目录失败 | verifying | P0 | — |
 | `BUG-0218` | Desktop 启动时空配置也触发 safeStorage 钥匙串阻塞 | verifying | P0 | — |
+| `BUG-0220` | Desktop 记忆模式控件因根节点零宽不可点击 | verifying | P1 | — |
 | `BUG-0214` | 项目侧栏入口“新建项目”文案误导 | verifying | P3 | — |
 | `BUG-0200` | 批量队列状态面板硬编码中文且统计重复扫描任务列表 | verifying | P2 | — |
 | `BUG-0208` | 高负载事件循环下命令退出输出 flush 仍可能未完成 | verifying | P1 | — |
