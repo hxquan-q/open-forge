@@ -35,6 +35,10 @@ SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五�
 
 这不是 demo 的纯前端卡。数据库记录版本化 SQL、授权执行者及写出/执行/回查状态；前后端列明完整制品与目标映射。实际 SQL/停服/替换顺序按兼容性确认，不把章节顺序当执行顺序；菜单按钮先核对再新增/更新，不重复注册或扩大权限。能力或授权不足仍交付卡与已有制品，由用户/获准执行者执行，不能把构建、计划或按钮可见写成已部署/已验收。详情按模板、共享合同及原构建/数据库 Skills 执行，不访问生产或通过 DBX 写库。
 
+数据库变更交付强制成对：开发生成每份正向变更 SQL 时同时交付对应回退 SQL，双向标明版本/路径/适用条件并同步维护；具体规则唯一来源为 [数据库变更留档](agent/skills/database-change-control/SKILL.md)。测试核对撤销逻辑与隔离验证证据，部署卡列配对清单和各自状态；缺有效回退 SQL 不标完成、不放行对应迁移，不能仅以备份说明或前向修复方案代替。不可逆或缺原值时先标阻塞并补齐恢复前提/调整设计，不生成空文件或危险删除凑配套；不自动执行脚本，不改变真实业务项目或已有数据库。
+
+新增命名规则只约束正式 Agent：新建二开表与新增二开列均以 `t_custom_` 开头，包含主键/组织/时间/归属/逻辑删除公共列；已有表列保持真实名称，不能为前缀批量改名或重复添加同义列。`t_dcp_` 是其他模块特例，不是通用二开前缀。物理名与 Java/DTO/API/显示标签分开，须核实 ORM、组织隔离及可信填充等实际映射；用户归属/逻辑删除语义不变。命名唯一正文见 [数据库命名规则](agent/skills/database-change-control/SKILL.md#新增二开表与列命名)，本次不修改业务工程或数据库。
+
 ## 共享 Skills 与来源去重
 
 `agent.skillPaths = ["agent/skills"]` 是 **plugin 级共享目录**；按各 Agent Prompt 与 Skill 的 description/正文触发条件调用，不是 per-agent Skill 隔离。接手执行、测试回查可按同一条件使用，角色分配不是权限隔离。
@@ -58,7 +62,7 @@ SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五�
 | 组织范围与权限边界 | organization-scope-and-data-permission | 开发/测试；CustomDev 与 Workshop 过滤/授权差异 |
 | 查询与分页 | query-pagination-and-n-plus-one | 开发/测试；批量关联、数据库分页、真实 total |
 | 新增写操作幂等 | idempotent-insert-operations | 开发/测试；非幂等写操作，实际设施需核实 |
-| 数据库变更留档 | database-change-control | 开发/测试/部署；SQL 留项目、执行边界、逻辑删除单位唯一来源 |
+| 数据库变更留档 | database-change-control | 开发/测试/部署；正向 SQL 必须配套回退 SQL、同版本交付，缺配套不算完成；执行边界与逻辑删除单位唯一来源 |
 | 后端CRUD与API契约 | backend-crud-and-api-contract | 开发/测试；CustomDev 自身模块/API，不套 Workshop 基类 |
 | 用户元数据 | user-metadata-and-audit-boundary | 开发/需求/测试；新表用户归属可信赋值唯一来源，与审计区分 |
 | 前端按钮与表单 | frontend-buttons-and-forms | 开发按需参考；明确只属于 Workshop 风格，不能自动套用 |

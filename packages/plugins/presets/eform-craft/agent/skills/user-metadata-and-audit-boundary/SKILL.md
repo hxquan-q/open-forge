@@ -8,11 +8,11 @@ description: "设计记录归属、创建/修改人或评估其与操作审计�
 
 ## CustomDev 新二开表（唯一赋值规则）
 
-- 必须包含 `creator_id`、`modifier_id`，类型 BIGINT，关联 `t_sys_user.id`；创建时 Service 从可信 `UserContextHolder` 设置 creatorId，修改时设置 modifierId。
+- 新建二开表必须包含 `t_custom_creator_id`、`t_custom_modifier_id`，类型 BIGINT，仍关联既有 `t_sys_user.id`（引用目标不改名）；这是 [数据库命名规则](../database-change-control/SKILL.md#新增二开表与列命名) 对归属列的应用。Java 业务属性可保留 creatorId/modifierId，明确映射到上述物理列；创建时 Service 从可信 `UserContextHolder` 设置 creatorId，修改时设置 modifierId。
 - 不接受 DTO 提交：即使用户 JSON 携带这两字段也忽略，不落库。可信来源与网关身份边界需核实，不能把客户端自报用户当可信上下文。
 - 当前模板 UserContextHolder 可解析 userId/username，MybatisPlusMetaObjectHandler 的本地观察是填 createTime/orgId，不会自动填这两个人员字段，Service 需明确赋值。
-- 展示人名通常不持久化，由 Service 按当前项目能力批量填充，不能循环逐条查。modifier_id 是最后修改人，不是每次修改历史。
-- 保持旧平台已有列合同，不将上述新表决定用于批量改名旧核心表。旧 create_by/update_by 有不同历史语义/类型，不能按列数量统计推翻用户决定。
+- 展示人名通常不持久化，由 Service 按当前项目能力批量填充，不能循环逐条查。修改人对应列表示最后修改人，不是每次修改历史。
+- 已建二开表及旧平台已有列合同保持不变，现有 `creator_id`/`modifier_id` 等按真实映射沿用，不改名、不新增同义列凑前缀；新增列按数据库命名规则处理。旧 create_by/update_by 有不同历史语义/类型，不能按列数量统计推翻用户决定。
 
 ## Workshop 参考与功能边界
 
@@ -22,4 +22,4 @@ Workshop 用户 ID 同样指 t_sys_user.id，常见 creatorId/modifierId，审�
 
 测试覆盖创建/修改取当前用户、伪造 DTO 被忽略、读取显示与无权限行为；身份上下文缺失的处理遵循目标合同，不凭空默认用户。
 
-来源：`eformSkill/用户元数据`、Workshop/Practice 书面规范及 2026-11-06 用户裁决/测试核实记录。此处是新表规范，不宣称模板已有所有业务 Service 实现。
+来源：`eformSkill/用户元数据`、Workshop/Practice 书面规范及 2026-11-06 用户裁决/测试核实记录；新增物理列前缀及存量保留按用户 2026-12-01 确认。此处是 Agent 对新表的规范，不宣称模板已有前缀映射或业务 Service 已实现，也不修改已有业务表。

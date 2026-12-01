@@ -6,9 +6,9 @@ priority: P1
 owner: packages/plugins/presets/eform-craft
 source: user-request（2026-11-06 AIMES CustomDev 五角色 Agent Team 改造合同）
 created: 2026-11-06
-updated: 2026-11-30
+updated: 2026-12-01
 related_plan: []
-related_tasks: [TASK-0480, TASK-0561, TASK-0562, TASK-0563]
+related_tasks: [TASK-0480, TASK-0561, TASK-0562, TASK-0563, TASK-0564, TASK-0565]
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -54,11 +54,15 @@ related_tasks: [TASK-0480, TASK-0561, TASK-0562, TASK-0563]
 
 - Given 正式二开包含前后端、数据库及菜单/按钮改动；When 部署成员形成交付；Then 从插件资源读取唯一固定模板并填写完整信息卡，保留共享合同、dev 集成包与测试验收，不退化为纯前端说明。SQL 与制品先后按兼容性确认，菜单按钮先核对已有项再新增/更新；缺授权/能力则标未执行并交获准执行者，失败报告各层实际状态与可验证恢复方案，不只恢复 JAR 或宣称未做的动作成功。
 
+- Given Agent 生成数据库变更 SQL；When 开发、测试与部署交接；Then 每份正向脚本必须同时有配套回退 SQL，同版本维护、双向标注并填写恢复前提/对应路径/摘要与正反向各自验证状态。缺有效回退脚本不得标交付完成或放行对应迁移，备份说明/前向修复不是替代；不能安全撤销时标阻塞并补齐原值/备份或调整迁移设计，不用空文件或危险删除凑配套。该约束只落实到正式 Agent，不修改业务工程文档/代码/已有 SQL/数据库，执行仍须原有授权。
+
+- Given Agent 新建二开表或新增二开列；When 需求/开发形成规格、SQL 与映射；Then 新表及所有新增列包括公共列均以 t_custom_ 开头，已有表列和外部引用目标原名保留，不因规则自动迁移/复制同义列。该前缀只约束数据库物理名，不强迫 Java/DTO/API/页面标签加前缀；主键/组织/逻辑删除/用户归属映射及行为须核实，不以默认驼峰转换冒充前缀剥离或关闭权限校验。
+
 ## 必须保持
 
 - Manifest Schema 已支持五个 Agent、角色 `roles`、team members 与 workflow；不改 `plugin-sdk`、Manifest Schema、`PLUGIN_API_VERSION` 或宿主。
 - `skillPaths` 是 plugin 级共享路径；用职责说明与触发条件控制 Skill 调用，不宣称 per-agent 隔离。
-- CustomDev 新二开表用 `creator_id`/`modifier_id`（BIGINT → `t_sys_user.id`），Service 从可信 `UserContextHolder` 取值且忽略 DTO 提交；逻辑删除使用秒级 `UNIX_TIMESTAMP()`。该决策来自用户确认和 2026-11-06 的只读环境核实；原始材料未随仓库分发，不从 Workshop 推断，也不替代对当前目标环境的核实。
+- CustomDev 新建二开表用 `t_custom_creator_id`/`t_custom_modifier_id`（BIGINT → 既有 `t_sys_user.id`），Service 从可信 `UserContextHolder` 取值且忽略 DTO 提交；新增二开表/列（含公共列）统一 `t_custom_`，已有表列沿用、不追溯改名。Java 属性与物理列显式或经核实映射，组织/逻辑删除等机制须对应实际列；逻辑删除仍使用秒级 `UNIX_TIMESTAMP()`。赋值/删除语义沿用原决定，物理命名前缀及存量保留为用户 2026-12-01 新确认，不要求修改任何现有业务工程/数据库。原始环境材料未随仓库分发，不能替代当前目标核验。
 - 不复制或输出测试数据库凭据；测试 DB 配置仅从 Runtime 所属 AI workspace 获取，且只限测试。
 - 旧 `@esign` 与 `@eaudit` 不再作为成员，其领域内容按触发条件保留为 Skills；迁移提示说明自建 Team/配置须改绑至新角色。
 

@@ -429,6 +429,86 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 		}
 	});
 
+	it("requires t_custom_ on new tables and every new column while preserving existing objects", async () => {
+		const database = await readSkill("database-change-control");
+		for (const marker of [
+			"新建二开表与新增二开列必须以 `t_custom_` 开头",
+			"主键、组织、时间、创建/修改人和逻辑删除等公共列也不豁免",
+			"已有表名、已有列名直接沿用",
+			"已有表上新增二开列仍须使用此前缀",
+			"不为满足前缀重命名存量对象或新增同义列",
+			"t_dcp_",
+			"不是通用二开命名规则",
+			"不自动给 Java 属性、DTO、JSON 参数或页面标签加前缀",
+			"t_custom_id",
+			"t_custom_deleted",
+		])
+			expect(database).toContain(marker);
+		const metadata = await readSkill("user-metadata-and-audit-boundary");
+		expect(metadata).toContain("t_custom_creator_id");
+		expect(metadata).toContain("t_custom_modifier_id");
+		expect(metadata).toContain("t_sys_user.id");
+		expect(await readPluginFile("agent/agents/developer.md")).toContain("新增二开表/列统一 `t_custom_`");
+		expect(await readPluginFile("agent/agents/tester.md")).toContain("新表/新增列的 `t_custom_` 前缀");
+	});
+
+	it("requires explicit ORM and organization mappings instead of assuming old defaults handle prefixed columns", async () => {
+		const backend = await readSkill("backend-crud-and-api-contract");
+		expect(backend).toContain("默认下划线转驼峰不等于前缀剥离");
+		expect(backend).toContain("主键、逻辑删除、Mapper/XML、DTO/API");
+		const org = await readSkill("organization-scope-and-data-permission");
+		expect(org).toContain("t_custom_org_id");
+		expect(org).toContain("表注册、过滤、可信填充、更新守卫");
+		expect(org).toContain("不能关闭组织过滤");
+		const field = await readSkill("form-field-specification-and-base-data");
+		expect(field).toContain("新增列的 `t_custom_` 命名");
+		expect(field).toContain("已有列不追溯改名");
+	});
+
+	it("requires paired rollback SQL throughout development, testing and deployment handoff", async () => {
+		const database = await readSkill("database-change-control");
+		for (const marker of [
+			"每份正向 SQL 必须同时交付配套回退 SQL",
+			"缺少配套回退 SQL 不得标为交付完成",
+			"不得以备份说明或前向修复代替回退脚本",
+			"双向标注对应脚本",
+			"同步更新配套回退 SQL",
+		])
+			expect(database).toContain(marker);
+		const manifest = await readManifest();
+		for (const id of ["developer", "tester", "deployer"]) {
+			const agent = manifest.agent!.agents!.find((item) => item.id === id)!;
+			const prompt = await readPluginFile(agent.systemPromptPath!);
+			expect(prompt).toContain("配套回退 SQL");
+			expect(prompt).toContain("database-change-control");
+		}
+		const card = await readPluginFile(deploymentCardPath);
+		for (const marker of ["正向 SQL 对应项", "回退 SQL 路径与摘要", "回退执行状态/验证证据"]) {
+			expect(card).toContain(marker);
+		}
+		expect(await readPluginFile("agent/workflows/studio.md")).toContain("配套回退 SQL");
+		expect(await readSkill("build-release-and-rollback")).toContain("配套回退 SQL");
+	});
+
+	it("requires real rollback behavior, partial-execution guards and honest isolated verification", async () => {
+		const database = await readSkill("database-change-control");
+		for (const marker of [
+			"只撤销本次实际生效的变更",
+			"正向未执行、已跳过或仅部分执行",
+			"已有同名对象",
+			"原值/备份",
+			"不能生成真实有效回退 SQL 时标阻塞",
+			"空文件、仅注释或 SELECT 1",
+			"不自动执行回退",
+			"隔离数据库",
+			"原状态→正向→回退→恢复比对",
+			"静态检查不能证明可恢复",
+		])
+			expect(database).toContain(marker);
+		expect(await readPluginFile("agent/agents/tester.md")).toContain("未获授权不执行");
+		expect(await readPluginFile(deploymentCardPath)).toContain("不能把备份/前向修复当作配套脚本已齐全");
+	});
+
 	it("routes team and standalone deployers to one full-stack card without replacing the shared contract", async () => {
 		const manifest = await readManifest();
 		const team = manifest.agent!.teams![0]!;
