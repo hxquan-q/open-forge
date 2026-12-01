@@ -150,7 +150,7 @@ node scripts/perf/terminal-pty-flood.bench.mjs --out /tmp/terminal-pty-flood.jso
 node scripts/perf/terminal-pty-flood.bench.mjs --holdout
 ```
 
-核心结果：`drainMedianMs`、`rawPtyDataEventCountMedian`、`sessionDataEventCountMedian`、`sessionVsRawEventRatio`、`writeToSessionCompressionRatio`、`heartbeatDelayMedianMs/MaxMs`。正确性要求子进程 exitCode 为 0、输出都在退出事件前送达、session 事件数不超过 raw PTY 事件数、replay 与按真实 raw chunk 模拟的 ring buffer 完全一致；所有平台先用成熟库 `strip-ansi` 与可打印字符过滤规范化 ConPTY/终端控制序列，再要求 fixture payload/hash 精确匹配；额外重复、缺字或乱序都会失败。`--holdout` 改变块数与块长，用于避免按固定夹具调参。
+核心结果：`drainMedianMs`、`rawPtyDataEventCountMedian`、`sessionDataEventCountMedian`、`sessionVsRawEventRatio`、`writeToSessionCompressionRatio`、`heartbeatDelayMedianMs/MaxMs`。正确性要求子进程 exitCode 为 0、输出都在退出事件前送达、session 事件数不超过 raw PTY 事件数、replay 与按真实 raw chunk 模拟的 ring buffer 完全一致；fixture filler 使用循环字母表而不是长零串，避免把 ConPTY 的 repeat-character 渲染压缩误当成传输丢字；所有平台先用成熟库 `strip-ansi` 与可打印字符过滤规范化 ConPTY/终端控制序列，再要求 fixture payload/hash 精确匹配；额外重复、缺字或乱序都会失败。`--holdout` 改变块数与块长，用于避免按固定夹具调参。
 
 ## 会话历史增量读取基准
 
