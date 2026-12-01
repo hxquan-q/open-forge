@@ -62,10 +62,16 @@ export function parseArgs(argv) {
 	return options;
 }
 
+const FILLER_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
+
 function makeChunk(index, length) {
 	const encoded = `${index.toString(36)}#`;
 	if (encoded.length > length) throw new Error("chunk length cannot encode the fixture index");
-	return (encoded + "0".repeat(length)).slice(0, length);
+	let filler = "";
+	for (let position = 0; position < length - encoded.length; position += 1) {
+		filler += FILLER_ALPHABET[(index + position) % FILLER_ALPHABET.length];
+	}
+	return encoded + filler;
 }
 
 function makeFixture(options) {
@@ -82,7 +88,7 @@ function makeFixture(options) {
 }
 
 function childSource(options, sentinel) {
-	return `const fs=require("fs");const chunks=${options.chunks};const length=${options.chunkLength};for(let index=0;index<chunks;index+=1){const encoded=index.toString(36)+"#";fs.writeSync(1,(encoded+"0".repeat(length)).slice(0,length)+"\\n");}fs.writeSync(1,${JSON.stringify(sentinel)});`;
+	return `const fs=require("fs");const chunks=${options.chunks};const length=${options.chunkLength};const alphabet=${JSON.stringify(FILLER_ALPHABET)};for(let index=0;index<chunks;index+=1){const encoded=index.toString(36)+"#";let filler="";for(let position=0;position<length-encoded.length;position+=1){filler+=alphabet[(index+position)%alphabet.length];}fs.writeSync(1,encoded+filler+"\\n");}fs.writeSync(1,${JSON.stringify(sentinel)});`;
 }
 
 export function probeNodePty() {
