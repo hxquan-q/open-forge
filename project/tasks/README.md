@@ -30,7 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0607` | `in_progress` | — | [启动器方向键边界 UX 修正](TASK-0607-command-menu-arrow-boundary.md)：到顶到底停住而不是回绕。 |
+| `TASK-0607` | `verifying` | — | [启动器方向键边界 UX 修正](TASK-0607-command-menu-arrow-boundary.md)：到顶到底停住而不是回绕。 |
 | `TASK-0606` | `verifying` | — | [plugin-cli 市场最低版本示例修正](TASK-0606-plugin-cli-min-version.md)：停止使用上游 `0.55.0` 作为 Open Forge 示例版本。 |
 | `TASK-0605` | `verifying` | — | [UI 设计插件 Node 缺失提示路径](TASK-0605-ui-design-node-hint.md)：修正为当前「应用环境」设置入口。 |
 | `TASK-0604` | `verifying` | — | [conversation-file-lock 心跳测试加固](TASK-0604-lock-heartbeat-harness.md)：拆掉压缩毫秒时序竞争，独立验证心跳刷新与 stale 回收。 |

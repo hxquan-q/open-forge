@@ -1,7 +1,7 @@
 ---
 id: TASK-0607
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: apps/desktop
 requirement: []
@@ -48,7 +48,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：方向键移动由模运算回绕改为夹紧在扁平行列表边界，回归测试同时覆盖首行 `arrowup` 与末行继续 `arrowdown`。先红后绿定向 25/25；`test:impact` 相关 desktop 13/13 文件、103/103 测试通过；`test:changed` 通过；合并最新 `xquan` 后完整 `bun run check` 通过。Fresh Desktop 实机 Playwright 验证 13 行命令菜单：首行 `ArrowUp` 后选中不变、到达末行后继续 `ArrowDown` 选中不变，Console 0 errors；验证实例已停止。
 - 评审与集成：待 PR Review。
-- 未运行与风险：待记录。
+- 未运行与风险：未做人工视觉截图审查；该切片只改变键盘边界行为，不改变列表内容、排序、打开行为或视觉样式。
 - 发布：未授权。
