@@ -16,6 +16,7 @@
 
 | ID | 标题 | 状态 | 优先级 | 关联计划 |
 |---|---|---|---|---|
+| `BUG-0222` | Desktop 记忆模式保存失败无反馈且 automatic 缺抽取模型不可用 | verifying | P2 | — |
 | `BUG-0221` | Desktop 记忆页首次加载并发打开 SQLite 触发 database is locked | verifying | P2 | — |
 | `BUG-0219` | Desktop 创建智能体空简介被误报配置缺失 | verifying | P2 | — |
 | `BUG-0213` | vetta-ui-design macOS 临时目录测试受 /var 符号链接误红 | verifying | P2 | — |

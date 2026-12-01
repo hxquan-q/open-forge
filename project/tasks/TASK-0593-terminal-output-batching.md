@@ -1,5 +1,5 @@
 ---
-id: TASK-0592
+id: TASK-0593
 type: task
 status: verifying
 priority: P2
@@ -24,8 +24,8 @@ read_paths:
 write_paths:
   - apps/desktop/src/main/terminal/terminal-session.ts
   - apps/desktop/src/main/terminal/terminal-service.test.ts
-  - .github/release-notes/fragments/v0.1.6/task-0592-terminal-output-batching.md
-  - project/tasks/TASK-0592-terminal-output-batching.md
+  - .github/release-notes/fragments/v0.1.6/task-0593-terminal-output-batching.md
+  - project/tasks/TASK-0593-terminal-output-batching.md
   - project/tasks/README.md
 exclusive_paths: []
 depends_on: []

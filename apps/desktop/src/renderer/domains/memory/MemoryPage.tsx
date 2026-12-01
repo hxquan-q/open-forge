@@ -51,6 +51,13 @@ export function MemoryPage() {
 					}
 				: null;
 
+	const modeErrorText =
+		listModel.modeError === "automaticNeedsModel"
+			? t("mode.automaticNeedsModel")
+			: listModel.modeError === "saveFailed"
+				? t("mode.saveFailed")
+				: null;
+
 	return (
 		<MemoryPageView
 			labels={{
@@ -75,6 +82,11 @@ export function MemoryPage() {
 					) : null}
 					{listModel.policyError ? (
 						<p className="text-[12px] text-destructive">{t("policy.error")}</p>
+					) : null}
+					{modeErrorText ? (
+						<p role="alert" className="text-[12px] text-destructive">
+							{modeErrorText}
+						</p>
 					) : null}
 					{listModel.degraded ? (
 						<p className="text-[12px] text-muted-foreground">{t("search.degraded")}</p>
