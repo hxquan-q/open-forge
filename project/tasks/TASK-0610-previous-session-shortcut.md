@@ -62,7 +62,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：新增可配置 `previous-session` 快捷键（默认 Ctrl+Tab）并接入根布局；新增上一会话纯函数与同步 Hook，复用启动器会话落点 helper，viewer/interactive/工作空间行为保持一致。补 Windows/Linux 兼容：`ctrl+` 绑定接受对应 `mod+` 序列，确保 Ctrl+Tab 在两平台真实可按。定向 6 文件 39/39 通过；`test:impact` 172/173 文件、1144/1146 测试通过（1 文件/2 测试为既有 skip）；`test:changed` 通过（desktop 1190/1192 文件、6960/6967 测试，2 文件/7 测试按既有 skip）；Desktop typecheck 与完整 `bun run check` 通过。
-- 评审与集成：待 PR Review。
+- 实际修改与验证：新增可配置 `previous-session` 快捷键（默认 Ctrl+Tab）并接入根布局；新增上一会话纯函数与 Hook，复用启动器会话落点 helper，viewer/interactive/工作空间行为保持一致。补 Windows/Linux 兼容：`ctrl+` 绑定接受对应 `mod+` 序列，确保 Ctrl+Tab 在两平台真实可按。重启后未加载的项目会话按最近记录携带的 cwd 精确重载；批量任务回落到项目根，嵌套普通项目保持自身归属；过期异步结果按代际与活动会话快照丢弃。最终定向 Hook 9/9 通过；`test:impact`、`test:changed`（desktop 1190/1192 文件、6966/6973 测试，2 文件/7 测试按既有 skip）与完整 `bun run check` 均在最终提交通过。
+- 评审与集成：PR Review 多轮发现已修复；最终 Review 无新增阻断，等待 CI 完成后集成。
 - 未运行与风险：未做真实 Desktop GUI 验证；已用 Hook、纯函数、快捷键序列和命令面板回归覆盖关键状态迁移。
 - 发布：未授权。
