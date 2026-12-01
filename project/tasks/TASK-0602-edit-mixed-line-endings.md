@@ -1,7 +1,7 @@
 ---
 id: TASK-0602
 type: task
-status: in_progress
+status: verifying
 priority: P1
 owner: packages/runtime-node
 requirement: []
@@ -49,7 +49,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：LF 归一化现在记录 CRLF 压缩位置并把命中范围映射回原始文件边界；写回内容直接拼接原始文件，未命中行的 LF/CRLF/孤立 CR 字节不再被统一转换，替换文本新增行仍按文件首选行尾写入。新增混合 LF/CRLF exact、fuzzy、replaceAll、多处替换与命中范围自身跨 CRLF 的合同测试。定向 36/36、runtime-node 影响面 266/266、`bun run test:changed` 复跑通过、`bun run check`、runtime-node build 通过；真实文件系统集成验收输出与预期逐字节一致，diff 只展示命中的 `target` 行。
 - 评审与集成：待 PR Review。
-- 未运行与风险：待记录。
+- 未运行与风险：首次 `test:changed` 中既有 `conversation-file-lock` 心跳用例在高并发负载下出现一次 ENOENT 竞态，定向复跑与完整复跑均通过；该锁竞争测试与本次 edit 改动无调用关系。未做发布。
 - 发布：未授权。

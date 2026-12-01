@@ -30,7 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0602` | `in_progress` | — | [edit 保留混合换行原文](TASK-0602-edit-mixed-line-endings.md)：修复混合 LF/CRLF 文件未命中行被统一改写。 |
+| `TASK-0602` | `verifying` | — | [edit 保留混合换行原文](TASK-0602-edit-mixed-line-endings.md)：修复混合 LF/CRLF 文件未命中行被统一改写。 |
 | `TASK-0601` | `verifying` | — | [edit 模糊替换保留原文](TASK-0601-fuzzy-replace-origin.md)：修正模糊匹配替换改写无关内容及混合计数不一致。 |
 | `TASK-0600` | `verifying` | — | [edit 精确文本 replaceAll](TASK-0600-edit-replace-all.md)：跟进上游实现单文件全部出现处一次替换。 |
 | `TASK-0599` | `verifying` | — | [自定义 Provider 凭据引用缺失判定](TASK-0599-custom-provider-credential-ref.md)：避免 CLI 对未注入 credentialRef 的 provider 使用免密占位串。 |
