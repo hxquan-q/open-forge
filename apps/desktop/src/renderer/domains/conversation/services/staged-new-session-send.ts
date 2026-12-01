@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { createConversationUserMessage } from "@shared/conversation";
 import {
 	deriveAttachments,
@@ -14,6 +15,8 @@ import {
 	clearCurrentSessionInputDraft,
 	inputSegmentsAtom,
 	inputValueAtom,
+	isSessionInputDraftEmpty,
+	loadSessionInputDraft,
 	mentionedFilesAtom,
 	persistCurrentSessionInputDraft,
 	persistSessionInputDraft,
@@ -160,8 +163,30 @@ export function cancelStagedPendingSessionSend(messageId: string): StagedSendInp
 /** Restores a staged draft when runtime creation fails before dispatch. */
 export function restoreStagedNewSessionSend(staged: StagedSendInput): void {
 	const store = getDefaultStore();
+	// 用户已经切到别的草稿作用域时，绝不能清当前会话消息或覆盖当前输入框；
+	// 未派发内容写回原新会话 key，回到该新会话页时恢复。
+	if (store.get(activeInputDraftKeyAtom) !== staged.draftKey) {
+		if (!staged.hasOverride && staged.draftKey) {
+			// 创建等待期间用户可能已经在原新会话页继续输入；切换作用域会保存那份更新草稿。
+			// 较晚的用户输入优先，未被替换时首发恢复只填补仍为空的草稿。
+			if (isSessionInputDraftEmpty(loadSessionInputDraft(staged.draftKey))) {
+				persistSessionInputDraft(staged.draftKey, {
+					text: staged.rawText,
+					segments: staged.inputSegments.slice(),
+					appshot: staged.appshot,
+				});
+			}
+		}
+		return;
+	}
 	store.set(chatMessagesAtom, []);
 	if (staged.hasOverride) return;
+	const composerUntouched =
+		store.get(inputValueAtom).trim().length === 0 &&
+		store.get(attachedImagesAtom).length === 0 &&
+		store.get(mentionedFilesAtom).length === 0 &&
+		store.get(appshotAttachmentAtom) === null;
+	if (!composerUntouched) return;
 	store.set(inputSegmentsAtom, staged.inputSegments.slice());
 	store.set(inputValueAtom, staged.rawText);
 	store.set(attachedImagesAtom, staged.attachedImages.slice());

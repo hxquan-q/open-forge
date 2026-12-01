@@ -442,6 +442,18 @@ export function useSessionOpener(): SessionOpenerController {
 			} catch (error) {
 				perfSendMark("session-create-failed", interactionId);
 				markSessionSwitch("session-create-failed");
+				if (myOpenToken !== getOpenSessionToken()) {
+					// 用户已经切到别的会话：失败只交还给发起方恢复草稿，不能清掉当前会话或把人导航回去。
+					if (navigateBeforeCreate) {
+						try {
+							options?.onCreateError?.(error);
+						} catch (restoreError) {
+							console.error("[useSessionOpener] staged input restore failed:", restoreError);
+						}
+					}
+					finishCancelledOpen();
+					return;
+				}
 				if (isExistingSessionOpen) perfSessionSwitchComplete("failed", interactionId);
 				const message = error instanceof Error ? error.message : String(error);
 				console.error("[useSessionOpener] session.create failed:", error);
