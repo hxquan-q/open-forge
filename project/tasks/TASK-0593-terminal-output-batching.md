@@ -12,8 +12,8 @@ related_tasks: [TASK-0590, TASK-0591]
 related_issues: []
 related_bugs: []
 execution: serial
-branch: task/TASK-0592-terminal-output-batching
-worktree: 主工作区串行
+branch: unassigned
+worktree: unassigned（主工作区串行）
 base_commit: 02931608c
 read_paths:
   - AGENTS.md
@@ -49,6 +49,6 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：`TerminalSession` 保留首块即时发送，随后按 8ms 窗口与 64K 单批上限保序合批；退出前 flush 未发送尾部，dispose 清理窗口与待发送数据。新增/更新 4 个定向合同：快照不重复、连续小块合批、退出前 flush、大批量上限立即 flush。
-- 验证结果：定向 terminal service/ring buffer 25/25 通过；`test:impact` 相关两批 18/18 与 32/32 通过；quick gate 与完整 `bun run check` 通过。Bun 实测 12,000 个 64 字符 chunk（768,000 字符）只产生 13 个 data 事件，事件字节数完整，replay 保持 256K 尾部上限。
+- 实际修改与验证：`TerminalSession` 保留首块即时发送，随后按 8ms 窗口与 64K 聚合批次上限（单个 backend chunk 保持原子转发）保序合批；退出前 flush 未发送尾部，dispose 清理窗口与待发送数据；Review 后补强为 replay 先落定待发批次、聚合批次越界前先 flush，并用 MutableDisposable 管理输出计时器。新增/更新 4 个定向合同：快照不重复、连续小块合批、退出前 flush、大批量上限立即 flush。
+- 验证结果：定向 terminal service/ring buffer 25/25 通过；`test:impact` 相关两批 18/18 与 32/32 通过；quick gate 与完整 `bun run check` 通过；Review 修补后定向 terminal service/ring buffer 27/27 通过，impact 相关两批 20/20 与 34/34 通过，quick gate 与完整 `bun run check` 通过。Bun 实测 12,000 个 64 字符 chunk（768,000 字符）只产生 13 个 data 事件，事件字节数完整，replay 保持 256K 尾部上限。
 - 发布：未授权。

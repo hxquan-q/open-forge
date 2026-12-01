@@ -152,6 +152,55 @@ describe("TerminalSession", () => {
 		}
 	});
 
+	it("回放先落定待发输出，之后订阅不会重复收到快照内容", () => {
+		vi.useFakeTimers();
+		try {
+			const backend = new FakeBackend();
+			const target = session(backend);
+			backend.emitData("first");
+			backend.emitData("pending");
+
+			const snapshot = target.replay();
+			const seen: TerminalEvent[] = [];
+			target.subscribe((event) => seen.push(event));
+			vi.advanceTimersByTime(8);
+
+			expect(snapshot.data).toBe("firstpending");
+			expect(seen.filter((event) => event.kind === "data")).toEqual([]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("新增块会越过单批上限时先发出已有批次", () => {
+		vi.useFakeTimers();
+		try {
+			const backend = new FakeBackend();
+			const target = session(backend);
+			const seen: TerminalEvent[] = [];
+			target.subscribe((event) => seen.push(event));
+			const left = "x".repeat(48 * 1024);
+			const right = "y".repeat(32 * 1024);
+
+			backend.emitData("first");
+			backend.emitData(left);
+			backend.emitData(right);
+
+			expect(seen.filter((event) => event.kind === "data")).toEqual([
+				{ kind: "data", data: "first" },
+				{ kind: "data", data: left },
+			]);
+			vi.advanceTimersByTime(8);
+			expect(seen.filter((event) => event.kind === "data")).toEqual([
+				{ kind: "data", data: "first" },
+				{ kind: "data", data: left },
+				{ kind: "data", data: right },
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("进程退出前先补发未合批输出", () => {
 		vi.useFakeTimers();
 		try {
