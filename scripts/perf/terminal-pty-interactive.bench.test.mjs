@@ -8,6 +8,7 @@ import {
 	normalizedTokenCount,
 	parseArgs,
 	shellFamily,
+	summarizeInteractiveMetrics,
 } from "./terminal-pty-interactive.bench.mjs";
 
 const TOKEN = "OPENFORGE_INTERACTIVE_SENTINEL";
@@ -77,6 +78,42 @@ describe("terminal-pty-interactive benchmark", () => {
 			SSH_AUTH_SOCK: "/tmp/agent.sock",
 		}));
 		expect(environment).toEqual({ PATH: "/bin", HOME: "/tmp/home" });
+	});
+
+	it("keeps startup, tail and post-tail exit metrics distinct", () => {
+		const metrics = summarizeInteractiveMetrics([
+			{
+				tokenAtMs: 10,
+				tailExitMs: 30,
+				postTailExitMs: 3,
+				dataEvents: 5,
+				rawDataEvents: 20,
+				heartbeatDelayMedianMs: 0.4,
+				heartbeatDelayMaxMs: 1,
+			},
+			{
+				tokenAtMs: 20,
+				tailExitMs: 40,
+				postTailExitMs: 5,
+				dataEvents: 7,
+				rawDataEvents: 30,
+				heartbeatDelayMedianMs: 0.6,
+				heartbeatDelayMaxMs: 2,
+			},
+			{
+				tokenAtMs: 30,
+				tailExitMs: 50,
+				postTailExitMs: 7,
+				dataEvents: 9,
+				rawDataEvents: 40,
+				heartbeatDelayMedianMs: 0.8,
+				heartbeatDelayMaxMs: 3,
+			},
+		]);
+		expect(metrics.startupTokenMedianMs).toBe(20);
+		expect(metrics.tailExitMedianMs).toBe(40);
+		expect(metrics.postTailExitMedianMs).toBe(5);
+		expect(metrics.postTailExitMedianMs).toBeLessThan(metrics.tailExitMedianMs);
 	});
 
 	it("isolates shell history inside a disposable HOME", () => {

@@ -282,6 +282,18 @@ async function measureInteractiveRound(TerminalSession, ptyModule, shell, termin
 	}
 }
 
+export function summarizeInteractiveMetrics(samples) {
+	return {
+		startupTokenMedianMs: median(samples.map((sample) => sample.tokenAtMs)),
+		tailExitMedianMs: median(samples.map((sample) => sample.tailExitMs)),
+		postTailExitMedianMs: median(samples.map((sample) => sample.postTailExitMs)),
+		dataEventCountMedian: median(samples.map((sample) => sample.dataEvents)),
+		rawDataEventCountMedian: median(samples.map((sample) => sample.rawDataEvents)),
+		heartbeatDelayMedianMs: median(samples.map((sample) => sample.heartbeatDelayMedianMs)),
+		heartbeatDelayMaxMs: Math.max(...samples.map((sample) => sample.heartbeatDelayMaxMs)),
+	};
+}
+
 export async function runBenchmark(options) {
 	const probe = probeNodePty();
 	if (!probe.available) throw new Error(`node-pty unavailable: ${probe.reason}`);
@@ -295,13 +307,7 @@ export async function runBenchmark(options) {
 	const tailToken = tailTokenFor(token);
 	const ptyModule = loadNodePty();
 	const terminalEnvironment = benchmarkTerminalEnvironment(createTerminalEnvironment);
-	const tokenTimes = [];
-	const tailExitTimes = [];
-	const postTailExitTimes = [];
-	const dataEventCounts = [];
-	const rawDataEventCounts = [];
-	const heartbeatMedians = [];
-	const heartbeatMaxes = [];
+	const samples = [];
 	let sample;
 	for (let index = 0; index < options.rounds; index += 1) {
 		sample = await measureInteractiveRound(TerminalSession, ptyModule, shell, terminalEnvironment, token, tailToken);
@@ -320,13 +326,7 @@ export async function runBenchmark(options) {
 			"tail output must arrive before the exit event",
 		);
 		assert.equal(sample.exitCode, 0, "interactive shell must exit successfully");
-		tokenTimes.push(sample.tokenAtMs);
-		tailExitTimes.push(sample.tailExitMs);
-		postTailExitTimes.push(sample.postTailExitMs);
-		dataEventCounts.push(sample.dataEvents);
-		rawDataEventCounts.push(sample.rawDataEvents);
-		heartbeatMedians.push(sample.heartbeatDelayMedianMs);
-		heartbeatMaxes.push(sample.heartbeatDelayMaxMs);
+		samples.push(sample);
 	}
 	return {
 		correctness: {
@@ -358,15 +358,7 @@ export async function runBenchmark(options) {
 			rounds: options.rounds,
 			holdout: options.holdout,
 		},
-		metrics: {
-			startupTokenMedianMs: median(tokenTimes),
-			tailExitMedianMs: median(tailExitTimes),
-			postTailExitMedianMs: median(postTailExitTimes),
-			dataEventCountMedian: median(dataEventCounts),
-			rawDataEventCountMedian: median(rawDataEventCounts),
-			heartbeatDelayMedianMs: median(heartbeatMedians),
-			heartbeatDelayMaxMs: Math.max(...heartbeatMaxes),
-		},
+		metrics: summarizeInteractiveMetrics(samples),
 		verdict: "ok",
 	};
 }
