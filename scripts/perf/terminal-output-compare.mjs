@@ -24,7 +24,15 @@ const MACHINE_KEYS = Object.freeze([
 	"logicalCpuCount",
 	"totalMemoryBytes",
 ]);
-const FIXTURE_KEYS = Object.freeze(["chunks", "chunkLength", "limit", "retainedCount", "retainedLength", "holdout"]);
+const FIXTURE_KEYS = Object.freeze([
+	"chunks",
+	"chunkLength",
+	"limit",
+	"repeats",
+	"retainedCount",
+	"retainedLength",
+	"holdout",
+]);
 const COMPARED_METRICS = Object.freeze([
 	["floodPushMedianMs", "lower"],
 	["replayMedianMs", "lower"],

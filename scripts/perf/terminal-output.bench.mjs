@@ -145,6 +145,7 @@ export async function runBenchmark(options) {
 		tools: { runtime: `node ${process.version}` },
 		fixture: {
 			chunks: options.chunks,
+			repeats: options.repeats,
 			chunkLength: options.chunkLength,
 			limit: options.limit,
 			retainedCount: fixture.retainedCount,

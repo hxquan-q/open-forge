@@ -23,6 +23,7 @@ function report(metrics = {}) {
 			chunks: 12288,
 			chunkLength: 64,
 			limit: 262144,
+			repeats: 3,
 			retainedCount: 4096,
 			retainedLength: 262144,
 			holdout: false,
@@ -91,6 +92,12 @@ describe("terminal output benchmark comparison", () => {
 		const fixture = report();
 		fixture.fixture = { ...fixture.fixture, chunks: 12289 };
 		expect(() => compareTerminalOutputReports(report(), fixture)).toThrow("fixture.chunks");
+	});
+
+	it("rejects different sampling counts", () => {
+		const sampled = report();
+		sampled.fixture = { ...sampled.fixture, repeats: 5 };
+		expect(() => compareTerminalOutputReports(report(), sampled)).toThrow("fixture.repeats");
 	});
 
 	it("rejects reports missing environment metadata", () => {
