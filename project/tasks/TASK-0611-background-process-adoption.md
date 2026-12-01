@@ -81,7 +81,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：适配上游进程组收编方案：本地 POSIX 命令退出后仍存活的进程组会登记为 `detached-process` 后台任务，支持输出跟踪、停止、持久化恢复和重启后重接管；Desktop 活动面板显示「后台进程」徽标，模型通知避免虚构退出码。保留本分支输出冲刷语义，detached 探测从 shell `exit` 即时启动，短生命周期后台进程不会被 1 秒 flush fallback 吞掉；shutdown/dispose 释放观察时关闭输出流，避免泄漏。评审加固已并入：恢复任务保留稳定编号和既有输出；收编 watcher 等待继承输出管道闭合后才结束；本地/SSH 日志和注册表以 0600 创建；Team 聚合面板按运行时路由同名任务操作；显式 timeout 在统一后台执行链内硬停止，不再绕过收编；用户与模型文案不再夸大进程存续保证。第二轮评审加固已并入：shell 退出与收编等待分离，避免按时退出的命令被误杀或误报超时；SSH helper 在登录初始化后重新进入项目目录，未拿到任务号前的停止请求会补发 kill/remove；spawn 失败不再被当作成功；后台输出按流式 UTF-8/GB18030 回退解码；恢复日志只读取尾部；继承管道收尾有界；已终结普通任务日志在清理/关闭时删除。当前定向 runtime-node 28/28、Desktop 9/9 通过；`test:impact` 6971/6971、`test:changed` 与完整 `bun run check` 均通过。
+- 实际修改与验证：适配上游进程组收编方案：本地 POSIX 命令退出后仍存活的进程组会登记为 `detached-process` 后台任务，支持输出跟踪、停止、持久化恢复和重启后重接管；Desktop 活动面板显示「后台进程」徽标，模型通知避免虚构退出码。保留本分支输出冲刷语义，detached 探测从 shell `exit` 即时启动，短生命周期后台进程不会被 1 秒 flush fallback 吞掉；shutdown/dispose 释放观察时关闭输出流，避免泄漏。评审加固已并入：恢复任务保留稳定编号和既有输出；收编 watcher 等待继承输出管道闭合后才结束；本地/SSH 日志和注册表以 0600 创建；Team 聚合面板按运行时路由同名任务操作；显式 timeout 在统一后台执行链内硬停止，不再绕过收编；用户与模型文案不再夸大进程存续保证。第二轮评审加固已并入：shell 退出与收编等待分离，避免按时退出的命令被误杀或误报超时；SSH helper 在登录初始化后重新进入项目目录，未拿到任务号前的停止请求会补发 kill/remove；spawn 失败不再被当作成功；后台输出按流式 UTF-8/GB18030 回退解码；恢复日志只读取尾部；继承管道收尾有界。第三轮评审加固已并入：shell 先切 cwd 再执行命令避免 `cmd &` 优先级绕过；shutdown/quiesce 不再删除仍可读取的命令日志，仅 dispose/clearFinished 清理；输出编码按有界样本整体判定；SSH kill 等待生效后再 remove，并有确定性竞态测试。当前定向 runtime-node 28/28、Desktop 9/9 通过；本轮 `test:impact` 6971/6971 与完整 `bun run check` 已通过；`test:changed` 已通过。
 - 评审与集成：等待 PR CI 与 Review。
 - 未运行与风险：未做真实 Desktop GUI 验证；Windows 无进程组语义、SSH/沙箱路径按 ADR 不收编，`setsid`/二次 fork 换组进程仍是已知缺口。
 - 发布：未授权。
