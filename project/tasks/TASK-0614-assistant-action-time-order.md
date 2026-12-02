@@ -24,6 +24,7 @@ read_paths:
 write_paths:
   - apps/desktop/src/renderer/domains/conversation/components/message-list/AssistantMessage.tsx
   - apps/desktop/src/renderer/domains/conversation/components/message-list/AssistantMessage.waiting.test.tsx
+  - apps/desktop/src/renderer/domains/conversation/components/message-list/AssistantMessage.action-order.test.tsx
   - .github/release-notes/fragments/v0.1.6/task-0614-assistant-action-time-order.md
   - project/tasks/TASK-0614-assistant-action-time-order.md
   - project/tasks/README.md
@@ -50,7 +51,7 @@ updated: 2026-12-02
 
 ## 交付
 
-- 实际修改与验证：完成态 Assistant footer 顺序调整为 copy、usage、time；测试补 DOM 顺序回归。定向 3/3；`test:impact` 通过；完整 `bun run check` 第二次运行通过（首次仅 `spawnSync git ETIMEDOUT` 基础设施超时）。macOS 真实 Desktop 验收通过：真实会话 fixture 中完成回复底部为 Copy → View token usage → RelativeTimeLabel，Console 0 errors（13 warnings），Network 2065 条请求无非 200/304。
+- 实际修改与验证：完成态 Assistant footer 顺序调整为 copy、usage、time；测试补真实控件 DOM 顺序回归。定向 3/3；`test:impact` 通过；完整 `bun run check` 第二次运行通过（首次仅 `spawnSync git ETIMEDOUT` 基础设施超时）。macOS 真实 Desktop 验收通过：真实会话 fixture 中完成回复底部为 Copy → View token usage → RelativeTimeLabel，Console 0 errors（13 warnings），Network 2065 条请求无非 200/304。
 - 评审与集成：等待 PR CI 与 Review。
 - 未运行与风险：未做 Windows/Linux 实机验证；纯 DOM 顺序调整，无平台分支。
 - 发布：未授权。
