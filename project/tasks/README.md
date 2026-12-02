@@ -30,7 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0620` | `verifying` | — | [历史任务台账收口](TASK-0620-task-ledger-closure.md)：同步 TASK-0600 至 TASK-0610 已合并状态。 |
+| `TASK-0620` | `done` | — | [历史任务台账收口](TASK-0620-task-ledger-closure.md)：同步 TASK-0600 至 TASK-0610 已合并状态。 |
 | `TASK-0619` | `done` | — | [Cloud 边界扫描测试降噪](TASK-0619-cloud-boundary-scan.md)：异步调度全量源码扫描，消除并发超时噪声。 |
 | `TASK-0618` | `done` | — | [流式输出滑动跟随底部](TASK-0618-streaming-scroll-glide.md)：回复增长时平滑滑到底，不再一行一跳。 |
 | `TASK-0617` | `done` | — | [启动器入口进行中会话数角标](TASK-0617-command-menu-trigger-count.md)：侧栏启动器按路径去重显示进行中和刚完成会话数。 |
