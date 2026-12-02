@@ -30,7 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0618` | `verifying` | — | [流式输出滑动跟随底部](TASK-0618-streaming-scroll-glide.md)：回复增长时平滑滑到底，不再一行一跳。 |
+| `TASK-0618` | `done` | — | [流式输出滑动跟随底部](TASK-0618-streaming-scroll-glide.md)：回复增长时平滑滑到底，不再一行一跳。 |
 | `TASK-0617` | `done` | — | [启动器入口进行中会话数角标](TASK-0617-command-menu-trigger-count.md)：侧栏启动器按路径去重显示进行中和刚完成会话数。 |
 | `TASK-0616` | `done` | — | [启动器全部已读](TASK-0616-command-menu-mark-all-read.md)：一次清理跑完未看的会话，运行或等待处理的会话不受影响。 |
 | `TASK-0615` | `done` | — | [内置浏览器闲置视图自动休眠](TASK-0615-browser-view-idle-eviction.md)：不可见闲置后释放 WebContentsView，重开按地址懒恢复。 |
