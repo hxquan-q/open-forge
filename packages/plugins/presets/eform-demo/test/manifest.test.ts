@@ -136,6 +136,22 @@ describe("AIMES form demo preset", () => {
 		expect(prototype).toContain("只有用户明确只要本机预览");
 	});
 
+	it("uses dev for source preparation and integration instead of legacy schema or master settings", async () => {
+		const lead = await prompt("demo");
+		const prototype = await prompt("prototype");
+		const workflow = await read("../agent/workflows/demo.md");
+		const readme = await read("../README.md");
+		for (const instructions of [lead, prototype, workflow, readme]) {
+			expect(instructions).toContain("开发基线和集成目标统一为 `dev`");
+		}
+		for (const instructions of [lead, prototype]) {
+			expect(instructions).toContain("旧配置中的 `schema/master` 不作为基线");
+		}
+		expect(prototype).toContain("从远端 `dev` 准备源码");
+		expect(prototype).toContain("私有分支不能命名为 `dev`");
+		expect(prototype).toContain("dev 不存在时报告阻塞");
+	});
+
 	it("passes source evidence and one usable field contract to prototype without requiring database introspection", async () => {
 		const requirements = await prompt("requirements");
 		expect(requirements).toContain("有实体表单附件时");
@@ -217,17 +233,37 @@ describe("AIMES form demo preset", () => {
 		expect(await memberGuide("deployer")).toContain("本卡交用户执行");
 	});
 
-	it("withholds deployment instructions until master integration and a merged-candidate build are complete", async () => {
+	it("withholds deployment instructions until dev integration, build, and writeback are complete", async () => {
 		const deployer = await prompt("deployer");
-		expect(deployer).toContain("完整交付必须先满足上述提交、私有分支推送、最新 `master` 合入和合并后构建");
+		expect(deployer).toContain("完整交付必须先满足上述提交、私有分支推送、最新 `dev` 合入、合并后构建和 dev 回写");
 		expect(deployer).toContain("不能沿用合并前的测试产物");
-		expect(deployer).toContain("不以“未合入 master”声明代替集成");
+		expect(deployer).toContain("不以“未合入 dev”或“尚未回写”声明代替完成");
 		const guide = await memberGuide("deployer");
-		expect(guide).toContain("未完成 master 集成与合并后构建，不生成本卡");
+		expect(guide).toContain("未完成 dev 集成、合并后构建和回写，不生成本卡");
 		expect(guide).toContain("不能将未集成列为未执行项后继续出卡");
 		const workflow = await read("../agent/workflows/demo.md");
 		expect(workflow).toContain("不能沿用合并前的测试产物");
-		expect(await read("../README.md")).toContain("完整交付必须先完成 master 集成");
+		expect(await read("../README.md")).toContain("完整交付必须先完成 dev 集成");
+	});
+
+	it("writes the exact built candidate back to dev only after a successful build", async () => {
+		const deployer = await prompt("deployer");
+		expect(deployer).toMatch(
+			/从同一个合并后的候选用项目实际脚本只构建前端包[\s\S]*构建成功后[\s\S]*git push origin HEAD:dev[\s\S]*核对推送结果/,
+		);
+		expect(deployer).toContain("构建失败不推送 dev");
+		expect(deployer).toContain("dev 回写被拒时保持阻塞");
+		expect(deployer).toContain("不强推、不删除或重建 dev");
+		expect(await prompt("demo")).toContain("授权范围必须包含构建成功后回写远端 dev");
+		expect(await read("../agent/workflows/demo.md")).toContain("回写 dev 成功后出部署指导");
+	});
+
+	it("pins the pre-integration dev commit for frontend recovery rather than a moving branch", async () => {
+		const guide = await memberGuide("deployer");
+		expect(guide).toContain("<本次集成前 dev 提交ID>");
+		expect(guide).toContain("不回退远端分支");
+		expect(guide).not.toContain("切回 `master`");
+		expect(guide).not.toContain("切回 `dev`");
 	});
 
 	it("routes missing integration permission to the user instead of silently downgrading delivery", async () => {
@@ -263,14 +299,14 @@ describe("AIMES form demo preset", () => {
 		expect(deployer).toContain("仅在合并出现实际冲突时");
 		expect(deployer).toContain("构建成功后不再追加测试、静态检测或制品复验");
 		const workflow = await read("../agent/workflows/demo.md");
-		expect(workflow).toContain("构建成功即出部署指导");
+		expect(workflow).toContain("回写 dev 成功后出部署指导");
 		expect(await memberGuide("deployer")).toContain("交付物只有本卡");
 	});
 
-	it("preserves demo mock across master integration and documents user-run acceptance", async () => {
+	it("preserves demo mock across dev integration and documents user-run acceptance", async () => {
 		const deployer = await prompt("deployer");
 		expect(deployer).toMatch(
-			/推送私有分支[\s\S]*`master`[\s\S]*合入本地私有分支[\s\S]*从同一个合并后的候选用项目实际脚本只构建前端包/,
+			/推送私有分支[\s\S]*`dev`[\s\S]*合入本地私有分支[\s\S]*从同一个合并后的候选用项目实际脚本只构建前端包/,
 		);
 		expect(deployer).toContain("保留本表单的随包 JSON mock、不为它新增后端");
 		expect(deployer).toContain("标（固定）的值照抄");

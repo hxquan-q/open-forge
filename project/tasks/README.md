@@ -37,7 +37,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0563` | `verifying` | — | [eform 正式全栈部署信息卡](TASK-0563-eform-fullstack-deployment-card.md)：数据库/前后端替换/重启/菜单按钮权限完整卡；22/22、类型/构建/制品及 quick 通过，demo 不动，待实机验收。 |
 | `TASK-0562` | `verifying` | — | [eform 字段类型两步判定](TASK-0562-eform-field-type-two-step-classification.md)：正式需求/原型已采用实体优先两步法；19/19、类型/构建/制品及 quick 通过，demo 无改动，待模型验收。 |
 | `TASK-0561` | `verifying` | — | [eform 主控职责与三种接手条件](TASK-0561-eform-coordinator-takeover-boundaries.md)：默认不代做，三种条件下接手；合同 17/17、类型/构建/制品及 quick 通过，待真实团队验收。 |
-| `TASK-0560` | `blocked` | PLAN-0033 | [AIMES 表单演示 Code Team](TASK-0560-aimes-form-demo-team.md)：BUG-0214；集成授权不足须转问暂停，最终包必须来自 master 合入后构建，不以本地包出替换卡；合同 21/21、类型通过，quick 仅存量阻断，待模型验收。 |
+| `TASK-0560` | `blocked` | PLAN-0033 | [AIMES 表单演示 Code Team](TASK-0560-aimes-form-demo-team.md)：dev 统一基线，最终构建成功后回写远端 dev 再出卡；合同 24/24、类型通过，quick 仍为存量阻断，待新会话验收。 |
 | `TASK-0559` | `verifying` | — | [仓库个人路径引用盘点与可移植性修复](TASK-0559-portable-repository-references.md)：Code 审计完整报告、历史探针和脱敏输出已入仓并定向复核；用户自行以 xquan 为基线运行 impact；控制器配置按 BUG-0212 暂缓。 |
 | `TASK-0548` | `verifying` | — | [批量队列状态面板本地化、单遍统计与视觉 token 收口](TASK-0548-batch-queue-status-polish.md)：英文界面去硬编码中文，计数单遍聚合，失败/等待状态改语义 token。 |
 | `TASK-0556` | `verifying` | — | [命令退出 flush 事件循环让渡修复](TASK-0556-exit-flush-eventloop-yield.md)：保留退出边界输出，并在后台任务完成前等待输出文件 flush 闭合。 |
