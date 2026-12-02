@@ -2,11 +2,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FollowOutput, IndexLocationWithAlign, StateSnapshot, VirtuosoHandle } from "react-virtuoso";
 
-const MIN_SCROLL_LERP_RATIO = 0.045;
-const IDLE_MAX_SCROLL_LERP_RATIO = 0.18;
-const ACTIVE_MAX_SCROLL_LERP_RATIO = 0.28;
-const SCROLL_DISTANCE_FOR_MAX_RATIO = 900;
-const IDLE_MEASURE_EVERY_N_FRAMES = 4;
+/**
+ * 跟随底部的滑动时间常数：剩余距离按 e^(-t/τ) 衰减，一行（约 24px）的增长约 200ms 滑完。
+ * 按时间而不是按帧算，120Hz 与 60Hz 屏上速度一致。
+ */
+const GLIDE_TIME_CONSTANT_MS = 60;
+/** 滑动最多每秒约 60 次推进：120Hz 屏上隔帧推进，出帧减半、肉眼仍是连续的。 */
+const MIN_GLIDE_FRAME_MS = 15;
+/** 首帧或长时间未推进时按这个间隔计步，避免一次跨太远。 */
+const DEFAULT_GLIDE_FRAME_MS = 16;
+const MAX_GLIDE_FRAME_MS = 100;
 const MAX_CACHED_FEED_STATES = 24;
 const SCROLL_SETTLE_DELAY_MS = 180;
 const INITIAL_TAIL_LOCATION: IndexLocationWithAlign = { index: "LAST", align: "end" };
@@ -65,10 +70,10 @@ function getItemIdentity<T>(items: readonly T[], getItemKey?: (item: T) => strin
 	return `${items.length}:${first ?? ""}:${last ?? ""}`;
 }
 
-function getScrollLerpRatio(diff: number, active: boolean): number {
-	const maxRatio = active ? ACTIVE_MAX_SCROLL_LERP_RATIO : IDLE_MAX_SCROLL_LERP_RATIO;
-	const distanceRatio = Math.min(1, diff / SCROLL_DISTANCE_FOR_MAX_RATIO);
-	return MIN_SCROLL_LERP_RATIO + (maxRatio - MIN_SCROLL_LERP_RATIO) * distanceRatio;
+/** 本帧应滑过的距离：时间衰减，至少 1px（不足 1px 时直接到位），避免尾巴拖很久。 */
+function getGlideStep(diff: number, elapsedMs: number): number {
+	const eased = diff * (1 - Math.exp(-elapsedMs / GLIDE_TIME_CONSTANT_MS));
+	return Math.min(diff, Math.max(1, eased));
 }
 
 export interface MessageFeedScrollModel {
@@ -141,7 +146,7 @@ export function useMessageFeedScrollModel<T>({
 	shouldFollowBottomRef.current = followOutputEnabled;
 	const lerpAnimationFrameRef = useRef<number | null>(null);
 	const snapAnimationFrameRef = useRef<number | null>(null);
-	const idleFrameCountRef = useRef(0);
+	const lastGlideAtRef = useRef<number | null>(null);
 	const lastTouchYRef = useRef<number | null>(null);
 	const lastScrollTopRef = useRef(0);
 	const pointerScrollingRef = useRef(false);
@@ -190,33 +195,42 @@ export function useMessageFeedScrollModel<T>({
 		handle.getState((snapshot) => cacheFeedState(key, itemCount, identity, snapshot));
 	}, []);
 
-	const tickLerp = useCallback(() => {
+	const tickLerp = useCallback((now: number) => {
 		const element = scrollerElementRef.current;
 		if (!element || !shouldFollowBottomRef.current) {
 			lerpAnimationFrameRef.current = null;
-			idleFrameCountRef.current = 0;
+			lastGlideAtRef.current = null;
 			return;
 		}
-		if (idleFrameCountRef.current > 0 && idleFrameCountRef.current % IDLE_MEASURE_EVERY_N_FRAMES !== 0) {
-			idleFrameCountRef.current++;
+		const lastGlideAt = lastGlideAtRef.current;
+		if (lastGlideAt !== null && now - lastGlideAt < MIN_GLIDE_FRAME_MS) {
 			lerpAnimationFrameRef.current = requestAnimationFrame(tickLerp);
 			return;
 		}
+		const elapsed =
+			lastGlideAt === null ? DEFAULT_GLIDE_FRAME_MS : Math.min(MAX_GLIDE_FRAME_MS, Math.max(0, now - lastGlideAt));
 		const target = Math.max(0, element.scrollHeight - element.clientHeight);
 		const diff = target - element.scrollTop;
+		if (activeRef.current && diff > element.clientHeight) {
+			// 流式中一次长出超过一屏（切回会话、展开大块结果）：直接贴底，不拖长动画。
+			element.scrollTop = target;
+			lastGlideAtRef.current = null;
+			lerpAnimationFrameRef.current = null;
+			return;
+		}
 		if (diff > 0.5) {
-			idleFrameCountRef.current = 0;
-			element.scrollTop += diff * getScrollLerpRatio(diff, activeRef.current);
+			lastGlideAtRef.current = now;
+			element.scrollTop += getGlideStep(diff, elapsed);
 			lerpAnimationFrameRef.current = requestAnimationFrame(tickLerp);
 		} else {
-			idleFrameCountRef.current = 0;
+			lastGlideAtRef.current = null;
 			lerpAnimationFrameRef.current = null;
 		}
 	}, []);
 
 	const startFollowingBottom = useCallback(() => {
-		idleFrameCountRef.current = 0;
 		if (lerpAnimationFrameRef.current === null) {
+			lastGlideAtRef.current = null;
 			lerpAnimationFrameRef.current = requestAnimationFrame(tickLerp);
 		}
 	}, [tickLerp]);
@@ -224,7 +238,7 @@ export function useMessageFeedScrollModel<T>({
 	const stopFollowingBottom = useCallback(() => {
 		browsingHistoryRef.current = true;
 		setShouldFollowBottom(false);
-		idleFrameCountRef.current = 0;
+		lastGlideAtRef.current = null;
 		if (lerpAnimationFrameRef.current !== null) {
 			cancelAnimationFrame(lerpAnimationFrameRef.current);
 			lerpAnimationFrameRef.current = null;
@@ -326,6 +340,7 @@ export function useMessageFeedScrollModel<T>({
 			cancelAnimationFrame(lerpAnimationFrameRef.current);
 			lerpAnimationFrameRef.current = null;
 		}
+		lastGlideAtRef.current = null;
 		browsingHistoryRef.current = !shouldInitiallyFollowBottom;
 		lastUserScrollDirectionRef.current = null;
 		setShouldFollowBottom(shouldInitiallyFollowBottom);
@@ -407,9 +422,13 @@ export function useMessageFeedScrollModel<T>({
 
 	const onTotalListHeightChange = useCallback(
 		(_height: number) => {
+			if (activeRef.current && shouldFollowBottomRef.current && !layoutResizingRef.current) {
+				startFollowingBottom();
+				return;
+			}
 			scheduleSnapToBottom();
 		},
-		[scheduleSnapToBottom],
+		[scheduleSnapToBottom, startFollowingBottom],
 	);
 
 	useEffect(() => {
@@ -480,8 +499,9 @@ export function useMessageFeedScrollModel<T>({
 
 	// Virtuoso 的 followOutput 只短暂观察内容增长。总高度事件覆盖延迟挂载、
 	// Markdown 与工具结果的多轮重测；列表渲染窗口保持固定，不在滚动过程中改布局参数。
+	// 流式期间交给上面的滑动跟随：Virtuoso 的 followOutput 会在增长时瞬间贴底，抵消滑动。
 	return {
-		followOutput: followOutputEnabled ? "auto" : false,
+		followOutput: followOutputEnabled && !active ? "auto" : false,
 		initialTopMostItemIndex,
 		onAtBottomChange,
 		onTotalListHeightChange,
