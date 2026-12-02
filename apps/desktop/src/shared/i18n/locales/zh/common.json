@@ -1025,6 +1025,7 @@
 		"sessionUnavailable": "当前无法打开这个会话",
 		"searchMarketplace": "在能力市场中搜索",
 		"trigger": "搜索",
+		"triggerActiveSummary": "进行中会话：{{count}}",
 		"groups": {
 			"activeSessions": "进行中",
 			"recentSessions": "最近打开",
