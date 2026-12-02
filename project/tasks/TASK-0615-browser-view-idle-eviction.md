@@ -1,7 +1,7 @@
 ---
 id: TASK-0615
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: apps/desktop
 requirement: []
@@ -57,4 +57,7 @@ updated: 2026-12-02
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：detached browser view 新增 5 分钟闲置休眠；agent browser_tab 活跃或最近活动会顺延计时；重新 attach 仍按 renderer 携带 URL 重建。先红后绿覆盖闲置销毁、未到期保留、活动中保护、已完成活动顺延、LRU 重建恢复；定向 34/34，`test:impact` 42 files/398 tests，`test:changed` desktop 6974 passed/7 skipped，完整 `bun run check` 通过。
+- 评审与集成：等待 PR CI 与 Review。
+- 未运行与风险：未等待真实 Desktop 5 分钟做进程/RAM 对照；该行为复用既有 LRU 驱逐的 URL 重建合同，但页内未提交表单/滚动状态仍不保留，与既有数量驱逐一致。
+- 发布：未授权。
