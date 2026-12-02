@@ -73,7 +73,7 @@ updated: 2026-12-02
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：主进程 attention tracker 增加批量已读 IPC，渲染端仅在存在 `unread` 会话时显示「全部已读」，点击批量清除完成未读会话；运行中/等待处理会话不进入批量集合。DockAttentionTracker/model/view 定向测试 48/48，`test:impact` desktop 6982 passed/7 skipped 且 theme-ui 5/5，跨包 `test:changed`、完整 `bun run check` 通过。Runtime Canary 真实 Desktop E2E：发送首轮后立刻切到 Settings，完成后启动器显示 `Mark all read`；点击后按钮消失，Console 0 errors，Network 无 requestfailed/4xx/5xx。
 - 评审与集成：等待 PR CI 与 Review。
-- 未运行与风险：待记录。
+- 未运行与风险：未检查真实 macOS Dock 角标像素；批量清除复用 DockAttentionTracker 的同一 render 通知链，已由主进程单测覆盖。首次 Fresh 桌面会出现产品导览 overlay，E2E 需先完成导览，属于验证环境流程而非本功能缺陷。
 - 发布：未授权。
