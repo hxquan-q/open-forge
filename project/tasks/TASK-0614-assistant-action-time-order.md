@@ -1,7 +1,7 @@
 ---
 id: TASK-0614
 type: task
-status: in_progress
+status: verifying
 priority: P3
 owner: apps/desktop
 requirement: []
@@ -50,7 +50,7 @@ updated: 2026-12-02
 
 ## 交付
 
-- 实际修改与验证：待实施。
-- 评审与集成：待 PR。
-- 未运行与风险：待记录。
+- 实际修改与验证：完成态 Assistant footer 顺序调整为 copy、usage、time；测试补 DOM 顺序回归。定向 3/3；`test:impact` 通过；完整 `bun run check` 第二次运行通过（首次仅 `spawnSync git ETIMEDOUT` 基础设施超时）。macOS 真实 Desktop 验收通过：真实会话 fixture 中完成回复底部为 Copy → View token usage → RelativeTimeLabel，Console 0 errors（13 warnings），Network 2065 条请求无非 200/304。
+- 评审与集成：等待 PR CI 与 Review。
+- 未运行与风险：未做 Windows/Linux 实机验证；纯 DOM 顺序调整，无平台分支。
 - 发布：未授权。

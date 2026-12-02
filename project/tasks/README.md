@@ -30,7 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0614` | `in_progress` | — | [回复操作行时间位置修正](TASK-0614-assistant-action-time-order.md)：时间排在复制和 Token 用量之后。 |
+| `TASK-0614` | `verifying` | — | [回复操作行时间位置修正](TASK-0614-assistant-action-time-order.md)：时间排在复制和 Token 用量之后。 |
 | `TASK-0613` | `done` | — | [按钮组悬停分隔线与玻璃高光反馈](TASK-0613-button-group-visual-feedback.md)：深色玻璃高光减淡，悬停隐藏两侧分隔线。 |
 | `TASK-0612` | `done` | — | [启动器选中底色即时切换](TASK-0612-command-menu-selection-feedback.md)：方向键或鼠标切换时直接绘制当前行选中底。 |
 | `TASK-0611` | `done` | — | [后台进程收编为后台任务](TASK-0611-background-process-adoption.md)：命令退出后遗留进程可观察、恢复并终止。 |
