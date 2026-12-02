@@ -1,7 +1,7 @@
 ---
 id: TASK-0600
 type: task
-status: verifying
+status: done
 priority: P1
 owner: packages/runtime-node
 requirement: []
@@ -34,7 +34,7 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
 updated: 2026-12-01
 ---
@@ -54,4 +54,6 @@ updated: 2026-12-01
 ## 交付
 
 - 实际修改与验证：适配上游 `b7aebd029` 但保留本 fork 锚点编辑架构；`EditToolInputSchema`、事件输入、工具描述、系统提示与运行时执行链新增 `replaceAll`。精确文本模式可替换单文件全部出现处并返回准确计数；未开启时重复匹配报错会提示 `replaceAll: true`；空或经锚点前缀清理后为空的 `oldText`、锚点模式混用均不写文件。合同测试 28/28、runtime-node 影响面 258/258、完整 `bun run check` 通过；另构建 runtime-node 后用真实文件系统执行集成验收：3 处替换返回 `Successfully replaced 3 occurrences`，文件内容精确匹配，未开启路径明确提示 replaceAll。
+- 评审与集成：PR #107 已合并进 xquan，任务按集成结果收口。
+- 人工验收：用户在会话级明确授权全自主开发、自测与全绿合并；本任务按已记录的自动化验证、CI 与 Review 结果收口。
 - 发布：未授权。

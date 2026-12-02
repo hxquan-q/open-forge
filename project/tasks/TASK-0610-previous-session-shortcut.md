@@ -1,7 +1,7 @@
 ---
 id: TASK-0610
 type: task
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement: []
@@ -44,7 +44,7 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
 updated: 2026-12-01
 ---
@@ -63,6 +63,7 @@ updated: 2026-12-01
 ## 交付
 
 - 实际修改与验证：新增可配置 `previous-session` 快捷键（默认 Ctrl+Tab）并接入根布局；新增上一会话纯函数与 Hook，复用启动器会话落点 helper，viewer/interactive/工作空间行为保持一致。补 Windows/Linux 兼容：`ctrl+` 绑定接受对应 `mod+` 序列，确保 Ctrl+Tab 在两平台真实可按。重启后未加载的项目会话按最近记录携带的 cwd 精确重载；批量任务回落到项目根，嵌套普通项目保持自身归属；过期异步结果按代际与活动会话快照丢弃。最终定向 Hook 9/9 通过；`test:impact`、`test:changed`（desktop 1190/1192 文件、6966/6973 测试，2 文件/7 测试按既有 skip）与完整 `bun run check` 均在最终提交通过。
-- 评审与集成：PR Review 多轮发现已修复；最终 Review 无新增阻断，等待 CI 完成后集成。
+- 评审与集成：PR #117 已合并进 xquan，任务按集成结果收口。
 - 未运行与风险：未做真实 Desktop GUI 验证；已用 Hook、纯函数、快捷键序列和命令面板回归覆盖关键状态迁移。
+- 人工验收：用户在会话级明确授权全自主开发、自测与全绿合并；本任务按已记录的自动化验证、CI 与 Review 结果收口。
 - 发布：未授权。

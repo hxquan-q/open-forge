@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0620` | `verifying` | — | [历史任务台账收口](TASK-0620-task-ledger-closure.md)：同步 TASK-0600 至 TASK-0610 已合并状态。 |
 | `TASK-0619` | `done` | — | [Cloud 边界扫描测试降噪](TASK-0619-cloud-boundary-scan.md)：异步调度全量源码扫描，消除并发超时噪声。 |
 | `TASK-0618` | `done` | — | [流式输出滑动跟随底部](TASK-0618-streaming-scroll-glide.md)：回复增长时平滑滑到底，不再一行一跳。 |
 | `TASK-0617` | `done` | — | [启动器入口进行中会话数角标](TASK-0617-command-menu-trigger-count.md)：侧栏启动器按路径去重显示进行中和刚完成会话数。 |
@@ -39,17 +40,17 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0613` | `done` | — | [按钮组悬停分隔线与玻璃高光反馈](TASK-0613-button-group-visual-feedback.md)：深色玻璃高光减淡，悬停隐藏两侧分隔线。 |
 | `TASK-0612` | `done` | — | [启动器选中底色即时切换](TASK-0612-command-menu-selection-feedback.md)：方向键或鼠标切换时直接绘制当前行选中底。 |
 | `TASK-0611` | `done` | — | [后台进程收编为后台任务](TASK-0611-background-process-adoption.md)：命令退出后遗留进程可观察、恢复并终止。 |
-| `TASK-0610` | `verifying` | — | [Ctrl+Tab 返回上一会话](TASK-0610-previous-session-shortcut.md)：复用启动器落点，在最近会话间快速往返。 |
-| `TASK-0609` | `verifying` | — | [新会话首发切走恢复](TASK-0609-new-session-send-recovery.md)：首发途中切走释放全局忙碌态并恢复原草稿。 |
-| `TASK-0608` | `verifying` | — | [Bun CI 依赖缓存损坏恢复](TASK-0608-bun-cache-recovery.md)：失败后清理缓存并强制完整重装。 |
-| `TASK-0607` | `verifying` | — | [启动器方向键边界 UX 修正](TASK-0607-command-menu-arrow-boundary.md)：到顶到底停住而不是回绕。 |
-| `TASK-0606` | `verifying` | — | [plugin-cli 市场最低版本示例修正](TASK-0606-plugin-cli-min-version.md)：停止使用上游 `0.55.0` 作为 Open Forge 示例版本。 |
-| `TASK-0605` | `verifying` | — | [UI 设计插件 Node 缺失提示路径](TASK-0605-ui-design-node-hint.md)：修正为当前「应用环境」设置入口。 |
-| `TASK-0604` | `verifying` | — | [conversation-file-lock 心跳测试加固](TASK-0604-lock-heartbeat-harness.md)：拆掉压缩毫秒时序竞争，独立验证心跳刷新与 stale 回收。 |
-| `TASK-0603` | `verifying` | — | [发布说明暂存碎片校验](TASK-0603-release-fragment-check.md)：让未来版本碎片格式错误进入当前质量门禁。 |
-| `TASK-0602` | `verifying` | — | [edit 保留混合换行原文](TASK-0602-edit-mixed-line-endings.md)：修复混合 LF/CRLF 文件未命中行被统一改写。 |
-| `TASK-0601` | `verifying` | — | [edit 模糊替换保留原文](TASK-0601-fuzzy-replace-origin.md)：修正模糊匹配替换改写无关内容及混合计数不一致。 |
-| `TASK-0600` | `verifying` | — | [edit 精确文本 replaceAll](TASK-0600-edit-replace-all.md)：跟进上游实现单文件全部出现处一次替换。 |
+| `TASK-0610` | `done` | — | [Ctrl+Tab 返回上一会话](TASK-0610-previous-session-shortcut.md)：复用启动器落点，在最近会话间快速往返。 |
+| `TASK-0609` | `done` | — | [新会话首发切走恢复](TASK-0609-new-session-send-recovery.md)：首发途中切走释放全局忙碌态并恢复原草稿。 |
+| `TASK-0608` | `done` | — | [Bun CI 依赖缓存损坏恢复](TASK-0608-bun-cache-recovery.md)：失败后清理缓存并强制完整重装。 |
+| `TASK-0607` | `done` | — | [启动器方向键边界 UX 修正](TASK-0607-command-menu-arrow-boundary.md)：到顶到底停住而不是回绕。 |
+| `TASK-0606` | `done` | — | [plugin-cli 市场最低版本示例修正](TASK-0606-plugin-cli-min-version.md)：停止使用上游 `0.55.0` 作为 Open Forge 示例版本。 |
+| `TASK-0605` | `done` | — | [UI 设计插件 Node 缺失提示路径](TASK-0605-ui-design-node-hint.md)：修正为当前「应用环境」设置入口。 |
+| `TASK-0604` | `done` | — | [conversation-file-lock 心跳测试加固](TASK-0604-lock-heartbeat-harness.md)：拆掉压缩毫秒时序竞争，独立验证心跳刷新与 stale 回收。 |
+| `TASK-0603` | `done` | — | [发布说明暂存碎片校验](TASK-0603-release-fragment-check.md)：让未来版本碎片格式错误进入当前质量门禁。 |
+| `TASK-0602` | `done` | — | [edit 保留混合换行原文](TASK-0602-edit-mixed-line-endings.md)：修复混合 LF/CRLF 文件未命中行被统一改写。 |
+| `TASK-0601` | `done` | — | [edit 模糊替换保留原文](TASK-0601-fuzzy-replace-origin.md)：修正模糊匹配替换改写无关内容及混合计数不一致。 |
+| `TASK-0600` | `done` | — | [edit 精确文本 replaceAll](TASK-0600-edit-replace-all.md)：跟进上游实现单文件全部出现处一次替换。 |
 | `TASK-0599` | `verifying` | — | [自定义 Provider 凭据引用缺失判定](TASK-0599-custom-provider-credential-ref.md)：避免 CLI 对未注入 credentialRef 的 provider 使用免密占位串。 |
 | `TASK-0598` | `verifying` | — | [Terminal 交互 PTY 基准趋势比较](TASK-0598-terminal-interactive-trend.md)：同机同夹具比较交互 shell 报告并产出 verdict。 |
 | `TASK-0597` | `verifying` | — | [Terminal 交互 shell PTY 基准](TASK-0597-terminal-interactive-pty-bench.md)：覆盖真实 shell 命令写入、token 输出与退出边界。 |
