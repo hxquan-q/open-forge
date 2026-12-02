@@ -134,6 +134,7 @@ it("offers mark-all-read only for finished-but-unseen sessions and clears just t
 it("lets a focused footer button handle enter instead of activating the selected row", () => {
 	render();
 	const button = document.createElement("button");
+	button.dataset.commandMenuFooterAction = "true";
 	let clicks = 0;
 	button.addEventListener("click", () => {
 		clicks += 1;
@@ -142,6 +143,20 @@ it("lets a focused footer button handle enter instead of activating the selected
 
 	press("enter", { target: button } as unknown as KeyboardEvent);
 	expect(clicks).toBe(1);
+	button.remove();
+});
+
+it("does not click a focused result or background button as a footer action", () => {
+	render();
+	const button = document.createElement("button");
+	let clicks = 0;
+	button.addEventListener("click", () => {
+		clicks += 1;
+	});
+	document.body.appendChild(button);
+
+	press("enter", { target: button } as unknown as KeyboardEvent);
+	expect(clicks).toBe(0);
 	button.remove();
 });
 

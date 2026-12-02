@@ -57,10 +57,10 @@ const RECENT_GROUP_SIZE = 6;
 const OPEN_COMMAND_MENU_ACTION = "open-command-menu";
 const NEW_SESSION_ACTION = "new-session";
 
-/** Enter 的焦点在原生按钮上时让按钮自己激活；全局面板快捷键会拦截默认 click。 */
+/** Enter 的焦点在底部操作按钮上时让按钮自己激活；结果行与背景按钮仍按面板选中态语义处理。 */
 function clickFocusedButton(event: KeyboardEvent | undefined): boolean {
 	if (!(event?.target instanceof Element)) return false;
-	const button = event.target.closest("button");
+	const button = event.target.closest<HTMLButtonElement>("button[data-command-menu-footer-action]");
 	if (!button || button.disabled) return false;
 	button.click();
 	return true;

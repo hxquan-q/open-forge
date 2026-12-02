@@ -134,6 +134,7 @@ describe("CommandMenuView", () => {
 
 		const options = screen.getAllByRole("option");
 		expect(options.map((node) => node.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+		expect(options.map((node) => node.tabIndex)).toEqual([-1, -1]);
 		expect(screen.getByRole("combobox").getAttribute("aria-activedescendant")).toBe("command-menu-item-p2");
 		expect(options[1].querySelector("[data-slot='command-menu-active-marker']")).toBeTruthy();
 		expect(container.querySelectorAll("[data-slot='command-menu-active-marker']")).toHaveLength(1);

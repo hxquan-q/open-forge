@@ -190,6 +190,7 @@ export function CommandMenuView({
 					// 有跑完未看的会话时同组追加「全部已读」，胶囊随之拉长，不另起一组。
 					<ButtonGroup className={COMMAND_MENU_FLOATING_GROUP_CLASS}>
 						<ButtonGroupItem
+							data-command-menu-footer-action="true"
 							onClick={onNewSession}
 							aria-label={labels.newSession}
 							title={newSessionShortcut ? `${labels.newSession} (${formatKbdTitle(newSessionShortcut)})` : labels.newSession}
@@ -197,6 +198,7 @@ export function CommandMenuView({
 						/>
 						{onMarkAllRead && labels.markAllRead ? (
 							<ButtonGroupItem
+								data-command-menu-footer-action="true"
 								onClick={onMarkAllRead}
 								icon={<span aria-hidden="true" className="icon-[solar--check-read-linear] size-4" />}
 								label={labels.markAllRead}
@@ -208,6 +210,7 @@ export function CommandMenuView({
 				)}
 				<ButtonGroup className={COMMAND_MENU_FLOATING_GROUP_CLASS} aria-label={labels.actionsLabel}>
 					<ButtonGroupItem
+						data-command-menu-footer-action="true"
 						disabled={!selectedId}
 						onClick={() => {
 							if (selectedId) onActivateItem(selectedId);
@@ -220,6 +223,7 @@ export function CommandMenuView({
 						}
 					/>
 					<ButtonGroupItem
+						data-command-menu-footer-action="true"
 						onClick={onClose}
 						label={
 							<span className="inline-flex items-center gap-2">
