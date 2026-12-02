@@ -161,14 +161,17 @@ describe("InAppBrowserViewHost", () => {
 		expect(again?.url).toBe("https://a.example");
 	});
 
-	it("attach 携带 visible:false 时挂窗但不显示（隐藏 tab/空态挂载不闪帧）", () => {
+	it("attach 携带 visible:false 时不挂窗也不显示，重新可见再挂载", () => {
 		const { host, win, views } = makeHost();
-		host.attach({ workspaceId: "ws-1", bounds: BOUNDS, visible: false });
-		expect(win.added).toEqual([views[0]]);
+		host.attach({ workspaceId: "ws-1", bounds: BOUNDS, visible: false, url: "https://lazy.example" });
+		expect(win.added).toEqual([]);
 		expect(views[0].visible).toBe(false);
-		// 后续可见性仍由 update 驱动
+		expect(views[0].webContents.loads).toEqual([]);
+		// 后续可见性仍由 update 驱动；隐藏 attach 不提前加载，恢复可见时按需加载。
 		host.setVisible("ws-1", true);
+		expect(win.added).toEqual([views[0]]);
 		expect(views[0].visible).toBe(true);
+		expect(views[0].webContents.loads).toEqual(["https://lazy.example"]);
 	});
 
 	it("在途的同一 URL 不第二次 loadURL，0 尺寸也不覆盖上一次有效矩形", async () => {
@@ -362,6 +365,26 @@ describe("InAppBrowserViewHost", () => {
 		}
 	});
 
+	it("agent 在面板未挂载时打开的页面，休眠后重新 attach 无 renderer URL 也能恢复", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(1_000_000);
+		try {
+			const { host, views } = makeHost();
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
+			await views[0].webContents.loadURL("https://agent-only.example");
+			getInAppBrowserSessionController().bumpRevision("ws-1", { url: "https://agent-only.example" });
+			host.detach("ws-1");
+			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS);
+			expect(views[0].webContents.destroyed).toBe(true);
+
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
+			expect(views).toHaveLength(2);
+			expect(views[1].webContents.loads).toEqual(["https://agent-only.example"]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("已完成的 agent browser_tab 活动也会顺延闲置计时", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(1_000_000);
@@ -400,6 +423,93 @@ describe("InAppBrowserViewHost", () => {
 			expect(views[0].webContents.destroyed).toBe(false);
 			vi.advanceTimersByTime(1);
 			expect(views[0].webContents.destroyed).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("休眠后 reload 重建并只恢复页面，不用空页 reload 打断恢复", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(1_000_000);
+		try {
+			const { host, views } = makeHost();
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS, url: "https://a.example" });
+			host.detach("ws-1");
+			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS);
+			expect(views[0].webContents.destroyed).toBe(true);
+
+			host.control("ws-1", "reload");
+			expect(views).toHaveLength(2);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(views[1].webContents.loads).toEqual(["https://a.example"]);
+			expect(views[1].webContents.reloads).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("可见重新 attach 无 renderer/controller 地址时按最近请求恢复", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(1_000_000);
+		try {
+			const { host, views } = makeHost();
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS, url: "https://inflight.example" });
+			host.detach("ws-1");
+			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS);
+			expect(views[0].webContents.destroyed).toBe(true);
+
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
+			expect(views).toHaveLength(2);
+			expect(views[1].webContents.loads).toEqual(["https://inflight.example"]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("隐藏页签导航不重新挂窗，并把闲置计时从导航活动重算", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(1_000_000);
+		try {
+			const { host, win, views } = makeHost();
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
+			host.setVisible("ws-1", false);
+			expect(win.added).toHaveLength(1);
+			vi.advanceTimersByTime(60_000);
+
+			expect(await host.navigate("ws-1", "https://hidden.example")).toEqual({ ok: true });
+			expect(win.added).toHaveLength(1);
+			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS - 1);
+			expect(views[0].webContents.destroyed).toBe(false);
+			vi.advanceTimersByTime(1);
+			expect(views[0].webContents.destroyed).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("pinned 页签仅隐藏也进入闲置计时，重新可见时按 controller 地址恢复", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(1_000_000);
+		try {
+			const { host, win, views } = makeHost();
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
+			host.setVisible("ws-1", false);
+			expect(win.removed).toEqual([views[0]]);
+			host.setVisible("ws-1", true);
+			expect(views).toHaveLength(1);
+			expect(win.added).toHaveLength(2);
+			host.setVisible("ws-1", false);
+			expect(views[0].webContents.destroyed).toBe(false);
+
+			await views[0].webContents.loadURL("https://agent.example");
+			getInAppBrowserSessionController().bumpRevision("ws-1", { url: "https://agent.example" });
+			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS);
+			expect(views[0].webContents.destroyed).toBe(true);
+
+			host.setVisible("ws-1", true);
+			expect(views).toHaveLength(2);
+			expect(win.added.at(-1)).toBe(views[1]);
+			expect(views[1].webContents.loads).toEqual(["https://agent.example"]);
 		} finally {
 			vi.useRealTimers();
 		}
