@@ -113,6 +113,29 @@ describe("AIMES form demo preset", () => {
 		expect(lead).not.toMatch(/operating-contract\.md|project-architecture-and-runtime-map/);
 	});
 
+	it("routes configured repositories without local source to developer preparation instead of project switching", async () => {
+		const lead = await prompt("demo");
+		expect(lead).toContain("先读取 AI workspace 的 `project-config.md`");
+		expect(lead).toContain("目标身份和源码就绪是两件事");
+		expect(lead).toContain("由开发成员核实并准备源码");
+		expect(lead).toContain("不因此要求切换项目");
+		expect(lead).toContain("主控不亲自拉仓库");
+		const workflow = await read("../agent/workflows/demo.md");
+		expect(workflow).toContain("源码准备归开发环节");
+		expect(workflow).toContain("不因目录为空或未初始化 Git 而要求切换项目");
+	});
+
+	it("keeps repository preparation authorized and preserves existing files without a standalone fallback", async () => {
+		const prototype = await prompt("prototype");
+		expect(prototype).toContain("先读取 AI workspace 的 `project-config.md`");
+		expect(prototype).toContain("配置中的仓库地址不是远程操作授权");
+		expect(prototype).toContain("缺少授权时先向主控报告拉取/克隆所需的最小请求");
+		expect(prototype).toContain("目录非空但不是目标仓库时，先保留现有文件并报告");
+		expect(prototype).toContain("不覆盖、清空或擅自移动现有内容");
+		expect(prototype).toContain("源码待准备时，不先创建独立工程");
+		expect(prototype).toContain("只有用户明确只要本机预览");
+	});
+
 	it("passes source evidence and one usable field contract to prototype without requiring database introspection", async () => {
 		const requirements = await prompt("requirements");
 		expect(requirements).toContain("有实体表单附件时");
@@ -145,16 +168,43 @@ describe("AIMES form demo preset", () => {
 		expect(guide).toContain("## 六、未执行项");
 	});
 
-	it("carries list and form field shapes to a portable mock-only prototype", async () => {
+	it("carries list and form field shapes to a bundled mock-only prototype", async () => {
 		const requirements = await prompt("requirements");
 		expect(requirements).toContain("列表页、表单页");
 		const prototype = await prompt("prototype");
 		expect(prototype).toContain("字段类型贯穿 mock、表单和保存回显");
-		expect(prototype).toContain("`base: './'`");
 		expect(prototype).toContain("在构建时导入并嵌入前端产物");
 		expect(prototype).toContain("不要 `fetch` 本地 JSON");
 		expect(prototype).toContain("默认接入目标 AIMES 的 qiankun 主界面");
 		expect(prototype).toContain("不要在界面上加「原型」「演示」「Mock」或「非生产」");
+	});
+
+	it("reuses the project build across development, testing, and deployment without a forced demo base", async () => {
+		const prototype = await prompt("prototype");
+		const tester = await prompt("tester");
+		const deployer = await prompt("deployer");
+		for (const instructions of [prototype, tester, deployer]) {
+			expect(instructions).toContain("复用目标项目现有构建配置和脚本");
+			expect(instructions).not.toContain("`base: './'`");
+		}
+		expect(prototype).toContain("不为演示新增独立打包配置，也不强制修改资源 base");
+		expect(tester).toContain("不默认重复执行另一套演示配置");
+		expect(deployer).toContain("不为预览另造一套构建方式");
+		expect(await read("../agent/workflows/demo.md")).toContain("复用项目现有构建配置和脚本");
+	});
+
+	it("keeps same-package HTTP preview without promising arbitrary paths or double-click HTML", async () => {
+		const prototype = await prompt("prototype");
+		const readme = await read("../README.md");
+		for (const instructions of [prototype, readme]) {
+			expect(instructions).toContain("同一份前端包");
+			expect(instructions).toContain("静态 HTTP");
+			expect(instructions).toContain("资源路径和 history 路由回退");
+			expect(instructions).toContain("不承诺任意路径部署或双击 HTML 可用");
+			expect(instructions).toContain("只有用户明确要求额外便携能力时");
+		}
+		expect(prototype).not.toContain("本机优先支持直接打开静态 HTML");
+		expect(prototype).toContain("不能破坏默认 AIMES 接入和既有模块");
 	});
 
 	it("limits team testing to builds, static review, and optional unit tests", async () => {
@@ -196,7 +246,6 @@ describe("AIMES form demo preset", () => {
 			/推送私有分支[\s\S]*`master`[\s\S]*合入本地私有分支[\s\S]*从同一个合并后的候选用项目实际脚本只构建前端包/,
 		);
 		expect(deployer).toContain("保留本表单的随包 JSON mock、不为它新增后端");
-		expect(deployer).toContain("`base: './'`");
 		expect(deployer).toContain("标（固定）的值照抄");
 		expect(await memberGuide("deployer")).toContain("已有则只核对，不新增");
 		expect(await prompt("tester")).toContain("不能把构建成功写成实际接入通过");
