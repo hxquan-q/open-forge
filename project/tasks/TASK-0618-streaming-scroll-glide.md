@@ -1,7 +1,7 @@
 ---
 id: TASK-0618
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: apps/desktop
 requirement: []
@@ -54,7 +54,7 @@ updated: 2026-12-02
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：实现时间衰减滑动跟随、超过一屏直接贴底、约 60 次/秒推进上限，并在流式期间停用 Virtuoso followOutput 的瞬间贴底；配套 4 个回归测试。先红后绿：新增 3 个行为测试按预期失败；实现后定向 20/20 通过。`test:impact`：direct 20/20、related 200/200 通过。桌面全量 6999/6999 通过（7 skipped）。完整 `bun run check` 通过。首次跨包 `test:changed` 在既有 `cloud-boundary` 5s 并发超时点失败 1/7006，桌面全量独立复跑通过；跨包 `test:changed` 复跑通过。
 - 评审与集成：等待 PR CI 与 Review。
-- 未运行与风险：待记录。
+- 未运行与风险：Runtime Canary Fresh Desktop 已完成真实会话验收：连续多轮确定性回复使 Virtuoso 溢出后发送测量消息，最终 `scrollTop=target=1064`、距离 0，`pageErrors/consoleErrors/failedRequests` 均为空。测量中用户回声插入与流式结束后的最终重测仍有贴底动作，流式期间观察到小步推进；像素级速度合同由单元测试覆盖。
 - 发布：未授权。
