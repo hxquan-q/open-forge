@@ -128,6 +128,8 @@ interface WorkspaceSession {
 	lastPickedRef: BrowserElementRef | null;
 	annotationLabels?: DesktopBrowserAnnotationLabels;
 	readonly agentActions: Map<symbol, BrowserTabToolInput["action"]>;
+	/** 最近一次 agent browser_tab 动作开始或结束的时间；没有活动过为 null。 */
+	lastAgentActivityAt: number | null;
 }
 
 export class InAppBrowserSessionController {
@@ -178,9 +180,10 @@ export class InAppBrowserSessionController {
 		return contents && !contents.isDestroyed() ? contents : null;
 	}
 
-	/** 该 workspace 的 contents 当前是否被 agent browser_tab 动作持有。 */
-	hasAgentActivity(workspaceId: string): boolean {
-		return (this.sessions.get(workspaceId)?.agentActions.size ?? 0) > 0;
+	/** 该 workspace 的 agent browser_tab 持有状态与最近活动时间。 */
+	readAgentActivityState(workspaceId: string): { active: boolean; lastAt: number | null } {
+		const session = this.sessions.get(workspaceId);
+		return { active: (session?.agentActions.size ?? 0) > 0, lastAt: session?.lastAgentActivityAt ?? null };
 	}
 
 	/** Each invocation owns its lease; stale completion cannot erase another action. */
@@ -188,9 +191,12 @@ export class InAppBrowserSessionController {
 		const session = this.ensureSession(workspaceId);
 		const token = Symbol(action);
 		session.agentActions.set(token, action);
+		session.lastAgentActivityAt = Date.now();
 		this.emitSession(session);
 		return toDisposable(() => {
-			if (session.agentActions.delete(token)) this.emitSession(session);
+			if (!session.agentActions.delete(token)) return;
+			session.lastAgentActivityAt = Date.now();
+			this.emitSession(session);
 		});
 	}
 
@@ -351,6 +357,7 @@ export class InAppBrowserSessionController {
 			lastPickDevicePixelRatio: undefined,
 			lastPickedRef: null,
 			agentActions: new Map(),
+			lastAgentActivityAt: null,
 		};
 		this.sessions.set(workspaceId, created);
 		return created;

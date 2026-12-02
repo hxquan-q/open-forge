@@ -41,15 +41,22 @@ describe("InAppBrowserSessionController", () => {
 	});
 
 	it("tracks whether an agent browser_tab action is active for lifecycle protection", () => {
-		const controller = new InAppBrowserSessionController(() => undefined);
-		expect(controller.hasAgentActivity("ws-1")).toBe(false);
-		const first = controller.beginAgentAction("ws-1", "snapshot");
-		expect(controller.hasAgentActivity("ws-1")).toBe(true);
-		const second = controller.beginAgentAction("ws-1", "click");
-		first.dispose();
-		expect(controller.hasAgentActivity("ws-1")).toBe(true);
-		second.dispose();
-		expect(controller.hasAgentActivity("ws-1")).toBe(false);
+		vi.useFakeTimers();
+		vi.setSystemTime(1_000_000);
+		try {
+			const controller = new InAppBrowserSessionController(() => undefined);
+			expect(controller.readAgentActivityState("ws-1")).toEqual({ active: false, lastAt: null });
+			const first = controller.beginAgentAction("ws-1", "snapshot");
+			expect(controller.readAgentActivityState("ws-1")).toEqual({ active: true, lastAt: 1_000_000 });
+			vi.setSystemTime(1_001_000);
+			const second = controller.beginAgentAction("ws-1", "click");
+			first.dispose();
+			expect(controller.readAgentActivityState("ws-1")).toEqual({ active: true, lastAt: 1_001_000 });
+			second.dispose();
+			expect(controller.readAgentActivityState("ws-1")).toEqual({ active: false, lastAt: 1_001_000 });
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("先问会话再建 view：getSession 先登记 workspace，view 创建后 attach 即联通", () => {

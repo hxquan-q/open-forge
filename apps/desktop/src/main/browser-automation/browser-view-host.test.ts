@@ -362,6 +362,28 @@ describe("InAppBrowserViewHost", () => {
 		}
 	});
 
+	it("已完成的 agent browser_tab 活动也会顺延闲置计时", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(1_000_000);
+		try {
+			const { host, views } = makeHost();
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
+			host.detach("ws-1");
+			vi.advanceTimersByTime(60_000);
+			const activity = getInAppBrowserSessionController().beginAgentAction("ws-1", "snapshot");
+			activity.dispose();
+
+			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS - 60_000);
+			expect(views[0].webContents.destroyed).toBe(false);
+			vi.advanceTimersByTime(60_000 - 1);
+			expect(views[0].webContents.destroyed).toBe(false);
+			vi.advanceTimersByTime(1);
+			expect(views[0].webContents.destroyed).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("detached view 有 agent browser_tab 活动时不休眠，并把闲置计时顺延到活动观察点之后", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(1_000_000);

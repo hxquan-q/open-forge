@@ -219,9 +219,13 @@ export class InAppBrowserViewHost {
 				this.views.delete(workspaceId);
 				continue;
 			}
-			if (getInAppBrowserSessionController().hasAgentActivity(workspaceId)) {
+			const activity = getInAppBrowserSessionController().readAgentActivityState(workspaceId);
+			if (activity.active) {
 				record.detachedAt = now;
 				continue;
+			}
+			if (activity.lastAt !== null && (record.detachedAt === null || activity.lastAt > record.detachedAt)) {
+				record.detachedAt = activity.lastAt;
 			}
 			if (record.detachedAt !== null && now - record.detachedAt >= DETACHED_BROWSER_VIEW_IDLE_MS) {
 				this.views.delete(workspaceId);
