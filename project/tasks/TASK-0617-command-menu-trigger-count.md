@@ -33,6 +33,8 @@ write_paths:
   - apps/desktop/src/renderer/domains/command-menu/lib/trigger-indicator.test.ts
   - apps/desktop/src/renderer/domains/project/components/sidebar/SidebarCommandMenuTrigger.tsx
   - apps/desktop/src/renderer/domains/project/components/sidebar/SidebarCommandMenuTrigger.test.tsx
+  - apps/desktop/src/shared/i18n/locales/zh/common.json
+  - apps/desktop/src/shared/i18n/locales/en/common.json
   - .github/release-notes/fragments/v0.1.6/task-0617-command-menu-trigger-count.md
   - project/tasks/TASK-0617-command-menu-trigger-count.md
   - project/tasks/README.md

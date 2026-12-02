@@ -54,7 +54,9 @@ export function SidebarCommandMenuTrigger(): JSX.Element {
 
 	const label = t("commandMenu.trigger");
 	const base = shortcut ? `${label} (${formatShortcut(shortcut)})` : label;
-	const hint = indicator ? `${base} · ${t(`commandMenu.sessionStatus.${indicator.status}`)}` : base;
+	const hint = indicator
+		? `${base} · ${t(`commandMenu.sessionStatus.${indicator.status}`)} · ${t("commandMenu.triggerActiveSummary", { count: indicator.count })}`
+		: base;
 
 	return (
 		<Button

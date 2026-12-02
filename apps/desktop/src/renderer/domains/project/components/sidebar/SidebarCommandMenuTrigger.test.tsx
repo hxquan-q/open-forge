@@ -54,11 +54,13 @@ describe("SidebarCommandMenuTrigger indicator", () => {
 		expect(indicator()?.dataset.triggerIndicator).toBe("running");
 		expect(indicator()?.textContent).toBe("1");
 		expect(button().getAttribute("title")).toContain("Running");
+		expect(button().getAttribute("title")).toContain("Active sessions: 1");
 
 		act(() => store.set(attentionSessionPathsAtom, new Set(["/b"])));
 		expect(indicator()?.dataset.triggerIndicator).toBe("unread");
 		expect(indicator()?.textContent).toBe("2");
 		expect(button().getAttribute("title")).toContain("Just finished");
+		expect(button().getAttribute("title")).toContain("Active sessions: 2");
 
 		act(() => store.set(pendingInteractionPathsAtom, new Map([["/a", 1]])));
 		expect(indicator()?.dataset.triggerIndicator).toBe("waiting");
@@ -80,6 +82,7 @@ describe("SidebarCommandMenuTrigger indicator", () => {
 		});
 		expect(indicator()?.textContent).toBe("9+");
 		expect(indicator()?.dataset.triggerIndicator).toBe("running");
+		expect(button().getAttribute("title")).toContain("Active sessions: 10");
 	});
 
 	it("still opens the command menu", async () => {
