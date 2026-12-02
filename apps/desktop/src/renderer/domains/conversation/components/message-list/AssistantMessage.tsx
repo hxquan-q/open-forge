@@ -299,11 +299,11 @@ export const AssistantMessage = memo(function AssistantMessage({
 								{hasActions ? (
 					<div className="flex items-center gap-1">
 						{conclusionText.length > 0 && <CopyButton getText={() => conclusionText} />}
-						{(message.endedAt ?? message.timestamp) && (
-							<RelativeTimeLabel endedAt={(message.endedAt ?? message.timestamp) as number} />
-						)}
 						{showTokenUsage && (
 							<MessageTokenUsage usages={message.usages ?? []} sessionUsages={sessionUsages} />
+						)}
+						{(message.endedAt ?? message.timestamp) && (
+							<RelativeTimeLabel endedAt={(message.endedAt ?? message.timestamp) as number} />
 						)}
 					</div>
 								) : null}
