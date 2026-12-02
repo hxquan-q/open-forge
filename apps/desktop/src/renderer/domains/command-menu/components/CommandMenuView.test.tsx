@@ -10,6 +10,21 @@ import type {
 import { CommandMenuView } from "@vetta-org/theme-ui/overlays";
 import { describe, expect, it, vi } from "vitest";
 
+// 若有人把选中底改回 motion.span/layoutId，探针会把 data-motion-span-probe 带进 DOM；
+// 当前合同要求当前行直接画普通 span，测试因此能抓住“滑动回归”，不只断言标记归属。
+vi.mock("motion/react", async () => {
+	const actual = await vi.importActual<typeof import("motion/react")>("motion/react");
+	const MotionSpan = actual.motion.span;
+	const probe: typeof MotionSpan = (props) => <MotionSpan {...props} data-motion-span-probe="true" />;
+	const motion = new Proxy(actual.motion, {
+		get(target, property, receiver) {
+			if (property === "span") return probe;
+			return Reflect.get(target, property, receiver);
+		},
+	});
+	return { ...actual, motion };
+});
+
 const labels = {
 	placeholder: "Search projects, sessions, settings…",
 	empty: "No results",
@@ -119,6 +134,7 @@ describe("CommandMenuView", () => {
 		expect(screen.getByRole("combobox").getAttribute("aria-activedescendant")).toBe("command-menu-item-p2");
 		expect(options[1].querySelector("[data-slot='command-menu-active-marker']")).toBeTruthy();
 		expect(container.querySelectorAll("[data-slot='command-menu-active-marker']")).toHaveLength(1);
+		expect(container.querySelector("[data-motion-span-probe]")).toBeNull();
 
 		// 换行即换：选中底色只随当前行重绘，不存在独立于行的滑动指示条。
 		rerender(<CommandMenuView {...props({ groups, selectedId: "p1" })} />);
