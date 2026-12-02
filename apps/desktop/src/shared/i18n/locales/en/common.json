@@ -1017,6 +1017,7 @@
 		"loading": "Searching sessions",
 		"title": "Command menu",
 		"actionsLabel": "Actions",
+		"markAllRead": "Mark all read",
 		"newSession": "New session",
 		"hintSelect": "↵ Open",
 		"hintClose": "esc Close",

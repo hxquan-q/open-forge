@@ -35,6 +35,7 @@ const labels = {
 	title: "Command Menu",
 	actionsLabel: "Actions",
 	newSession: "New session",
+	markAllRead: "Mark all read",
 	hintSelect: "↵ Open",
 	hintClose: "esc Close",
 };
@@ -266,5 +267,17 @@ describe("CommandMenuView", () => {
 		// 该按钮是 presentational 边界：点击 → 回调是它唯一的可观察契约。
 		await userEvent.click(screen.getByRole("button", { name: "New session" }));
 		expect(onNewSession).toHaveBeenCalledTimes(1);
+	});
+
+	it("offers mark-all-read next to new session only when the host passes a handler", async () => {
+		const intents: string[] = [];
+		const onMarkAllRead = () => intents.push("mark-all-read");
+		const { rerender } = render(<CommandMenuView {...props({ onNewSession: vi.fn() })} />);
+		expect(screen.queryByRole("button", { name: /Mark all read/ })).toBeNull();
+
+		rerender(<CommandMenuView {...props({ onNewSession: vi.fn(), onMarkAllRead })} />);
+		const markAllRead = screen.getByRole("button", { name: /Mark all read/ });
+		await userEvent.click(markAllRead);
+		expect(intents).toEqual(["mark-all-read"]);
 	});
 });

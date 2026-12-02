@@ -1017,6 +1017,7 @@
 		"loading": "正在搜索会话",
 		"title": "命令面板",
 		"actionsLabel": "操作",
+		"markAllRead": "全部已读",
 		"newSession": "新会话",
 		"hintSelect": "↵ 打开",
 		"hintClose": "esc 关闭",

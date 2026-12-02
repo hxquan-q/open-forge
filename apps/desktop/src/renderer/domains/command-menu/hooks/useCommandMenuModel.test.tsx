@@ -80,7 +80,14 @@ function render() {
 	return renderHook(() => useCommandMenuModel({ onOpenSession: vi.fn(async () => undefined) }));
 }
 
+const seenBatches: string[][] = [];
+const markSessionsSeen = vi.fn(async (paths: readonly string[]) => {
+	seenBatches.push([...paths]);
+});
+
 beforeEach(() => {
+	markSessionsSeen.mockClear();
+	seenBatches.length = 0;
 	navigate.mockReset();
 	prefetchCommandMenuAction.mockReset();
 	scopeBindings.current = [];
@@ -102,6 +109,7 @@ beforeEach(() => {
 			session: { listSessions: async () => projectSessions.current },
 			// 面板打开后会去读生效的开关键；默认绑定即 mod+t。
 			config: { get: async () => ({}), onShortcutsChanged: () => () => undefined },
+			notification: { markSessionsSeen },
 		},
 	});
 	store.set(commandMenuOpenAtom, true);
@@ -109,6 +117,18 @@ beforeEach(() => {
 		{ cwd: "/w/alpha", name: "alpha", sessionCount: 0, type: "normal" },
 		{ cwd: "/w/alpine", name: "alpine", sessionCount: 0, type: "normal" },
 	]);
+});
+
+it("offers mark-all-read only for finished-but-unseen sessions and clears just those", () => {
+	store.set(runningSessionPathsAtom, new Set(["/run.jsonl"]));
+	store.set(pendingInteractionPathsAtom, new Map([["/ask.jsonl", 1]]));
+	store.set(attentionSessionPathsAtom, new Set(["/run.jsonl", "/ask.jsonl"]));
+	const { result } = render();
+	expect(result.current.onMarkAllRead).toBeUndefined();
+
+	act(() => store.set(attentionSessionPathsAtom, new Set(["/run.jsonl", "/ask.jsonl", "/done.jsonl"])));
+	act(() => result.current.onMarkAllRead?.());
+	expect(seenBatches).toEqual([["/done.jsonl"]]);
 });
 
 it("prepares the selected settings command without activating it", () => {
