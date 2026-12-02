@@ -30,7 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0616` | `in_progress` | — | [启动器全部已读](TASK-0616-command-menu-mark-all-read.md)：一次清理跑完未看的会话，运行或等待处理的会话不受影响。 |
+| `TASK-0616` | `done` | — | [启动器全部已读](TASK-0616-command-menu-mark-all-read.md)：一次清理跑完未看的会话，运行或等待处理的会话不受影响。 |
 | `TASK-0615` | `done` | — | [内置浏览器闲置视图自动休眠](TASK-0615-browser-view-idle-eviction.md)：不可见闲置后释放 WebContentsView，重开按地址懒恢复。 |
 | `TASK-0614` | `done` | — | [回复操作行时间位置修正](TASK-0614-assistant-action-time-order.md)：时间排在复制和 Token 用量之后。 |
 | `TASK-0613` | `done` | — | [按钮组悬停分隔线与玻璃高光反馈](TASK-0613-button-group-visual-feedback.md)：深色玻璃高光减淡，悬停隐藏两侧分隔线。 |
