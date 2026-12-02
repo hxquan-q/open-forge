@@ -48,12 +48,12 @@ updated: 2026-12-02
 
 - 来源与目标：TASK-0600 至 TASK-0610 对应 PR 均已合并，但 frontmatter 与焦点表仍停在 `verifying`，导致任务索引无法反映真实交付状态。
 - 输入 → 输出：已合并任务记录 → frontmatter `status: done`、`integration_status: integrated`，评审与集成行记录对应 PR；焦点表同步 `done`。
-- 做 / 不做：只做管理记录收口，不改产品代码、测试、发布说明或历史交付证据；不补写无法从现有记录直接确认的新事实。
+- 做 / 不做：只做管理记录收口，不改产品代码、测试、发布说明或历史交付证据；不补写无法从现有记录或当前会话授权直接确认的新事实。
 - 验证：`check:quick` 覆盖任务记录与索引；完整 `bun run check`。
 
 ## 交付
 
-- 实际修改与验证：TASK-0600 至 TASK-0610 的 frontmatter 与焦点表已同步为 done/integrated，并记录对应已合并 PR #107 至 #117；`check:quick` 与完整 `bun run check` 均通过。
+- 实际修改与验证：TASK-0600 至 TASK-0610 的 frontmatter 与焦点表已同步为 done/integrated，并记录对应已合并 PR #107 至 #117；按 Review 发现补充会话级全自主授权下的收口标准，避免把沉默误写为用户验收。`check:quick` 与完整 `bun run check` 均通过。
 - 评审与集成：等待 PR CI 与 Review。
 - 未运行与风险：未改产品代码或测试，无需运行单元测试；本次仅修正管理记录。
 - 发布：未授权。

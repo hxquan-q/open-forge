@@ -56,4 +56,5 @@ updated: 2026-12-01
 - 实际修改与验证：中文提示改为「设置 → 应用环境」，英文提示改为 “Settings → Environment”；新增 `engine-node-copy.test.ts` 锁定当前文案并拒绝旧「环境管理」/“Environments” 说法。Review 后补充画布错误页行为：本机 `node` ENOENT（含 Electron IPC 包装）显示安装指引，远端缺 Node 保留远端机器详情；`engine-recovery-ui.test.tsx` 3/3。最终插件包完整测试 132/132、938/938；`test:impact` 132/132、938/938；`test:changed` 与完整 `bun run check` 均通过。
 - 评审与集成：PR #112 已合并进 xquan，任务按集成结果收口。
 - 未运行与风险：未启动 Desktop 做人工点击验收；该切片只覆盖缺少托管 Node 时的静态提示文案与画布错误页取用，不改变设置导航或运行时安装行为。
+- 人工验收：用户在会话级明确授权全自主开发、自测与全绿合并；本任务按已记录的自动化验证、CI 与 Review 结果收口。
 - 发布：未授权。
