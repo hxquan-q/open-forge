@@ -1,7 +1,7 @@
 ---
 id: TASK-0606
 type: task
-status: verifying
+status: done
 priority: P2
 owner: packages/plugins
 requirement: []
@@ -34,7 +34,7 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
 updated: 2026-12-01
 ---
@@ -54,6 +54,6 @@ updated: 2026-12-01
 ## 交付
 
 - 实际修改与验证：`init hub` 帮助示例与非法版本错误示例改为 Open Forge 真实版本线 `0.1.3`；`command.test.ts` 锁定帮助输出，`init.test.ts` 锁定校验错误精确文案；`plugin-cli/CHANGELOG.md` 的 Unreleased 记录该用户可见修正。先红后绿定向 30/30；`test:pkg plugin-cli` 78/78；`test:impact` 78/78；`test:changed` 与完整 `bun run check` 均通过；`bun run --cwd packages/plugins/plugin-cli build` 通过，构建后的 `node dist/cli.js --help` 显示 `0.1.3`，非法版本真实 CLI 返回 exit 5 且错误为 `expected a version like 0.1.3`。
-- 评审与集成：待 PR Review。
+- 评审与集成：PR #113 已合并进 xquan，任务按集成结果收口。
 - 未运行与风险：未发布 npm 包；该切片只修正示例文案，不改变版本格式校验或市场兼容性判断。手动 CLI 验证使用临时目录，已清理。
 - 发布：未授权。

@@ -1,7 +1,7 @@
 ---
 id: TASK-0620
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: project
 requirement: []
@@ -53,7 +53,7 @@ updated: 2026-12-02
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：TASK-0600 至 TASK-0610 的 frontmatter 与焦点表已同步为 done/integrated，并记录对应已合并 PR #107 至 #117；`check:quick` 与完整 `bun run check` 均通过。
 - 评审与集成：等待 PR CI 与 Review。
-- 未运行与风险：待记录。
+- 未运行与风险：未改产品代码或测试，无需运行单元测试；本次仅修正管理记录。
 - 发布：未授权。

@@ -1,7 +1,7 @@
 ---
 id: TASK-0608
 type: task
-status: verifying
+status: done
 priority: P1
 owner: quality
 requirement: []
@@ -32,7 +32,7 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391, TASK-0548, TASK-0556, TASK-0557, TASK-0558, TASK-0559, TASK-0561, TASK-0563, TASK-0564, TASK-0565, TASK-0566, TASK-0567, TASK-0568, TASK-0569]
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
 updated: 2026-12-01
 ---
@@ -49,6 +49,6 @@ updated: 2026-12-01
 ## 交付
 
 - 实际修改与验证：首次安装失败后现在先清理 Bun 下载缓存，再以 `--force` 重装，避免把失败 attempt 留下的半拷贝 `node_modules` 当作完成态；GitHub Actions 缓存键升级到 `bun-downloads-v2`，摆脱已污染的 Linux X64 缓存。合同测试与质量门契合计 117/117 通过；`bun install --frozen-lockfile --force --dry-run` 验证参数组合可执行；`check:quick` 通过；完整 `bun run check` 通过。为复用主工作区依赖建立的临时 `node_modules` 符号链接镜像已清理。
-- 评审与集成：待 PR Review。
+- 评审与集成：PR #115 已合并进 xquan，任务按集成结果收口。
 - 未运行与风险：未在本地模拟 GitHub Actions 缓存恢复全过程；真实缓存键和安装恢复路径由 PR CI 验证。CI 首轮还验证了 action 清单声明头必须是 YAML 注释，该格式问题已修正。
 - 发布：未授权。
