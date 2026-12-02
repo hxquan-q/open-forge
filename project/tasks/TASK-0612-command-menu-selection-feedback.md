@@ -1,7 +1,7 @@
 ---
 id: TASK-0612
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: apps/desktop
 requirement: []
@@ -58,7 +58,7 @@ updated: 2026-12-01
 
 ## 交付
 
-- 实际修改与验证：待填。
-- 评审与集成：待填。
-- 未运行与风险：待填。
+- 实际修改与验证：Command Menu 选中底改为当前行直接绘制，删除 `suppressSelectionAnimation` 及 motion layout 指示条；Launcher settings 预览同步移除已无用途的 LayoutGroup。测试补 active marker 唯一性与换行后归属断言。定向 Desktop 37/37、theme-ui 3/3；`test:impact` desktop 101/101 + theme-ui 5/5；`test:changed` 全量通过（desktop 6969 passed、7 skipped）；完整 `bun run check` 通过。macOS 真实 Desktop 验证通过：⌘T 打开启动器，快速方向键/边界/鼠标扫行均即时跟随，aria/marker/active descendant 一致，无 motion layout 残留；查询、Enter 打开选中项、Esc、Launcher 预览正常；Console 0 errors、Network 2040 条请求无失败响应。
+- 评审与集成：等待 PR CI 与 Review。
+- 未运行与风险：未做 Windows/Linux 实机验证；变更是纯渲染结构且无平台分支，风险低。
 - 发布：未授权。
