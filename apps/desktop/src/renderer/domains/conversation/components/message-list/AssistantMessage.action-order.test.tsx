@@ -5,7 +5,7 @@ import { render, screen } from "@testing-library/react";
 import { createConversationAgentMessage } from "@shared/conversation";
 import type { Usage } from "@vetta/ai";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("react-i18next", () => ({
 	useTranslation: () => ({
@@ -15,19 +15,6 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@vetta-org/theme-sdk/appearance", () => ({ useThemeSurface: () => null }));
 vi.mock("@shared/components/BotAvatar", () => ({ BotAvatar: () => null }));
-vi.mock("../../hooks/useAssistantMessageModel", () => ({
-	useAssistantMessageModel: () => ({
-		conclusionText: "done",
-		exportProcessSegments: [],
-		foldData: null,
-		isCurrentlyStreaming: false,
-		isPredicting: false,
-		segments: [],
-		durationAvailable: false,
-		streamingTailIndex: -1,
-		workFoldCount: 0,
-	}),
-}));
 vi.mock("../MessageCardsHost", () => ({ MessageCardsHost: () => null }));
 vi.mock("./MessageBlockSegments", () => ({ SegmentRenderer: ({ children }: { children?: ReactNode }) => children }));
 vi.mock("./expansionStore", () => ({ useExpansion: () => [false, vi.fn()] as const }));
@@ -36,6 +23,8 @@ vi.mock("./WorkSegmentRenderer", () => ({ WorkSegmentRenderer: () => null }));
 import { AssistantMessage } from "./AssistantMessage";
 
 describe("AssistantMessage completed action order", () => {
+	afterEach(() => vi.useRealTimers());
+
 	it("places real token usage control before the real relative time label", () => {
 		const usage: Usage = {
 			input: 1,
@@ -45,6 +34,8 @@ describe("AssistantMessage completed action order", () => {
 			totalTokens: 2,
 			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 		};
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
 		render(
 			<AssistantMessage
 				isStreaming={false}
