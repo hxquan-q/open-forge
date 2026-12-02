@@ -30,7 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0619` | `verifying` | — | [Cloud 边界扫描测试降噪](TASK-0619-cloud-boundary-scan.md)：异步调度全量源码扫描，消除并发超时噪声。 |
+| `TASK-0619` | `done` | — | [Cloud 边界扫描测试降噪](TASK-0619-cloud-boundary-scan.md)：异步调度全量源码扫描，消除并发超时噪声。 |
 | `TASK-0618` | `done` | — | [流式输出滑动跟随底部](TASK-0618-streaming-scroll-glide.md)：回复增长时平滑滑到底，不再一行一跳。 |
 | `TASK-0617` | `done` | — | [启动器入口进行中会话数角标](TASK-0617-command-menu-trigger-count.md)：侧栏启动器按路径去重显示进行中和刚完成会话数。 |
 | `TASK-0616` | `done` | — | [启动器全部已读](TASK-0616-command-menu-mark-all-read.md)：一次清理跑完未看的会话，运行或等待处理的会话不受影响。 |
