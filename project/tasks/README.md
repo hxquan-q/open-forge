@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0613` | `in_progress` | — | [按钮组悬停分隔线与玻璃高光反馈](TASK-0613-button-group-visual-feedback.md)：深色玻璃高光减淡，悬停隐藏两侧分隔线。 |
 | `TASK-0612` | `done` | — | [启动器选中底色即时切换](TASK-0612-command-menu-selection-feedback.md)：方向键或鼠标切换时直接绘制当前行选中底。 |
 | `TASK-0611` | `done` | — | [后台进程收编为后台任务](TASK-0611-background-process-adoption.md)：命令退出后遗留进程可观察、恢复并终止。 |
 | `TASK-0610` | `verifying` | — | [Ctrl+Tab 返回上一会话](TASK-0610-previous-session-shortcut.md)：复用启动器落点，在最近会话间快速往返。 |
