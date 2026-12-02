@@ -1,7 +1,7 @@
 ---
 id: TASK-0619
 type: task
-status: in_progress
+status: verifying
 priority: P2
 owner: apps/desktop
 requirement: []
@@ -45,7 +45,7 @@ updated: 2026-12-02
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：`cloud-boundary.test.ts` 改为 Node recursive readdir + 32 并发分批异步读取，并把行扫描保持为同一规则纯函数；扫描文件集合与旧实现逐一对照为 2424/2424、missing=0、extra=0。定向 1/1 通过，重复 5/5 通过；`test:impact` 1/1 通过；跨包 `test:changed` 通过（desktop 6999/6999，7 skipped）；完整 `bun run check` 通过。
 - 评审与集成：等待 PR CI 与 Review。
-- 未运行与风险：待记录。
+- 未运行与风险：未注入违例做负面端到端演示；行级规则与断言未变，扫描集合已逐一对照。并发稳定性以本轮完整跨包高并发通过为证据，仍可能受极端机器负载影响。
 - 发布：未授权。
