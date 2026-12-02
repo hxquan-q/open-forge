@@ -14,7 +14,7 @@ const sessionSearchState = vi.hoisted(() => ({
 	skipped: 0,
 	sources: [],
 }));
-const scopeBindings = vi.hoisted(() => ({ current: [] as { key: string; run: () => void }[] }));
+const scopeBindings = vi.hoisted(() => ({ current: [] as { key: string; run: (event?: KeyboardEvent) => void }[] }));
 const projectSessions = vi.hoisted(() => ({ current: [] as unknown[] }));
 const prefetchCommandMenuAction = vi.hoisted(() => vi.fn());
 const sessionSearchCalls = vi.hoisted(
@@ -33,7 +33,7 @@ vi.mock("../../plugins/runtime/plugin-i18n", () => ({
 	usePluginTextResolver: () => (_pluginId: string, raw: string) => raw,
 }));
 vi.mock("@shared/shortcuts", () => ({
-	useShortcutScope: ({ active, bindings }: { active: boolean; bindings: { key: string; run: () => void }[] }) => {
+	useShortcutScope: ({ active, bindings }: { active: boolean; bindings: { key: string; run: (event?: KeyboardEvent) => void }[] }) => {
 		if (active) scopeBindings.current = bindings;
 	},
 }));
@@ -70,10 +70,10 @@ function sessionResult(path: string, title: string): DesktopSessionSearchResult 
 
 const store = getDefaultStore();
 
-function press(key: string): void {
+function press(key: string, event?: KeyboardEvent): void {
 	const binding = scopeBindings.current.find((entry) => entry.key === key);
 	if (!binding) throw new Error(`no binding for ${key}`);
-	act(() => binding.run());
+	act(() => binding.run(event));
 }
 
 function render() {
@@ -129,6 +129,20 @@ it("offers mark-all-read only for finished-but-unseen sessions and clears just t
 	act(() => store.set(attentionSessionPathsAtom, new Set(["/run.jsonl", "/ask.jsonl", "/done.jsonl"])));
 	act(() => result.current.onMarkAllRead?.());
 	expect(seenBatches).toEqual([["/done.jsonl"]]);
+});
+
+it("lets a focused footer button handle enter instead of activating the selected row", () => {
+	render();
+	const button = document.createElement("button");
+	let clicks = 0;
+	button.addEventListener("click", () => {
+		clicks += 1;
+	});
+	document.body.appendChild(button);
+
+	press("enter", { target: button } as KeyboardEvent);
+	expect(clicks).toBe(1);
+	button.remove();
 });
 
 it("prepares the selected settings command without activating it", () => {

@@ -57,6 +57,15 @@ const RECENT_GROUP_SIZE = 6;
 const OPEN_COMMAND_MENU_ACTION = "open-command-menu";
 const NEW_SESSION_ACTION = "new-session";
 
+/** Enter 的焦点在原生按钮上时让按钮自己激活；全局面板快捷键会拦截默认 click。 */
+function clickFocusedButton(event: KeyboardEvent | undefined): boolean {
+	if (!(event?.target instanceof Element)) return false;
+	const button = event.target.closest("button");
+	if (!button || button.disabled) return false;
+	button.click();
+	return true;
+}
+
 type ShortcutBindings = Parameters<typeof getEffectiveShortcut>[1];
 
 /**
@@ -580,7 +589,13 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 			() => [
 				{ key: "arrowdown", run: () => move(1) },
 				{ key: "arrowup", run: () => move(-1) },
-				{ key: "enter", run: () => selectedIdRef.current && activate(selectedIdRef.current) },
+				{
+					key: "enter",
+					run: (event) => {
+						if (clickFocusedButton(event)) return;
+						if (selectedIdRef.current) activate(selectedIdRef.current);
+					},
+				},
 				{ key: "escape", run: () => close() },
 				{ key: toggleKey, run: () => close() },
 				...(newSessionKey ? [{ key: newSessionKey, run: () => newSession() }] : []),
