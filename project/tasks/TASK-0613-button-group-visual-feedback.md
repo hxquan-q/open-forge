@@ -1,7 +1,7 @@
 ---
 id: TASK-0613
 type: task
-status: verifying
+status: done
 priority: P3
 owner: packages/ui
 requirement: []
@@ -32,7 +32,7 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-02
 updated: 2026-12-02
 ---
@@ -53,6 +53,6 @@ updated: 2026-12-02
 ## 交付
 
 - 实际修改与验证：ButtonGroup 深色 glass 高光调整为上游 `0.12/0.05/0.03`；悬停项自身及右邻分隔线新增 opacity 隐藏类。测试补 hover 分隔线结构断言。packages/ui 定向 6/6；`test:impact` desktop/theme-ui 等受影响包全通过；跨包 `test:changed` 通过；完整 `bun run check` 通过。macOS 真实 Desktop 验收通过：⌘T Command Menu 底部 Open/Close ButtonGroup 正常渲染，rest `Close::before` 为 `display:block;opacity:1`，真实 hover Open 时自身与右邻 opacity 为 0、hover Close 时自身可见分隔线 opacity 为 0，移开恢复 1；computed box-shadow 确认为目标三层高光；Console 0 errors（7 warnings），Network 1544 条请求无非 200/304。
-- 评审与集成：等待 PR CI 与 Review。
+- 评审与集成：PR #120 已通过 Ubuntu/macOS/Windows affected tests、quality gate、packaging contract 与 Devin Review；Review 触屏介质问题已修复后合并进 `xquan`（merge commit `a8ac36985`）。
 - 未运行与风险：未做 Windows/Linux 实机验证；变更仅共享 CSS 类与阴影 token，无平台分支。
 - 发布：未授权。
