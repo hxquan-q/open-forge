@@ -109,6 +109,6 @@ describe("ButtonGroup", () => {
 		);
 		const className = document.querySelector("button")?.className ?? "";
 		expect(className).toContain("hover:before:opacity-0");
-		expect(className).toContain("[:hover+&]:before:opacity-0");
+		expect(className).toContain("[@media(hover:hover)]:[:hover+&]:before:opacity-0");
 	});
 });

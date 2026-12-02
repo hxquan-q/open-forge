@@ -137,7 +137,7 @@ const ButtonGroupItem = React.forwardRef<HTMLButtonElement, ButtonGroupItemProps
 				"before:pointer-events-none before:absolute before:top-1/2 before:-left-px before:h-3.5 before:w-px before:-translate-y-1/2 before:bg-foreground/15 first:before:hidden",
 				// 悬停 / 选中项的底色会贴着分隔线：它自己的左线和右邻项的左线一起隐藏，避免线与底色连成一片。
 				"data-[active]:before:opacity-0 [[data-active]+&]:before:opacity-0",
-				"hover:before:opacity-0 [:hover+&]:before:opacity-0",
+				"hover:before:opacity-0 [@media(hover:hover)]:[:hover+&]:before:opacity-0",
 				className,
 			)}
 			{...props}
