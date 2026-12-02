@@ -15,7 +15,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("motion/react", async () => {
 	const actual = await vi.importActual<typeof import("motion/react")>("motion/react");
 	const MotionSpan = actual.motion.span;
-	const probe: typeof MotionSpan = (props) => <MotionSpan {...props} data-motion-span-probe="true" />;
+	const probe = (props: Parameters<typeof MotionSpan>[0]) => (
+		<MotionSpan {...props} data-motion-span-probe="true" />
+	);
 	const motion = new Proxy(actual.motion, {
 		get(target, property, receiver) {
 			if (property === "span") return probe;
