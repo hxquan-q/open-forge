@@ -6,11 +6,15 @@ import {
 	type BrowserViewHandle,
 	type BrowserViewHostWindow,
 	configureInAppBrowserViewHostDeps,
+	DETACHED_BROWSER_VIEW_IDLE_MS,
 	getInAppBrowserViewHost,
 	InAppBrowserViewHost,
 	resetInAppBrowserViewHostForTests,
 } from "./browser-view-host.js";
-import { resetInAppBrowserSessionControllerForTests } from "./webview-session-controller.js";
+import {
+	getInAppBrowserSessionController,
+	resetInAppBrowserSessionControllerForTests,
+} from "./webview-session-controller.js";
 
 const BOUNDS: DesktopBrowserViewBounds = { x: 10, y: 20, width: 400, height: 300 };
 
@@ -334,6 +338,49 @@ describe("InAppBrowserViewHost", () => {
 		// detached: ws-3、ws-4、ws-5 正好在上限内；ws-2 attached 不被驱逐。
 		expect(views[1].webContents.destroyed).toBe(false);
 		for (const view of views.slice(2)) expect(view.webContents.destroyed).toBe(false);
+	});
+
+	it("detached view 闲置达到阈值后销毁，重新 attach 按 renderer 携带 URL 重建", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(1_000_000);
+		try {
+			const { host, views } = makeHost();
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS, url: "https://a.example" });
+			host.detach("ws-1");
+			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS - 1);
+			expect(views[0].webContents.destroyed).toBe(false);
+
+			vi.advanceTimersByTime(1);
+			expect(views[0].webContents.destroyed).toBe(true);
+			expect(host.getState("ws-1")).toBeNull();
+
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS, url: "https://a.example" });
+			expect(views).toHaveLength(2);
+			expect(views[1].webContents.loads).toEqual(["https://a.example"]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("detached view 有 agent browser_tab 活动时不休眠，并把闲置计时顺延到活动观察点之后", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(1_000_000);
+		try {
+			const { host, views } = makeHost();
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
+			host.detach("ws-1");
+			const activity = getInAppBrowserSessionController().beginAgentAction("ws-1", "snapshot");
+
+			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS);
+			expect(views[0].webContents.destroyed).toBe(false);
+			activity.dispose();
+			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS - 1);
+			expect(views[0].webContents.destroyed).toBe(false);
+			vi.advanceTimersByTime(1);
+			expect(views[0].webContents.destroyed).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("view 销毁后 getState 为 null，重新 attach 重建新 view", () => {

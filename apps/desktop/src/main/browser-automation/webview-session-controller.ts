@@ -178,6 +178,11 @@ export class InAppBrowserSessionController {
 		return contents && !contents.isDestroyed() ? contents : null;
 	}
 
+	/** 该 workspace 的 contents 当前是否被 agent browser_tab 动作持有。 */
+	hasAgentActivity(workspaceId: string): boolean {
+		return (this.sessions.get(workspaceId)?.agentActions.size ?? 0) > 0;
+	}
+
 	/** Each invocation owns its lease; stale completion cannot erase another action. */
 	beginAgentAction(workspaceId: string, action: BrowserTabToolInput["action"]): Disposable {
 		const session = this.ensureSession(workspaceId);

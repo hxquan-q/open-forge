@@ -7,6 +7,7 @@ import type {
 	DesktopBrowserViewEventEnvelope,
 	DesktopBrowserViewState,
 } from "../../shared/browser-view-ipc.js";
+import { getInAppBrowserSessionController } from "./webview-session-controller.js";
 import { bindInAppBrowserViewContents } from "./webview-session-host.js";
 
 /**
@@ -76,10 +77,14 @@ interface ViewRecord {
 	pendingUrl: string | null;
 	/** 最近使用的单调序号（attach/detach 时刷新），detached 驱逐按它取最老。 */
 	lastUsedAt: number;
+	/** detach 或最近一次确认仍有 agent 活动的时间；attached 时为 null。 */
+	detachedAt: number | null;
 }
 
 /** 非活动 view 上限：对齐 TASK-0039 插件 pinned 页签同型（每个 view 是一个独立渲染进程）。 */
 const MAX_DETACHED_BROWSER_VIEWS = 3;
+/** 隐藏的 browser guest 各自持有渲染进程；闲置后销毁，重新打开时由 renderer 携带地址恢复。 */
+export const DETACHED_BROWSER_VIEW_IDLE_MS = 5 * 60_000;
 
 /**
  * 按 workspace 持有 WebContentsView 的内置浏览器宿主（TASK-0072）。
@@ -90,6 +95,7 @@ const MAX_DETACHED_BROWSER_VIEWS = 3;
 export class InAppBrowserViewHost {
 	private readonly views = new Map<string, ViewRecord>();
 	private lastUsedSeq = 0;
+	private idleSweepTimer: ReturnType<typeof setTimeout> | null = null;
 
 	constructor(private readonly deps: BrowserViewHostDeps) {}
 
@@ -102,6 +108,7 @@ export class InAppBrowserViewHost {
 		const win = this.deps.getWindow();
 		if (!win || win.isDestroyed()) return null;
 		const record = this.ensureView(request.workspaceId);
+		record.detachedAt = null;
 		if (!record.attached) {
 			win.contentView.addChildView(record.view);
 			record.attached = true;
@@ -114,6 +121,7 @@ export class InAppBrowserViewHost {
 		const url = request.url?.trim();
 		if (url && this.shouldStartLoad(record, url)) this.startLoad(request.workspaceId, record, url);
 		this.enforceDetachedLimit();
+		this.scheduleDetachedIdleSweep();
 		return this.stateOf(request.workspaceId, record);
 	}
 
@@ -139,7 +147,9 @@ export class InAppBrowserViewHost {
 		record.attached = false;
 		record.visible = false;
 		record.lastUsedAt = ++this.lastUsedSeq;
+		record.detachedAt = Date.now();
 		this.enforceDetachedLimit();
+		this.scheduleDetachedIdleSweep();
 	}
 
 	async navigate(workspaceId: string, url: string): Promise<{ ok: true } | { ok: false; code: string }> {
@@ -200,6 +210,47 @@ export class InAppBrowserViewHost {
 		record.view.setVisible(record.visible && !record.passthrough);
 	}
 
+	/** detached guest 闲置超时后销毁；agent browser_tab 活动持有期间绝不销毁。 */
+	private evictIdleDetachedViews(): void {
+		const now = Date.now();
+		for (const [workspaceId, record] of this.views) {
+			if (record.attached) continue;
+			if (record.view.webContents.isDestroyed()) {
+				this.views.delete(workspaceId);
+				continue;
+			}
+			if (getInAppBrowserSessionController().hasAgentActivity(workspaceId)) {
+				record.detachedAt = now;
+				continue;
+			}
+			if (record.detachedAt !== null && now - record.detachedAt >= DETACHED_BROWSER_VIEW_IDLE_MS) {
+				this.views.delete(workspaceId);
+				record.view.webContents.close();
+			}
+		}
+		this.scheduleDetachedIdleSweep();
+	}
+
+	private scheduleDetachedIdleSweep(): void {
+		if (this.idleSweepTimer !== null) {
+			clearTimeout(this.idleSweepTimer);
+			this.idleSweepTimer = null;
+		}
+		let earliest: number | null = null;
+		for (const record of this.views.values()) {
+			if (record.attached || record.detachedAt === null || record.view.webContents.isDestroyed()) continue;
+			earliest = earliest === null ? record.detachedAt : Math.min(earliest, record.detachedAt);
+		}
+		if (earliest === null) return;
+		const delay = Math.max(0, earliest + DETACHED_BROWSER_VIEW_IDLE_MS - Date.now());
+		const timer = setTimeout(() => {
+			this.idleSweepTimer = null;
+			this.evictIdleDetachedViews();
+		}, delay);
+		(timer as { unref?: () => void }).unref?.();
+		this.idleSweepTimer = timer;
+	}
+
 	/**
 	 * detached view 上限执行：attached 永不驱逐；已 destroyed 的条目直接清表；
 	 * 超限按 lastUsedAt 升序销毁最老的。`webContents.close()` 触发 `destroyed`，
@@ -231,6 +282,10 @@ export class InAppBrowserViewHost {
 
 	/** 窗口销毁/退出时清表；view 随窗口析构，仅丢引用并停发事件。 */
 	disposeAll(): void {
+		if (this.idleSweepTimer !== null) {
+			clearTimeout(this.idleSweepTimer);
+			this.idleSweepTimer = null;
+		}
 		for (const record of this.views.values()) {
 			record.attached = false;
 			record.visible = false;
@@ -257,6 +312,7 @@ export class InAppBrowserViewHost {
 			failed: false,
 			pendingUrl: null,
 			lastUsedAt: 0,
+			detachedAt: null,
 		};
 		this.views.set(workspaceId, record);
 		this.wireContents(workspaceId, contents, record);

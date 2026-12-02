@@ -40,6 +40,18 @@ describe("InAppBrowserSessionController", () => {
 		expect(controller.workspaceIdForContents(22)).toBe("ws-9");
 	});
 
+	it("tracks whether an agent browser_tab action is active for lifecycle protection", () => {
+		const controller = new InAppBrowserSessionController(() => undefined);
+		expect(controller.hasAgentActivity("ws-1")).toBe(false);
+		const first = controller.beginAgentAction("ws-1", "snapshot");
+		expect(controller.hasAgentActivity("ws-1")).toBe(true);
+		const second = controller.beginAgentAction("ws-1", "click");
+		first.dispose();
+		expect(controller.hasAgentActivity("ws-1")).toBe(true);
+		second.dispose();
+		expect(controller.hasAgentActivity("ws-1")).toBe(false);
+	});
+
 	it("先问会话再建 view：getSession 先登记 workspace，view 创建后 attach 即联通", () => {
 		const controller = new InAppBrowserSessionController(() => undefined);
 		expect(controller.getWebContents("ws-2")).toBeNull();
