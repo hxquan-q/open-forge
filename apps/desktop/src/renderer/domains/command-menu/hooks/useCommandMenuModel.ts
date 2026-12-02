@@ -57,6 +57,15 @@ const RECENT_GROUP_SIZE = 6;
 const OPEN_COMMAND_MENU_ACTION = "open-command-menu";
 const NEW_SESSION_ACTION = "new-session";
 
+/** Enter 的焦点在底部操作按钮上时让按钮自己激活；结果行与背景按钮仍按面板选中态语义处理。 */
+function clickFocusedButton(event: KeyboardEvent | undefined): boolean {
+	if (!(event?.target instanceof Element)) return false;
+	const button = event.target.closest<HTMLButtonElement>("button[data-command-menu-footer-action]");
+	if (!button || button.disabled) return false;
+	button.click();
+	return true;
+}
+
 type ShortcutBindings = Parameters<typeof getEffectiveShortcut>[1];
 
 /**
@@ -102,6 +111,8 @@ export interface CommandMenuModel {
 	/** 新建会话的生效快捷键，显示在左下角按钮里。 */
 	readonly newSessionShortcut: string;
 	readonly onNewSession: () => void;
+	/** 有跑完未看的会话时才有值：把它们一次标为已读。 */
+	readonly onMarkAllRead: (() => void) | undefined;
 	readonly onQueryChange: (value: string) => void;
 	readonly onHoverItem: (id: string) => void;
 	readonly onActivateItem: (id: string) => void;
@@ -181,6 +192,23 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 	const activity = useMemo(
 		() => ({ runningPaths, waitingPaths, attentionPaths }),
 		[runningPaths, waitingPaths, attentionPaths],
+	);
+	/**
+	 * 跑完未看的会话（「进行中」组里标为「刚完成」的那些）：「全部已读」只清它们。
+	 * 在跑 / 等回答的会话还要用户盯着，标已读也不会让它们离开「进行中」，所以不动。
+	 */
+	const unreadPaths = useMemo(
+		() => [...attentionPaths].filter((path) => resolveSessionStatus(path, activity) === "unread"),
+		[attentionPaths, activity],
+	);
+	const markAllRead = useMemo(
+		() =>
+			unreadPaths.length > 0
+				? () => {
+						void window.vetta.notification.markSessionsSeen(unreadPaths).catch(() => undefined);
+					}
+				: undefined,
+		[unreadPaths],
 	);
 	const recentVisits = useAtomValue(recentSessionVisitsAtom);
 	const recentRank = useMemo(
@@ -561,7 +589,13 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 			() => [
 				{ key: "arrowdown", run: () => move(1) },
 				{ key: "arrowup", run: () => move(-1) },
-				{ key: "enter", run: () => selectedIdRef.current && activate(selectedIdRef.current) },
+				{
+					key: "enter",
+					run: (event: KeyboardEvent) => {
+						if (clickFocusedButton(event)) return;
+						if (selectedIdRef.current) activate(selectedIdRef.current);
+					},
+				},
 				{ key: "escape", run: () => close() },
 				{ key: toggleKey, run: () => close() },
 				...(newSessionKey ? [{ key: newSessionKey, run: () => newSession() }] : []),
@@ -587,6 +621,7 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 			title: t("commandMenu.title"),
 			actionsLabel: t("commandMenu.actionsLabel"),
 			newSession: t("commandMenu.newSession"),
+			markAllRead: t("commandMenu.markAllRead"),
 			hintSelect: t("commandMenu.hintSelect"),
 			hintClose: t("commandMenu.hintClose"),
 		}),
@@ -607,6 +642,7 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 		toggleShortcut: toggleKey,
 		newSessionShortcut: newSessionKey,
 		onNewSession: newSession,
+		onMarkAllRead: markAllRead,
 		onQueryChange,
 		onHoverItem,
 		onActivateItem: activate,

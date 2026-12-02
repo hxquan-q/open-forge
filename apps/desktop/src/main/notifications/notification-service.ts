@@ -16,6 +16,8 @@ export const NOTIFICATION_NAVIGATE_CHANNEL = "vetta:notification:navigate";
 export const NOTIFICATION_SOUND_CHANNEL = "vetta:notification:sound";
 /** 主进程→渲染端：「需要回来看的会话」集合变化（Dock 角标同一份真值）。 */
 export const NOTIFICATION_ATTENTION_CHANGED_CHANNEL = "vetta:notification:attention-sessions-changed";
+/** 渲染端→主进程：把一批会话标为已读（启动器「全部已读」）。 */
+export const NOTIFICATION_MARK_SEEN_CHANNEL = "vetta:notification:mark-sessions-seen";
 /** 渲染端→主进程：读取 attention 快照（窗口重载后收敛）。 */
 export const NOTIFICATION_LIST_ATTENTION_CHANNEL = "vetta:notification:list-attention-sessions";
 
@@ -83,6 +85,10 @@ export function listAttentionSessionPaths(): readonly string[] {
 
 function isViewingSession(sessionPath: string): boolean {
 	return (getMainWindow()?.isFocused() ?? false) && foregroundSessionPath === sessionPath;
+}
+
+export function markAttentionSessionsSeen(sessionPaths: readonly string[]): void {
+	dockAttention.markManySeen(sessionPaths);
 }
 
 /** 让不走系统横幅的来源（如定时任务失败）也计入 Dock 角标。 */

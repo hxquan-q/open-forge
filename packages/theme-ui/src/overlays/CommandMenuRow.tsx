@@ -60,6 +60,8 @@ export const CommandMenuRow = memo(function CommandMenuRow({
 	return (
 		<button
 			type="button"
+			// 行由 combobox 的 aria-activedescendant 驱动，不进入 Tab 序；否则焦点行和方向键高亮会分叉。
+			tabIndex={-1}
 			ref={(element) => registerRef(item.id, element)}
 			role="option"
 			id={`command-menu-item-${item.id}`}
