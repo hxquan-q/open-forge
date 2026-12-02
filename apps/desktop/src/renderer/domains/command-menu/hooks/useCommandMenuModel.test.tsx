@@ -140,7 +140,7 @@ it("lets a focused footer button handle enter instead of activating the selected
 	});
 	document.body.appendChild(button);
 
-	press("enter", { target: button } as KeyboardEvent);
+	press("enter", { target: button } as unknown as KeyboardEvent);
 	expect(clicks).toBe(1);
 	button.remove();
 });

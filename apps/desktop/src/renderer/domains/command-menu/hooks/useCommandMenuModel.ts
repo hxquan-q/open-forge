@@ -591,7 +591,7 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 				{ key: "arrowup", run: () => move(-1) },
 				{
 					key: "enter",
-					run: (event) => {
+					run: (event: KeyboardEvent) => {
 						if (clickFocusedButton(event)) return;
 						if (selectedIdRef.current) activate(selectedIdRef.current);
 					},
