@@ -1,7 +1,7 @@
 ---
 id: TASK-0615
 type: task
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement: []
@@ -37,7 +37,7 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-02
 updated: 2026-12-02
 ---
@@ -58,6 +58,6 @@ updated: 2026-12-02
 ## 交付
 
 - 实际修改与验证：hidden/detached browser view 新增 5 分钟闲置休眠；隐藏 attach 不提前挂窗/加载，agent browser_tab 活跃、最近活动或隐藏导航会顺延计时；重新 attach/可见时按 renderer、controller 或 host 记忆地址懒重建。先红后绿覆盖闲置销毁、未到期保留、快速切回复用、agent 页面恢复、隐藏导航不重挂窗、活动中保护、已完成活动顺延和 LRU 重建恢复；首轮 Review 三处问题已修正；定向 39/39，`test:impact` 42 files/403 tests，`test:changed` desktop 6979 passed/7 skipped，完整 `bun run check` 通过。
-- 评审与集成：Review 首轮 3 项已修复，等待新一轮 CI 与 Review。
+- 评审与集成：Review 首轮 3 项已修复；新一轮 Review 0 findings，CI 11/11 通过，已集成 xquan。
 - 未运行与风险：未等待真实 Desktop 5 分钟做进程/RAM 对照；该行为复用既有 LRU 驱逐的 URL 重建合同，但页内未提交表单/滚动状态仍不保留，与既有数量驱逐一致。
 - 发布：未授权。
