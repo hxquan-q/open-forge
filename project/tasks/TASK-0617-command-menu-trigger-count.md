@@ -59,7 +59,8 @@ updated: 2026-12-02
 
 ## 交付
 
-- 实际修改与验证：待实施。
+- 实际修改与验证：新增 `trigger-indicator.ts` 同源状态聚合与 `9+` 格式化；侧栏启动器按钮读取 running/waiting/attention atoms，在图标右上角渲染去重数量角标并扩展 title/aria 状态提示。先红后绿：纯函数 8/8、组件 3/3；定向共 11/11 通过。`test:impact`：direct 11/11、related 91/91 通过。`test:changed` 首轮 desktop 全量仅既有 `cloud-boundary` 5 秒超时（其余 6994/6994 通过），该用例单独重跑通过，随后 desktop 全量 6995/6995、7 skipped 通过；其他受影响包首轮均通过。完整 `bun run check` 通过。
+- Runtime Canary Desktop E2E：Fresh 隔离实例选择 Runtime Canary 项目与 deterministic provider，真实 UI 发送 `Call ask_user_question for the Desktop process canary.`；侧栏入口出现 unread 角标 `1`，title/aria 为 `Search (⌘ T) · Just finished`。点击入口成功打开启动器并显示同一会话/状态；点击 `Mark all read` 后角标消失。操作期间 Console 0 errors、无 pageerror、无 requestfailed、无 4xx/5xx；临时实例已停止。
 - 评审与集成：等待 PR CI 与 Review。
-- 未运行与风险：待记录。
+- 未运行与风险：未做长时间多场内存/性能测量；本次仅同源读取既有 atoms 并按数量渲染，无新增持久化或后台工作。`test:changed` 首轮存在并发下 `cloud-boundary` 超时噪声，已通过单测与 desktop 全量重跑确认非本切片回归。
 - 发布：未授权。
