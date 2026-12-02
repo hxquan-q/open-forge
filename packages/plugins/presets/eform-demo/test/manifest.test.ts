@@ -217,6 +217,33 @@ describe("AIMES form demo preset", () => {
 		expect(await memberGuide("deployer")).toContain("本卡交用户执行");
 	});
 
+	it("withholds deployment instructions until master integration and a merged-candidate build are complete", async () => {
+		const deployer = await prompt("deployer");
+		expect(deployer).toContain("完整交付必须先满足上述提交、私有分支推送、最新 `master` 合入和合并后构建");
+		expect(deployer).toContain("不能沿用合并前的测试产物");
+		expect(deployer).toContain("不以“未合入 master”声明代替集成");
+		const guide = await memberGuide("deployer");
+		expect(guide).toContain("未完成 master 集成与合并后构建，不生成本卡");
+		expect(guide).toContain("不能将未集成列为未执行项后继续出卡");
+		const workflow = await read("../agent/workflows/demo.md");
+		expect(workflow).toContain("不能沿用合并前的测试产物");
+		expect(await read("../README.md")).toContain("完整交付必须先完成 master 集成");
+	});
+
+	it("routes missing integration permission to the user instead of silently downgrading delivery", async () => {
+		const deployer = await prompt("deployer");
+		expect(deployer).toContain("以明确问题向主控请求所缺授权并等待");
+		expect(deployer).toContain("授权不足时保持阻塞");
+		const lead = await prompt("demo");
+		expect(lead).toContain("将缺少的集成授权直接转问用户");
+		expect(lead).toContain("获准后交回同一部署成员继续未完成任务");
+		expect(lead).toContain("不把必需集成改成可选后续");
+		expect(lead).toContain("只有用户明确改为仅本机预览");
+		const workflow = await read("../agent/workflows/demo.md");
+		expect(workflow).toContain("授权不足时保持阻塞");
+		expect(workflow).toContain("用户明确改为仅本机预览");
+	});
+
 	it("ships a frontend-only merged candidate while keeping mock scoped to the new form", async () => {
 		const deployer = await prompt("deployer");
 		expect(deployer).toContain("从同一个合并后的候选用项目实际脚本只构建前端包");
