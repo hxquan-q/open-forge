@@ -784,6 +784,151 @@ describe("Team member concurrency", () => {
 		}
 	});
 
+	it("quiesces after reciprocal task and question results without echoing acknowledgement completions", async () => {
+		vi.useFakeTimers();
+		const releaseUnexpectedNotice = deferred();
+		let fixture: Awaited<ReturnType<typeof createFixture>> | undefined;
+		try {
+			fixture = await createFixture();
+			const current = fixture;
+			const [leader, member] = current.members;
+			const leaderRuntime = current.session.memberRuntime[leader]!.sessionId;
+			const memberRuntime = current.session.memberRuntime[member]!.sessionId;
+			const notifications: string[] = [];
+			vi.mocked(current.runtime.deliverSessionContext).mockImplementation(async (id, _records, mode) => {
+				if (mode !== "triggerTurn") return;
+				notifications.push(id);
+				// Bound the old implementation's echo without adding a product-side turn limit.
+				if (notifications.length > 2) {
+					await releaseUnexpectedNotice.promise;
+					return;
+				}
+				current.appendHistory(id, {
+					...createAssistantMessage({ api: "openai-responses", provider: "openai", model: "test" }),
+					content: [{ type: "text", text: "No new work; waiting for the tester." }],
+				});
+			});
+
+			const build = current.turn(member, "Build the feature");
+			const task = await current.service.taskControls(current.session.id).delegateTask({
+				...taskCaller(current, leader),
+				requestId: "reciprocal-build",
+				targetHandle: current.session.memberHandles[member]!,
+				objective: "Build the feature",
+			});
+			await build.started.promise;
+			const question = current.turn(
+				leader,
+				`Answer this public question from @${current.session.memberHandles[member]}: Which baseline?`,
+			);
+			const sent = await current.service.messageControls(current.session.id).sendMessage({
+				...taskCaller(current, member),
+				requestId: "reciprocal-question",
+				recipientHandles: [current.session.memberHandles[leader]!],
+				intent: "question",
+				text: "Which baseline?",
+				modelIdentity: { api: "openai-responses", provider: "openai", model: "test" },
+			});
+			await question.started.promise;
+			const answered = current.workState(`work:question:${sent.deliveryIds[0]}:${leader}`, "completed");
+			question.finish.resolve();
+			await answered;
+			const built = current.workState(task.teamTaskId, "completed");
+			build.finish.resolve();
+			await built;
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect([...notifications].sort()).toEqual([leaderRuntime, memberRuntime].sort());
+			const state = await current.service.readCollaborationState(current.session.id);
+			expect(state.workItems).toHaveLength(4);
+			expect(state.workItems.every((item) => item.state === "completed")).toBe(true);
+			for (const id of [leader, member]) {
+				const published = publicAgentMessagesBy(current, id);
+				const acknowledgements = published.filter((entry) =>
+					entry.message.content.some(
+						(block) => block.type === "text" && block.text === "No new work; waiting for the tester.",
+					),
+				);
+				expect(acknowledgements).toHaveLength(1);
+				expect(JSON.stringify(published)).toContain(id === leader ? "Which baseline?" : "Build the feature");
+			}
+		} finally {
+			const stopped = fixture?.service.abort(fixture.session.id);
+			releaseUnexpectedNotice.resolve();
+			await stopped;
+			vi.useRealTimers();
+		}
+	});
+
+	it("still receives results of fresh delegated work started while integrating a completion notice", async () => {
+		vi.useFakeTimers();
+		let fixture: Awaited<ReturnType<typeof createFixture>> | undefined;
+		try {
+			fixture = await createFixture();
+			const current = fixture;
+			const [leader, member] = current.members;
+			const leaderRuntime = current.session.memberRuntime[leader]!.sessionId;
+			const tasks = current.service.taskControls(current.session.id);
+			const caller = taskCaller(current, leader);
+			const first = current.turn(member, "First work");
+			const fresh = current.turn(member, "Fresh work");
+			const received: string[] = [];
+			let freshId: string | undefined;
+			vi.mocked(current.runtime.deliverSessionContext).mockImplementation(async (id, _records, mode) => {
+				if (mode !== "triggerTurn") return;
+				received.push(id);
+				if (received.length === 1) {
+					const task = await tasks.delegateTask({
+						...caller,
+						requestId: "fresh-from-notice",
+						targetHandle: current.session.memberHandles[member]!,
+						objective: "Fresh work",
+					});
+					freshId = task.teamTaskId;
+				}
+				current.appendHistory(id, {
+					...createAssistantMessage({ api: "openai-responses", provider: "openai", model: "test" }),
+					content: [
+						{ type: "text", text: received.length === 1 ? "Delegated fresh work" : "Fresh work integrated" },
+					],
+				});
+			});
+			await tasks.delegateTask({
+				...caller,
+				requestId: "first-for-notice",
+				targetHandle: current.session.memberHandles[member]!,
+				objective: "First work",
+			});
+			await first.started.promise;
+			first.finish.resolve();
+			await fresh.started.promise;
+			await vi.advanceTimersByTimeAsync(0);
+			if (!freshId) throw new Error("Completion handler did not delegate fresh work");
+			expect(
+				(await tasks.getTask({ ...caller, teamTaskId: freshId })).workItem.completionNotification,
+			).toBeUndefined();
+			const completed = current.workState(freshId, "completed");
+			fresh.finish.resolve();
+			await completed;
+			await vi.advanceTimersByTimeAsync(0);
+			expect(received).toEqual([leaderRuntime, leaderRuntime]);
+			const replies = publicAgentMessagesBy(current, leader).map((entry) =>
+				entry.message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n"),
+			);
+			expect(replies).toHaveLength(2);
+			expect(replies[0]).toContain("Delegated fresh work");
+			expect(replies[1]).toContain("Fresh work integrated");
+			expect(
+				(await current.service.readCollaborationState(current.session.id)).workItems.every(
+					(item) => item.state === "completed",
+				),
+			).toBe(true);
+		} finally {
+			if (fixture) await fixture.service.abort(fixture.session.id);
+			vi.useRealTimers();
+		}
+	});
+
 	it("delegates durable tasks without waiting and observes completion through task state", async () => {
 		const fixture = await createFixture();
 		const [leader, member] = fixture.members;
@@ -1073,6 +1218,7 @@ describe("Team member concurrency", () => {
 						)
 						.at(-1)!;
 					expect(leaderWork.recovery?.automaticRetries).toBe(0);
+					expect(leaderWork.completionNotification).toBe("none");
 					expect(retry.nextRetryAt).toBe(Date.now() + 1000);
 					await vi.advanceTimersByTimeAsync(999);
 					expect(batches).toHaveLength(1);

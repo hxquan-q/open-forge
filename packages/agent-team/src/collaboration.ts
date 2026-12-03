@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { PromptAttachmentRef, RuntimeFailure } from "@vetta/runtime-core";
 import type { ConversationMessageRecord } from "@vetta/runtime-core/conversation";
 import type {
@@ -156,6 +157,8 @@ export interface TeamWorkItem {
 	readonly objective: string;
 	/** Legacy records omit this and are ordinary delegated tasks. */
 	readonly kind?: "task" | "question";
+	/** Host-owned completion handoff; omitted legacy records notify their initiator. */
+	readonly completionNotification?: "initiator" | "none";
 	readonly contextEntryIds: readonly string[];
 	readonly artifactRefs?: readonly PromptAttachmentRef[];
 	readonly state: TeamWorkItemState;
@@ -477,6 +480,9 @@ export function isTeamWorkItem(value: unknown): value is TeamWorkItem {
 		isNonEmptyString(value.assignedToParticipantId) &&
 		isNonEmptyString(value.objective) &&
 		(value.kind === undefined || value.kind === "task" || value.kind === "question") &&
+		(value.completionNotification === undefined ||
+			value.completionNotification === "initiator" ||
+			value.completionNotification === "none") &&
 		Array.isArray(value.contextEntryIds) &&
 		isTeamWorkItemState(value.state) &&
 		(value.recovery === undefined || isTeamTaskRecovery(value.recovery)) &&

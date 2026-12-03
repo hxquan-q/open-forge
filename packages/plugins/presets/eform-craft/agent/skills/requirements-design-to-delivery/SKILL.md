@@ -13,7 +13,7 @@ description: "接受一般二开需求或附件解析结果，推进需求澄清
 1. 读目标项目规则、相似模块与来源，检查重复实现；分开显性需求、推断与未知事实。Workshop 的 specs/plans、Practice 的 docs/ac 仅是产物形式参考，不是 CustomDev 默认落点或既有能力。
 2. 有实体表单附件先消费 [附件解析](../entity-form-attachment-parsing/SKILL.md) 的结构/原始字段/歧义，不重复解析、不把字迹推断当事实；无附件直接澄清。覆盖表头、明细、查询、枚举、固定文本、示例值与签核意图。
 3. 明确用户目标、范围/不做项、现有流程、规则、失败/恢复和可验证结果；按需产出需求文档、技术设计、文件级任务/验收，不强制每次生成固定件套。
-4. 确定字段时调用 [字段规格与基础资料](../form-field-specification-and-base-data/SKILL.md)，确认取值来源、默认/枚举/公式、精度、空值和联动；不在本 Skill 另建类型表。
+4. 确定字段时调用 [字段规格与基础资料](../form-field-specification-and-base-data/SKILL.md)，按实体语义优先的两步判定形成唯一规格，确认取值来源、默认/枚举/公式、精度、空值和联动；不在本 Skill 另建类型表。判型不以查库为前置，具体实体/列/API 映射缺失留给实现核实，不把缺映射当作字段必为文本。
 5. 仅当存在状态流转需求/核实行为时使用 [生命周期](../form-record-lifecycle/SKILL.md)。电子签与审计按 [签名](../electronic-signature-field-implementation/SKILL.md)/[审计](../operation-audit-domain/SKILL.md) 的条件确认，纸面签字不自动等于这些能力。
 
 ## 从确认规格进入实现

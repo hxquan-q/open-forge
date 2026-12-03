@@ -9,13 +9,15 @@
 
 | Agent / mention | roles | 职责 |
 |---|---|---|
-| `eform` / `@eform` | master | 环境预检、用户交互、范围判断、协调并辅助成员；不把未知项目事实当规则 |
+| `eform` / `@eform` | master | 项目与授权预检、用户沟通、调度、阻塞路由与交接核对；团队模式默认不代做，仅用户要求、成员请求或成员崩溃无法接续时按授权接手 |
 | `requirements` / `@eform-requirements` | business | 需求文档、按需原型/前端展示稿、字段取值逻辑；原型不替代工程实现 |
 | `developer` / `@eform-developer` | developer | 根据确认需求与 CustomDev 实际合同完成前后端/API/配置/SQL 和必要测试 |
 | `tester` / `@eform-tester` | tester | 按风险选黑盒/白盒；computer-use 可用且获准则尽量用，缺失时说明并替代；本地与完整 dev 包验收 |
-| `deployer` / `@eform-deployer` | deployer | 仅 dev 测试服务更新/重启与验收支持；资料/安全执行能力不足时交付制品和步骤，不做生产 |
+| `deployer` / `@eform-deployer` | deployer | 正式全栈部署信息卡：完整前后端包、数据库变更交接、资源替换、目标服务重启、菜单按钮权限及验收回滚；仅 dev 测试环境，执行不扩权 |
 
 SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五角色及 team member / workflow。Team 显式绑定本插件五名成员，不依赖全局角色槽位选人；不修改 SDK、Manifest Schema、API 版本或宿主。
+
+主控默认把专业工作交给责任成员，核对交接而不独立复审或重做；常规技术阻塞在成员间路由，真正需用户决定的事项才转达。三种接手条件与崩溃接续边界唯一正文见 [主控 Prompt](agent/agents/eform.md#接手条件与接续)：崩溃无法续接时主动兜底，保留既有成果和授权，不重复副作用、不跳过正式验证。单独使用 `@eform` 时仍可按用户授权执行任务，团队分工限制不使单 Agent 停工。
 
 ## 操作合同与流程
 
@@ -27,21 +29,31 @@ SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五�
 
 操作须遵守当前用户授权，默认 dev 各项操作先批准，任务级授权只在当次范围有效；不是新增不可绕过硬门禁。Nacos 永不写、失败不猜测回退、DBX 只读元数据、测试凭据不复制输出；详情统一见共享合同。
 
+## 正式全栈部署信息卡
+
+[部署信息卡](agent/docs/deployment-card.md) 是唯一固定模板，部署成员在 Team/单 Agent 模式交付前必须从插件资源读取；四成员原有共享合同注入保持不变，不用卡替换安全合同。填卡保留版本/状态、环境/完整制品、备份/执行计划、数据库、后端替换、前端替换、重启、菜单按钮权限、验收回滚及未执行项；未知填待确认，无变更填不适用及原因，不删区块。
+
+这不是 demo 的纯前端卡。数据库记录版本化 SQL、授权执行者及写出/执行/回查状态；前后端列明完整制品与目标映射。实际 SQL/停服/替换顺序按兼容性确认，不把章节顺序当执行顺序；菜单按钮先核对再新增/更新，不重复注册或扩大权限。能力或授权不足仍交付卡与已有制品，由用户/获准执行者执行，不能把构建、计划或按钮可见写成已部署/已验收。详情按模板、共享合同及原构建/数据库 Skills 执行，不访问生产或通过 DBX 写库。
+
+数据库变更交付强制成对：开发生成每份正向变更 SQL 时同时交付对应回退 SQL，双向标明版本/路径/适用条件并同步维护；具体规则唯一来源为 [数据库变更留档](agent/skills/database-change-control/SKILL.md)。测试核对撤销逻辑与隔离验证证据，部署卡列配对清单和各自状态；缺有效回退 SQL 不标完成、不放行对应迁移，不能仅以备份说明或前向修复方案代替。不可逆或缺原值时先标阻塞并补齐恢复前提/调整设计，不生成空文件或危险删除凑配套；不自动执行脚本，不改变真实业务项目或已有数据库。
+
+新增命名规则只约束正式 Agent：新建二开表与新增二开列均以 `t_custom_` 开头，包含主键/组织/时间/归属/逻辑删除公共列；已有表列保持真实名称，不能为前缀批量改名或重复添加同义列。`t_dcp_` 是其他模块特例，不是通用二开前缀。物理名与 Java/DTO/API/显示标签分开，须核实 ORM、组织隔离及可信填充等实际映射；用户归属/逻辑删除语义不变。命名唯一正文见 [数据库命名规则](agent/skills/database-change-control/SKILL.md#新增二开表与列命名)，本次不修改业务工程或数据库。
+
 ## 共享 Skills 与来源去重
 
-`agent.skillPaths = ["agent/skills"]` 是 **plugin 级共享目录**；按各 Agent Prompt 与 Skill 的 description/正文触发条件调用，不是 per-agent Skill 隔离。主控协助、测试回查可按同一条件使用，角色分配不是权限隔离。
+`agent.skillPaths = ["agent/skills"]` 是 **plugin 级共享目录**；按各 Agent Prompt 与 Skill 的 description/正文触发条件调用，不是 per-agent Skill 隔离。接手执行、测试回查可按同一条件使用，角色分配不是权限隔离。
 
 ### 五项已审阅候选的整编
 
 | Skill | 主要角色与触发 | 旧 preset 去重 |
 |---|---|---|
 | `entity-form-attachment-parsing` | 需求：仅实体表单附件作为需求来源；先解析再交需求闭环 | 吸收旧 eform/结构模板的可见结构与层级方法，去掉固定生成骨架 |
-| `form-field-specification-and-base-data` | 需求闭环确定字段规格；开发/测试核对 | 取代旧字段目录，统一基本类型/classXxx/signature，不并列旧 double/object |
+| `form-field-specification-and-base-data` | 需求闭环先实体语义、再非实体标准类型的两步判定；原型共用规格，具体实体映射在后续核实 | 统一基本类型/classXxx/signature，不并列旧 double/object，不把查库当业务判型前置 |
 | `form-record-lifecycle` | 需求/开发/测试：低优先级，仅需求/证据有状态流转 | 保留状态建模问题，不默认旧 draft→saved→approved |
 | `electronic-signature-field-implementation` | 开发：最终规格含 signature 且本次明确增改电子签；需求先确认 | 吸收 esign 的领域问题，移除演示身份/组件注入，不承诺合规签署 |
 | `operation-audit-domain` | 需求先确认、开发/测试按范围：仅明确增改审计功能 | 吸收 eaudit 的本记录事件问题，不保留固定五事件/全量快照平台 |
 
-候选来源是工作区 `eformSkill-extraction-draft/<同名目录>/SKILL.md` 及 comparison.md；它们是整编依据，不直接称为批准的外部开发合同。
+五项候选来自此前的用户需求讨论和工作区提取材料；原始提取材料未随仓库分发。当前整编结果以本目录 `agent/skills/` 中对应 Skill、[REQ-0032](../../../../project/requirements/REQ-0032-eform-craft-aimes-customdev-team.md) 与 [TASK-0480](../../../../project/tasks/TASK-0480-eform-craft-customdev-team.md) 为准，不将历史候选稿当作外部开发合同。
 
 ### eformSkill 全量 14 项
 
@@ -50,7 +62,7 @@ SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五�
 | 组织范围与权限边界 | organization-scope-and-data-permission | 开发/测试；CustomDev 与 Workshop 过滤/授权差异 |
 | 查询与分页 | query-pagination-and-n-plus-one | 开发/测试；批量关联、数据库分页、真实 total |
 | 新增写操作幂等 | idempotent-insert-operations | 开发/测试；非幂等写操作，实际设施需核实 |
-| 数据库变更留档 | database-change-control | 开发/测试/部署；SQL 留项目、执行边界、逻辑删除单位唯一来源 |
+| 数据库变更留档 | database-change-control | 开发/测试/部署；正向 SQL 必须配套回退 SQL、同版本交付，缺配套不算完成；执行边界与逻辑删除单位唯一来源 |
 | 后端CRUD与API契约 | backend-crud-and-api-contract | 开发/测试；CustomDev 自身模块/API，不套 Workshop 基类 |
 | 用户元数据 | user-metadata-and-audit-boundary | 开发/需求/测试；新表用户归属可信赋值唯一来源，与审计区分 |
 | 前端按钮与表单 | frontend-buttons-and-forms | 开发按需参考；明确只属于 Workshop 风格，不能自动套用 |
@@ -64,7 +76,7 @@ SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五�
 
 无为了数量删减非重复约定。Workshop 专属 UI/SQL 路径/CRUD/幂等与运行参数保留范围标签；Practice 示例不升级成会话 CustomDev 已实现事实。重复运行参数集中在项目事实 Skill，类型/用户元数据/逻辑删除/构建各有单一权威，不保留旧新两套同名规则。
 
-基础资料映射与测试配置证据取自工作区 `eform/CustomDev测试环境核实-2026-11-06.md` 的非敏感结论，当前改造没有重连 Nacos/DBX。历史配置不是未来授权；具体新字段映射、实际 qiankun 注册、Codeup/服务器/签名/审计合同仍待验证。
+基础资料映射与测试配置基于 2026-11-06 获准只读核实的历史环境证据；原始材料未随仓库分发，可复用的非敏感结论见 [项目架构与事实地图](agent/skills/project-architecture-and-runtime-map/SKILL.md)。本次改造没有重连 Nacos/DBX。历史配置不是未来授权；具体新字段映射、实际 qiankun 注册、Codeup/服务器/签名/审计合同仍待验证。
 
 ## 从旧三成员 preset 迁移
 

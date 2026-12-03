@@ -16,6 +16,10 @@
 
 | ID | 标题 | 状态 | 优先级 | 关联计划 |
 |---|---|---|---|---|
+| `BUG-0226` | demo 未集成即出替换卡；已补授权暂停与合并后构建前置，21/21，待模型验收 | verifying | P1 | PLAN-0033 |
+| `BUG-0225` | 完成通知双向回声循环已加任务级责任边界；服务旧红新绿、243 项定向通过，完整 check 仅存量豁免/发布记录阻断，待实机验收 | verifying | P1 | — |
+| `BUG-0224` | 已启用的自主控制器适配器配置绑定特定开发机路径；用户要求先记录、暂不修改 | investigating | P2 | PLAN-0019 |
+| `BUG-0223` | 仓库文档与云效初始化脚本引用开发机路径；完整 Code 审计报告与复核材料已入仓，待用户验收；控制器配置另见 BUG-0224 | verifying | P2 | REQ-0031 |
 | `BUG-0222` | Desktop 记忆模式保存失败无反馈且 automatic 缺抽取模型不可用 | verifying | P2 | — |
 | `BUG-0221` | Desktop 记忆页首次加载并发打开 SQLite 触发 database is locked | verifying | P2 | — |
 | `BUG-0219` | Desktop 创建智能体空简介被误报配置缺失 | verifying | P2 | — |

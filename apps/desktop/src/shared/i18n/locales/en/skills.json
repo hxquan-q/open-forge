@@ -104,7 +104,7 @@
 		},
 		"ap-router": {
 			"name": "Adaptive pipeline router",
-			"description": "At the start of any build task, grade its weight, print a one-line workflow plan, and decide whether each stage runs in this session or is delegated to a subagent."
+			"description": "For default Code sessions without a selected agent or team, scope development tasks, outline the workflow, and choose direct work or delegation. With a selected agent or team, consult as needed without overriding its workflow, roles, or constraints."
 		},
 		"ap-prototype": {
 			"name": "Prototype & requirements",
@@ -116,11 +116,11 @@
 		},
 		"ap-dev": {
 			"name": "Development execution",
-			"description": "Execute coding with the change list first, incrementally and verifiably in dependency order, with self-tests, call-chain review, and a structured report."
+			"description": "For default Code sessions, implement incrementally from a change list, self-test, and report results. With a selected agent or team, consult as needed without overriding its workflow, roles, or constraints."
 		},
 		"ap-test": {
 			"name": "Pipeline testing",
-			"description": "Verify basic functionality within a minutes-level budget: project health check, targeted executable cases, and a user-perspective checklist; writes test-report.md."
+			"description": "For default Code sessions, run targeted checks within a minutes-level budget and provide a user checklist. With a selected agent or team, consult as needed without overriding its workflow, roles, or constraints."
 		},
 		"ap-contract": {
 			"name": "Subagent contract template",

@@ -11,7 +11,7 @@
 				"items": [
 					{
 						"title": "主控",
-						"description": "保留 @eform 入口，环境预检、用户交互、范围判断、协调并辅助成员；不猜项目事实。",
+						"description": "保留 @eform 入口，预检项目与授权、协调并核对交接，默认不代做；仅用户要求、成员请求或成员崩溃无法接续时按授权接手，不猜项目事实。",
 						"icon": "solar:checklist-minimalistic-line-duotone"
 					},
 					{
@@ -31,7 +31,7 @@
 					},
 					{
 						"title": "部署",
-						"description": "仅 dev 测试集成包、目标 CustomDev 服务更新/重启及验收支持；资料/能力不足时交付制品和步骤，不做生产部署。",
+						"description": "仅 dev 测试环境：固定部署信息卡覆盖完整前后端包、数据库脚本与状态、资源替换、服务重启、菜单按钮权限及验收回滚；执行遵守既有授权，不做生产部署。",
 						"icon": "solar:checklist-minimalistic-line-duotone"
 					}
 				]
@@ -46,7 +46,7 @@
 						"items": [
 							{
 								"title": "Coordinator",
-								"description": "Keeps @eform as the entry: preflight, user interaction, scope and member coordination without inventing project facts.",
+								"description": "Keeps @eform for project and authorization preflight, coordination and handoff checks; does not do members' work by default. Takes over only on explicit user request, explicit member request, or when a member crash prevents continuation, within existing authorization; never invents project facts.",
 								"icon": "solar:checklist-minimalistic-line-duotone"
 							},
 							{
@@ -66,7 +66,7 @@
 							},
 							{
 								"title": "Test Deployer",
-								"description": "Complete dev integration packages and target-service updates/restarts with acceptance support only. Missing access or facts means artifacts and instructions; no production deployment.",
+								"description": "Fixed full-stack deployment card for dev test environments: complete frontend/backend packages, database scripts/status, resource replacement, service restart, menus/buttons, permissions, acceptance and rollback. Execution follows existing authorization; no production deployment.",
 								"icon": "solar:checklist-minimalistic-line-duotone"
 							}
 						]

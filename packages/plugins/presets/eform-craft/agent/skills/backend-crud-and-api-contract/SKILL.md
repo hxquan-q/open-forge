@@ -22,4 +22,6 @@ DTO 使用 Bean Validation；组织归属与可信创建/修改人不接受客�
 
 字段 `fieldName` 与统一需求类型的规格来源见 [字段规格](../form-field-specification-and-base-data/SKILL.md)；实现阶段逐项核实真实列/Entity/DTO/API 映射，不把数据库标准列名机械等同 Java 属性或 JSON 参数。检查所有生产者/消费者及服务端校验，按改动补正常、空值、拒绝与保存/读取流程测试。
 
+新增物理表/列命名遵守 [数据库命名规则](../database-change-control/SKILL.md#新增二开表与列命名)，已有对象不追溯改名。默认下划线转驼峰不等于前缀剥离：例如业务属性 materialId 对应 `t_custom_material_id` 时，要按目标 ORM 支持的显式映射或已核实策略处理，不能假定它会自动对应 materialId。主键、逻辑删除、Mapper/XML、DTO/API 及组织隔离/填充都须逐项核实，新增公共列加前缀后保持原有身份与权限语义；不能只改 DDL 名称而保留错误查询/赋值。实现适配限于当前获准二开范围，既有机制不支持时报告阻塞，不擅改其他服务或全局配置。
+
 来源：`eformSkill/后端CRUD与API契约`；Workshop CLAUDE/API 策略与 Practice README/clearance 示例是历史参考；具体目标合同以当前 CustomDev 为准。

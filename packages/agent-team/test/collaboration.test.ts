@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it } from "vitest";
 import {
 	buildTeamRosterSnapshot,
@@ -6,6 +7,7 @@ import {
 	filterTeamMemberActiveToolNames,
 	isTeamMessageDelivery,
 	isTeamPublicationOperationRecord,
+	isTeamWorkItem,
 	matchesTeamExternalConditionChange,
 	type TeamExecutionIssue,
 	type TeamWorkItem,
@@ -62,6 +64,26 @@ function workItem(state: TeamWorkItem["state"] = "queued"): TeamWorkItem {
 }
 
 describe("Agent Team collaboration contracts", () => {
+	it("reads legacy and explicit completion notification policies while rejecting invalid persisted values", () => {
+		for (const completionNotification of [undefined, "initiator", "none"] as const) {
+			const persisted: unknown = JSON.parse(JSON.stringify({ ...workItem(), completionNotification }));
+			expect(isTeamWorkItem(persisted)).toBe(true);
+		}
+		for (const completionNotification of [null, false, 0, "silent", {}]) {
+			expect(isTeamWorkItem({ ...workItem(), completionNotification })).toBe(false);
+		}
+		const running = transitionTeamWorkItem(
+			{ ...workItem(), completionNotification: "none" },
+			{ state: "running", updatedAt: 2 },
+		);
+		expect(
+			transitionTeamWorkItem(running, { state: "completed", resultMessageId: "published", updatedAt: 3 }),
+		).toMatchObject({
+			state: "completed",
+			completionNotification: "none",
+		});
+	});
+
 	it("keeps default task ownership with the leader while allowing an assignee to resume itself", () => {
 		expect(
 			isDefaultTeamTaskActionAllowed({

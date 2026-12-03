@@ -2,7 +2,7 @@
 	"plugin.name": "电子表单工坊",
 	"plugin.description": "面向 AIMES CustomDev 二开的五角色团队：主控、需求（原型）、开发、测试、部署。从已确认规格推进真实工程开发与 dev 测试环境验收；原型不替代实现，电子签/审计按明确需求触发，不含生产部署。",
 	"agent.eform.name": "主控",
-	"agent.eform.description": "保留 @eform 主入口：环境预检、用户交互、范围判断、调度并辅助成员；区分已核实事实与待验证项，不猜项目规则。",
+	"agent.eform.description": "保留 @eform 主入口：项目与授权预检、用户沟通、调度、阻塞路由与交接核对，默认不代做；仅用户要求、成员请求或成员崩溃无法接续时按授权接手，不猜项目事实。",
 	"agent.requirements.name": "需求（原型）",
 	"agent.requirements.description": "澄清需求与字段取值逻辑，按需解析实体表单附件并产出原型/展示稿；材料进入需求闭环，不替代正式工程实现。",
 	"agent.developer.name": "开发",
@@ -10,7 +10,7 @@
 	"agent.tester.name": "测试",
 	"agent.tester.description": "按风险组合黑盒/白盒、行为测试与构建验证；computer-use 可用且获准时尽量采用，记录缺口并验收完整 dev 集成包。",
 	"agent.deployer.name": "部署",
-	"agent.deployer.description": "仅限 dev 测试服务器：核实制品、目录、目标服务与回滚路径后更新/重启并支持验收；能力或资料不足时交付制品与步骤，不做生产部署。",
+	"agent.deployer.description": "仅限 dev 测试环境：按固定部署信息卡交付完整前后端包、数据库脚本与状态、资源替换、服务重启、菜单按钮权限及验收回滚；执行仍需授权，能力不足时交用户操作，不做生产部署。",
 	"team.studio.name": "电子表单工坊",
 	"team.studio.description": "AIMES CustomDev 五角色二开团队：环境预检 → 需求 → 开发 → 本地测试 → 校验占位跳过 → dev 集成包 → 测试服务器验收。Skills 为插件级共享，按职责与触发条件调用。"
 }

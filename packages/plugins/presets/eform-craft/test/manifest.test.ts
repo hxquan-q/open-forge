@@ -5,6 +5,7 @@ import { listPluginManifestResources, parsePluginManifest } from "@vetta-org/plu
 import { describe, expect, it } from "vitest";
 
 const pluginRoot = resolve(import.meta.dirname, "..");
+const deploymentCardPath = "agent/docs/deployment-card.md";
 const agentIds = ["eform", "requirements", "developer", "tester", "deployer"];
 const skillNames = [
 	"backend-crud-and-api-contract",
@@ -213,6 +214,78 @@ describe("eform-craft shared Skills and migration", () => {
 });
 
 describe("eform-craft workflow text contracts (not LLM behavior evaluation)", () => {
+	it("routes normal team work to members and checks handoffs without redoing their work", async () => {
+		const manifest = await readManifest();
+		const team = manifest.agent!.teams![0]!;
+		const leader = manifest.agent!.agents!.find((agent) => agent.id === team.members[0]!.agent)!;
+		const prompt = await readPluginFile(leader.systemPromptPath!);
+		const workflow = await readPluginFile(team.workflowPath!);
+		for (const marker of [
+			"团队模式下默认不代做",
+			"原始附件和用户材料交给责任成员",
+			"不重新解析附件、编写第二份规格、审代码、执行测试/构建或操作服务器",
+			"交接核对",
+			"缺项或失败交回责任成员",
+			"常规技术问题路由给对应成员",
+			"单 Agent 模式",
+		])
+			expect(prompt).toContain(marker);
+		expect(workflow).toContain("技术调查和执行由对应成员负责");
+		expect(workflow).toContain("只核对需求映射、产物位置、证据与未执行项");
+		expect(workflow).not.toContain("主控可协助但必须标明接手范围与证据");
+	});
+
+	it("allows exactly the three takeover triggers and preserves crash recovery and authorization boundaries", async () => {
+		const prompt = await readPluginFile("agent/agents/eform.md");
+		for (const marker of [
+			"仅以下三种情况可以接手",
+			"用户明确要求",
+			"其他角色明确请求",
+			"其他角色异常崩溃，导致无法正常接续完成任务",
+			"主动兜底，不等待已崩溃成员提出请求，也不为接手本身另设用户批准门",
+			"正常等待、耗时较长、普通报错或技术阻塞不构成第三种情况",
+			"确认原成员不再操作同一写域",
+			"只接续未完成部分，不从头重做或重复已产生的副作用",
+			"副作用结果不明时先核实，不盲目重放",
+			"接手不扩大当前授权",
+			"仍按正式流程交给相应角色验证",
+		])
+			expect(prompt).toContain(marker);
+		const workflow = await readPluginFile("agent/workflows/studio.md");
+		expect(workflow).toContain("接手只按主控 Prompt 的三种条件执行");
+		expect(workflow).toContain("不因接手跳过本地测试或测试服务器验收");
+	});
+
+	it("aligns coordinator descriptions across the manifest, locales and ability card", async () => {
+		const manifest = await readManifest();
+		const responsibility = manifest.agent!.teams![0]!.members[0]!.responsibility;
+		const zh = JSON.parse(await readPluginFile("locales/zh.json")) as Record<string, string>;
+		const en = JSON.parse(await readPluginFile("locales/en.json")) as Record<string, string>;
+		type FeatureBlock = { items: { description: string }[] };
+		const ability = JSON.parse(await readPluginFile("ability.json")) as {
+			detail: { blocks: FeatureBlock[]; i18n: { en: { blocks: FeatureBlock[] } } };
+		};
+		for (const description of [zh["agent.eform.description"], ability.detail.blocks[0]!.items[0]!.description]) {
+			for (const marker of ["默认不代做", "用户要求", "成员请求", "崩溃无法接续"]) {
+				expect(description).toContain(marker);
+			}
+		}
+		for (const description of [
+			responsibility,
+			en["agent.eform.description"],
+			ability.detail.i18n.en.blocks[0]!.items[0]!.description,
+		]) {
+			for (const marker of [
+				"does not do members' work by default",
+				"user request",
+				"member request",
+				"crash prevents continuation",
+			]) {
+				expect(description).toContain(marker);
+			}
+		}
+	});
+
 	it("delivers one shared operation contract to members and routes standalone agents to it", async () => {
 		const manifest = await readManifest();
 		const team = manifest.agent!.teams![0]!;
@@ -251,6 +324,54 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 		expect(requirements).toContain("没有表单附件的一般二开");
 		expect(requirements).toContain("原型是需求材料，不替代");
 		expect(requirements).toContain("form-field-specification-and-base-data");
+	});
+
+	it("routes requirements through the entity gate before assigning non-entity standard types", async () => {
+		const manifest = await readManifest();
+		const agent = manifest.agent!.agents!.find((item) => item.id === "requirements")!;
+		const prompt = await readPluginFile(agent.systemPromptPath!);
+		const skill = await readSkill("form-field-specification-and-base-data");
+		const first = skill.indexOf("## 第一步：实体判定门");
+		const second = skill.indexOf("## 第二步：标准类型分配");
+		expect(first).toBeGreaterThanOrEqual(0);
+		expect(second).toBeGreaterThan(first);
+		for (const marker of [
+			"每个字段（包括明细行字段）",
+			"只有确认不是实体引用的字段才进入第二步",
+			"单属性引用仍是实体引用",
+			"介质形态不是类型证据",
+			"同一实体的多个属性",
+			"不因缺少编码列而降为文本",
+			"保留前导零",
+		])
+			expect(skill).toContain(marker);
+		expect(prompt).toContain("先过实体判定门，再给非实体字段分配标准类型");
+		expect(prompt).toContain("原型沿用同一字段规格");
+		expect(await readSkill("requirements-design-to-delivery")).toContain("两步判定");
+		expect(await readPluginFile("agent/workflows/studio.md")).toContain("两步判定");
+	});
+
+	it("separates semantic field typing from verified implementation mapping without demo fallback types", async () => {
+		const skill = await readSkill("form-field-specification-and-base-data");
+		for (const marker of [
+			"Schema 核验不是两步判型的前置条件",
+			"语义不确定时标待确认",
+			"目标类型待验证",
+			"不把不确定字段强行定为 object 或 string",
+			"不假设所有引用都存整个对象",
+			"不凭属性标签相似擅自合并字段或删除已有列",
+			"classXxx",
+			"BigDecimal",
+			"Integer",
+			"BigInt",
+			"Boolean",
+			"signature",
+			"只读授权",
+		])
+			expect(skill).toContain(marker);
+		expect(skill).toContain("品名 | 物料实体引用");
+		expect(skill).toContain("批号 | 非实体纯编码 | string");
+		expect(skill).toContain("不把原型虚构对象形状当作正式 API 合同");
 	});
 
 	it("documents each conditional Skill's positive and negative trigger", async () => {
@@ -306,6 +427,168 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 		]) {
 			expect(contract).toContain(marker);
 		}
+	});
+
+	it("requires t_custom_ on new tables and every new column while preserving existing objects", async () => {
+		const database = await readSkill("database-change-control");
+		for (const marker of [
+			"新建二开表与新增二开列必须以 `t_custom_` 开头",
+			"主键、组织、时间、创建/修改人和逻辑删除等公共列也不豁免",
+			"已有表名、已有列名直接沿用",
+			"已有表上新增二开列仍须使用此前缀",
+			"不为满足前缀重命名存量对象或新增同义列",
+			"t_dcp_",
+			"不是通用二开命名规则",
+			"不自动给 Java 属性、DTO、JSON 参数或页面标签加前缀",
+			"t_custom_id",
+			"t_custom_deleted",
+		])
+			expect(database).toContain(marker);
+		const metadata = await readSkill("user-metadata-and-audit-boundary");
+		expect(metadata).toContain("t_custom_creator_id");
+		expect(metadata).toContain("t_custom_modifier_id");
+		expect(metadata).toContain("t_sys_user.id");
+		expect(await readPluginFile("agent/agents/developer.md")).toContain("新增二开表/列统一 `t_custom_`");
+		expect(await readPluginFile("agent/agents/tester.md")).toContain("新表/新增列的 `t_custom_` 前缀");
+	});
+
+	it("requires explicit ORM and organization mappings instead of assuming old defaults handle prefixed columns", async () => {
+		const backend = await readSkill("backend-crud-and-api-contract");
+		expect(backend).toContain("默认下划线转驼峰不等于前缀剥离");
+		expect(backend).toContain("主键、逻辑删除、Mapper/XML、DTO/API");
+		const org = await readSkill("organization-scope-and-data-permission");
+		expect(org).toContain("t_custom_org_id");
+		expect(org).toContain("表注册、过滤、可信填充、更新守卫");
+		expect(org).toContain("不能关闭组织过滤");
+		const field = await readSkill("form-field-specification-and-base-data");
+		expect(field).toContain("新增列的 `t_custom_` 命名");
+		expect(field).toContain("已有列不追溯改名");
+	});
+
+	it("requires paired rollback SQL throughout development, testing and deployment handoff", async () => {
+		const database = await readSkill("database-change-control");
+		for (const marker of [
+			"每份正向 SQL 必须同时交付配套回退 SQL",
+			"缺少配套回退 SQL 不得标为交付完成",
+			"不得以备份说明或前向修复代替回退脚本",
+			"双向标注对应脚本",
+			"同步更新配套回退 SQL",
+		])
+			expect(database).toContain(marker);
+		const manifest = await readManifest();
+		for (const id of ["developer", "tester", "deployer"]) {
+			const agent = manifest.agent!.agents!.find((item) => item.id === id)!;
+			const prompt = await readPluginFile(agent.systemPromptPath!);
+			expect(prompt).toContain("配套回退 SQL");
+			expect(prompt).toContain("database-change-control");
+		}
+		const card = await readPluginFile(deploymentCardPath);
+		for (const marker of ["正向 SQL 对应项", "回退 SQL 路径与摘要", "回退执行状态/验证证据"]) {
+			expect(card).toContain(marker);
+		}
+		expect(await readPluginFile("agent/workflows/studio.md")).toContain("配套回退 SQL");
+		expect(await readSkill("build-release-and-rollback")).toContain("配套回退 SQL");
+	});
+
+	it("requires real rollback behavior, partial-execution guards and honest isolated verification", async () => {
+		const database = await readSkill("database-change-control");
+		for (const marker of [
+			"只撤销本次实际生效的变更",
+			"正向未执行、已跳过或仅部分执行",
+			"已有同名对象",
+			"原值/备份",
+			"不能生成真实有效回退 SQL 时标阻塞",
+			"空文件、仅注释或 SELECT 1",
+			"不自动执行回退",
+			"隔离数据库",
+			"原状态→正向→回退→恢复比对",
+			"静态检查不能证明可恢复",
+		])
+			expect(database).toContain(marker);
+		expect(await readPluginFile("agent/agents/tester.md")).toContain("未获授权不执行");
+		expect(await readPluginFile(deploymentCardPath)).toContain("不能把备份/前向修复当作配套脚本已齐全");
+	});
+
+	it("routes team and standalone deployers to one full-stack card without replacing the shared contract", async () => {
+		const manifest = await readManifest();
+		const team = manifest.agent!.teams![0]!;
+		const member = team.members.find((item) => item.agent === "deployer")!;
+		const agent = manifest.agent!.agents!.find((item) => item.id === member.agent)!;
+		expect(member.instructionsPath).toBe("agent/operating-contract.md");
+		expect(member.responsibility).toContain("deployment card");
+		const prompt = await readPluginFile(agent.systemPromptPath!);
+		expect(prompt).toContain("必须读取");
+		expect(prompt).toContain("../docs/deployment-card.md");
+		expect(prompt).toContain("Team 与单 Agent 模式均适用");
+		expect(prompt).toContain("数据库变更、前后端资源替换、服务重启、菜单/按钮及权限");
+		expect(await readSkill("build-release-and-rollback")).toContain("../../docs/deployment-card.md");
+		expect(await readPluginFile(team.workflowPath!)).toContain("../docs/deployment-card.md");
+		expect(await markdownFiles("agent")).toContain(deploymentCardPath);
+	});
+
+	it("ships a fixed card covering version, database, backend, frontend, service, menu and rollback handoffs", async () => {
+		expect(await markdownFiles("agent")).toContain(deploymentCardPath);
+		const card = await readPluginFile(deploymentCardPath);
+		const template = card.split("<!-- deployment-card-template:start -->")[1]!;
+		expect(template).toBeDefined();
+		const sections = [
+			"## 一、交付版本与当前状态",
+			"## 二、目标环境与制品清单",
+			"## 三、备份与执行计划",
+			"## 四、数据库变更",
+			"## 五、替换后端资源",
+			"## 六、替换前端资源",
+			"## 七、重启目标服务",
+			"## 八、菜单、按钮与权限配置",
+			"## 九、验收与回滚",
+			"## 十、未执行项与待确认项",
+		];
+		let previous = -1;
+		for (const section of sections) {
+			const index = template.indexOf(section);
+			expect(index, section).toBeGreaterThan(previous);
+			previous = index;
+		}
+		for (const marker of [
+			"dev 集成提交",
+			"SQL 脚本与摘要",
+			"前置条件/执行顺序",
+			"后端 JAR",
+			"依赖/资源",
+			"源制品 → 目标路径",
+			"停止命令",
+			"启动命令",
+			"按钮动作/权限编码",
+			"name/entry/activeRule/base",
+			"角色授权",
+			"脚本已写 / 已执行 / 已回查",
+			"数据库恢复",
+			"后端/依赖/前端恢复",
+		])
+			expect(template).toContain(marker);
+	});
+
+	it("keeps card filling honest and deployment/database permissions unchanged", async () => {
+		expect(await markdownFiles("agent")).toContain(deploymentCardPath);
+		const card = await readPluginFile(deploymentCardPath);
+		for (const marker of [
+			"只替换占位值",
+			"不得删除必填区块",
+			"待确认（缺什么）",
+			"不适用（原因）",
+			"章节顺序不是执行顺序",
+			"不填密码、Token、连接串或配置正文",
+			"DBX 不执行写入或 DDL",
+			"不修改 Nacos",
+			"先核对已有项",
+			"不扩大角色权限",
+			"只重启目标 CustomDev 服务",
+			"缺权限/资料/安全远程能力",
+			"无法安全恢复时报告停止点",
+		])
+			expect(card).toContain(marker);
+		expect(card).toContain("不能把计划步骤写成已执行");
+		expect(card).toContain("仅 dev 测试环境，不做生产部署");
 	});
 
 	it("keeps the agreed Git sequence, risk-based tests and test-only deployment fallback", async () => {

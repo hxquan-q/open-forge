@@ -7,6 +7,7 @@ Plan 记录“如何交付 Requirement”，不取代 `docs/adr/`，也不把所
 
 | ID | 名称 | 状态 | 依据 |
 |---|---|---|---|
+| `PLAN-0033` | AIMES 表单演示团队 | verifying | [方案](PLAN-0033-aimes-form-demo-team.md)、[TASK-0622](../tasks/TASK-0622-aimes-form-demo-team.md)；待 Code 会话及 AIMES 菜单实机验收 |
 | `PLAN-0032` | 参照上游 Vetta 的桌面体验对齐与新增面板前端统一 | in_progress | [REQ-0008](../requirements/REQ-0008-selective-upstream-nonmobile.md)、[方案](PLAN-0032-upstream-vetta-desktop-ui-alignment.md)；上游参照 `641aaf694`，P1–P9 九阶段；D3/D4/D5/D7 已拍板（2026-11-25），TASK-0516/0526–0539/0541 等批次持续移植中，增量分诊见 RESEARCH-0052 |
 | `PLAN-0031` | Windows 电脑操作 | verifying | [REQ-0033](../requirements/REQ-0033-windows-computer-use.md)、[方案](PLAN-0031-windows-computer-use.md)、[TASK-0482](../tasks/TASK-0482-windows-computer-use.md)；全局桌面实现与定向合同已落地；全量测试由用户手动执行，真实桌面验收待用户 |
 | `PLAN-0030` | Code 项目 AI 工作区隔离 | verifying | [REQ-0031](../requirements/REQ-0031-code-project-ai-workspace-isolation.md)、[方案](PLAN-0030-code-project-ai-workspace-isolation.md)、[TASK-0479](../tasks/TASK-0479-code-project-ai-workspace-isolation.md)、[ADR-0153](../../docs/adr/0153-code-project-ai-workspace-identity-and-access.md)；工程验证全绿、本地提交未推送，待用户实机验收 |

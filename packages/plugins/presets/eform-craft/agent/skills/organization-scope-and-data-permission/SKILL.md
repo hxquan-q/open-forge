@@ -8,13 +8,13 @@ description: "业务表包含组织归属/共享行，或需实现、核对跨�
 
 ## 共同语义
 
-`org_id` 表达组织归属，NULL 可表示共享；共享是否允许必须按目标业务确认。字段存在不能证明权限已生效，组织归属不能相信客户端请求体。
+组织归属是业务语义，NULL 可表示共享；共享是否允许必须按目标业务确认。新建二开表的物理列使用 `t_custom_org_id`，已有 `org_id` 等列按真实映射保留，新增列仍遵循 [数据库命名规则](../database-change-control/SKILL.md#新增二开表与列命名)。字段存在不能证明权限已生效，组织归属不能相信客户端请求体。
 
 ## CustomDev 模板的本地观察
 
 - `X-Org-ID` 进入 `OrgScopeFilter`；需隔离的表注册到 `OrgScopeTableRegistry`。
-- MyBatis 数据权限拦截器按范围加 org_id 条件并保留 NULL 共享行；普通更新不能改 org_id。
-- Entity 使用 `orgId`；不照抄 Workshop 的 `organizationId`。
+- 历史模板的 MyBatis 数据权限拦截器按范围加 org_id 条件并保留 NULL 共享行；普通更新不能改 org_id。这是旧默认列的观察，不代表它已适配新增前缀列。
+- Entity 可保留业务属性 `orgId`，明确映射到实际物理列；不照抄 Workshop 的 `organizationId`。新建二开表采用前缀列时，须核实表注册、过滤、可信填充、更新守卫都使用该实际列；不能假定默认注册或字段守卫会自动适配，不能关闭组织过滤或靠手工拼条件绕过。若目标能力只支持旧名，在当前获准二开范围适配并验证或报告阻塞，不擅改旧表/其他模块来兼容。
 - 模板默认 `AllowAllOrgAuthorizationAdapter` 接受请求组织，缺 X-Org-ID 进入全局范围。这是待核验的信任边界，不是已完成用户—组织授权；实施时核实可信头来源、实际适配器和部署环境。
 
 ## Workshop 参考（仅该标准模块）

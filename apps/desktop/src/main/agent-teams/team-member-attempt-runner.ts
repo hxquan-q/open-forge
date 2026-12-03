@@ -85,6 +85,7 @@ export class TeamMemberAttemptRunner {
 			notificationIds: input.notificationIds,
 			...(attachments?.length ? { attachments } : {}),
 			...(input.workItemKind ? { kind: input.workItemKind } : {}),
+			completionNotification: input.completionNotification,
 			mode,
 		});
 		log.info("team member turn admitted", {
@@ -93,6 +94,7 @@ export class TeamMemberAttemptRunner {
 			requestId,
 			workItemId: collaboration.workItem.id,
 			attemptId: collaboration.attempt.id,
+			completionNotification: collaboration.workItem.completionNotification ?? "initiator",
 			mode,
 		});
 		try {
@@ -135,6 +137,7 @@ export class TeamMemberAttemptRunner {
 		readonly attachments?: readonly PromptAttachmentRef[];
 		readonly mode: TeamMemberTurnAttemptMode;
 		readonly kind?: "task" | "question";
+		readonly completionNotification?: TeamWorkItem["completionNotification"];
 		readonly notificationIds?: readonly string[];
 	}): Promise<{ workItem: TeamWorkItem; attempt: TeamMemberTurnAttempt }> {
 		const result = await this.options.collaborationStore.begin(input);
