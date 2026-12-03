@@ -22,6 +22,7 @@ export const LOG_MARKERS = Object.freeze({
 	contentVisible: "renderer content frame visible",
 	bootVisible: "renderer boot frame visible",
 	contentTimedOut: "renderer content paint timed out",
+	contentSkippedHidden: "renderer content paint skipped while hidden",
 	bootSkippedHidden: "renderer boot paint skipped while hidden",
 });
 

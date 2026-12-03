@@ -1,3 +1,4 @@
+// Copyright The Open Forge contributors.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +9,7 @@ import {
 	EDIT_TOOL_DESCRIPTION,
 	type EditOperations,
 	type EditPathPolicy,
+	type EditToolDetails,
 	type EditToolInput,
 	EditToolInputSchema,
 } from "../../../src/coding/index.js";
@@ -97,6 +99,13 @@ describe("runtime edit tool", () => {
 			expected: "changed\nthird\n",
 		},
 		{
+			label: "exact-trailing-whitespace",
+			initial: "first  \nsecond\n",
+			oldText: "first",
+			newText: "changed",
+			expected: "changed  \nsecond\n",
+		},
+		{
 			label: "unicode-normalization",
 			initial: "const value = ‘one—two’;\n",
 			oldText: "const value = 'one-two';",
@@ -109,6 +118,41 @@ describe("runtime edit tool", () => {
 			oldText: "second\n",
 			newText: "changed\n",
 			expected: "\uFEFFfirst\r\nchanged\r\nthird\r\n",
+		},
+		{
+			label: "mixed-line-endings",
+			initial: "first\r\nsecond\nthird\r\nfourth\n",
+			oldText: "second\n",
+			newText: "changed\n",
+			expected: "first\r\nchanged\r\nthird\r\nfourth\n",
+		},
+		{
+			label: "mixed-line-endings-fuzzy",
+			initial: "const before = ‘untouched—value’;\r\nsay('hi')  \nconst after = “unchanged—text”;\r\n",
+			oldText: "say(\u2018hi\u2019)",
+			newText: "say('bye')",
+			expected: "const before = ‘untouched—value’;\r\nsay('bye')  \nconst after = “unchanged—text”;\r\n",
+		},
+		{
+			label: "mixed-line-endings-crlf-match",
+			initial: "first\r\nsecond\nthird\r\n",
+			oldText: "first\nsecond",
+			newText: "changed",
+			expected: "changed\nthird\r\n",
+		},
+		{
+			label: "mixed-line-endings-lone-cr-collision",
+			initial: "a\rtext\nb",
+			oldText: "text",
+			newText: "",
+			expected: "a\n\nb",
+		},
+		{
+			label: "mixed-line-endings-lone-cr-collision-crlf-preferred",
+			initial: "z\r\na\rtext\nb",
+			oldText: "text",
+			newText: "",
+			expected: "z\r\na\r\n\r\nb",
 		},
 	])("preserves exact-text behavior for $label", compareExactEdit);
 
@@ -251,6 +295,177 @@ describe("runtime edit tool", () => {
 			createEditTool(directory, { pathPolicy: permissivePathPolicy }).execute(runtimeRequest(input)),
 		);
 		expect(runtimeError).toMatch(/not both|missing edit payload|edits array is empty/i);
+	});
+
+	describe("replaceAll", () => {
+		async function runEdit(initial: string, input: Omit<EditToolInput, "path">, fileName = "file.tsx") {
+			const runtimeDirectory = createTemporaryDirectory("replace-all");
+			writeFileSync(join(runtimeDirectory, fileName), initial);
+			const tool = createEditTool(runtimeDirectory, { pathPolicy: permissivePathPolicy });
+			const run = () => tool.execute(runtimeRequest({ path: fileName, ...input }));
+			const readBack = () => readFileSync(join(runtimeDirectory, fileName), "utf-8");
+			return { run, readBack };
+		}
+
+		const selectorFile = [
+			"await renderAskBar()",
+			"const trigger = container.querySelector('button[aria-label=\"Recipes\"]')",
+			"expect(trigger).not.toBeNull()",
+			"await renderAskBar()",
+			"const trigger = container.querySelector('button[aria-label=\"Recipes\"]')!",
+			"await act(async () => trigger.click())",
+		].join("\n");
+
+		it("changes every occurrence in one call and reports the count", async () => {
+			const { run, readBack } = await runEdit(selectorFile, {
+				oldText: 'button[aria-label="Recipes"]',
+				newText: 'button[aria-label="Quick prompts"]',
+				replaceAll: true,
+			});
+
+			const result = await run();
+
+			expect(result.content[0]).toMatchObject({ text: expect.stringContaining("replaced 2 occurrences") });
+			expect(readBack()).toBe(selectorFile.replaceAll('"Recipes"', '"Quick prompts"'));
+		});
+
+		it("without replaceAll still refuses repeated text and points at replaceAll", async () => {
+			const { run, readBack } = await runEdit(selectorFile, {
+				oldText: 'button[aria-label="Recipes"]',
+				newText: 'button[aria-label="Quick prompts"]',
+			});
+
+			const message = await errorMessage(run());
+
+			expect(message).toMatch(/Found 2 occurrences/);
+			expect(message).toContain("replaceAll: true");
+			expect(readBack()).toBe(selectorFile);
+		});
+
+		it("keeps CRLF line endings and replaces a single occurrence like a normal edit", async () => {
+			const { run, readBack } = await runEdit("a = 1\r\nb = 2\r\n", {
+				oldText: "b = 2",
+				newText: "b = 3",
+				replaceAll: true,
+			});
+
+			const result = await run();
+
+			expect(result.content[0]).toMatchObject({ text: "Successfully replaced 1 occurrence in file.tsx." });
+			expect(readBack()).toBe("a = 1\r\nb = 3\r\n");
+		});
+
+		it("replaces multi-line occurrences without touching overlapping text twice", async () => {
+			const { run, readBack } = await runEdit(
+				"x\nx\nx\n",
+				{ oldText: "x\nx", newText: "y", replaceAll: true },
+				"f.txt",
+			);
+
+			await run();
+
+			expect(readBack()).toBe("y\nx\n");
+		});
+
+		it("matches every occurrence after unicode normalization", async () => {
+			const { run, readBack } = await runEdit(
+				"say('hi')\nsay('hi')\n",
+				{ oldText: "say(\u2018hi\u2019)", newText: "say('bye')", replaceAll: true },
+				"f.txt",
+			);
+
+			await run();
+
+			expect(readBack()).toBe("say('bye')\nsay('bye')\n");
+		});
+
+		it("preserves unrelated original text when replaceAll uses fuzzy matches", async () => {
+			const initial = [
+				"const before = ‘untouched—value’;   ",
+				"say('hi')  ",
+				"const after = “unchanged—text”;   ",
+				"say('hi')",
+				"",
+			].join("\n");
+			const { run, readBack } = await runEdit(
+				initial,
+				{ oldText: "say(\u2018hi\u2019)", newText: "say('bye')", replaceAll: true },
+				"f.txt",
+			);
+
+			const result = await run();
+
+			expect(readBack()).toBe(initial.replaceAll("say('hi')", "say('bye')"));
+			const details = result.details as EditToolDetails | undefined;
+			expect(details?.diff).not.toContain("-const before");
+			expect(details?.diff).not.toContain("-const after");
+		});
+
+		it("counts and replaces the same exact occurrences when exact matches take precedence", async () => {
+			const initial = "say('hi')\nsay(\u2018hi\u2019)\nsay('hi')\n";
+			const input = { oldText: "say('hi')", newText: "say('bye')" };
+			const withoutReplaceAll = await runEdit(initial, input, "f.txt");
+			const message = await errorMessage(withoutReplaceAll.run());
+			expect(message).toMatch(/Found 2 occurrences/);
+
+			const withReplaceAll = await runEdit(initial, { ...input, replaceAll: true }, "f.txt");
+			const result = await withReplaceAll.run();
+
+			expect(result.content[0]).toMatchObject({ text: expect.stringContaining("replaced 2 occurrences") });
+			expect(withReplaceAll.readBack()).toBe("say('bye')\nsay(\u2018hi\u2019)\nsay('bye')\n");
+		});
+
+		it("keeps trailing whitespace in an exact oldText boundary", async () => {
+			const { run, readBack } = await runEdit(
+				"target \ntarget\n",
+				{ oldText: "target ", newText: "changed", replaceAll: true },
+				"f.txt",
+			);
+
+			const result = await run();
+
+			expect(result.content[0]).toMatchObject({ text: expect.stringContaining("replaced 1 occurrence") });
+			expect(readBack()).toBe("changed\ntarget\n");
+		});
+
+		it("preserves mixed line endings across repeated replacements", async () => {
+			const initial = "target\r\nkeep\ntarget\r\nend\n";
+			const { run, readBack } = await runEdit(
+				initial,
+				{ oldText: "target", newText: "changed", replaceAll: true },
+				"f.txt",
+			);
+
+			const result = await run();
+
+			expect(result.content[0]).toMatchObject({ text: expect.stringContaining("replaced 2 occurrences") });
+			expect(readBack()).toBe("changed\r\nkeep\nchanged\r\nend\n");
+			const details = result.details as EditToolDetails | undefined;
+			expect(details?.diff).not.toContain("-keep");
+			expect(details?.diff).not.toContain("-end");
+		});
+
+		it("rejects empty oldText and anchor-mode combinations without writing", async () => {
+			const empty = await runEdit("abc", { oldText: "", newText: "x", replaceAll: true }, "f.txt");
+			expect(await errorMessage(empty.run())).toMatch(/non-empty oldText/);
+			expect(empty.readBack()).toBe("abc");
+
+			const mixed = await runEdit(
+				"abc",
+				{ edits: [{ anchor: anchor("abc", 1), new_text: "x" }], replaceAll: true },
+				"f.txt",
+			);
+			expect(await errorMessage(mixed.run())).toMatch(/only applies to exact-text mode/);
+			expect(mixed.readBack()).toBe("abc");
+
+			const strippedToEmpty = await runEdit(
+				"abc",
+				{ oldText: `${anchor("abc", 1)}→`, newText: "x", replaceAll: true },
+				"f.txt",
+			);
+			expect(await errorMessage(strippedToEmpty.run())).toMatch(/non-empty oldText/);
+			expect(strippedToEmpty.readBack()).toBe("abc");
+		});
 	});
 
 	it("preserves fuzzy existing-path resolution without rewriting path-like replacement text", async () => {

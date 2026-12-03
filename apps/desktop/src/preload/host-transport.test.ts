@@ -67,6 +67,39 @@ function fakePort(): PortLike & { frames: unknown[]; emitFrame: (frame: unknown)
 	return port;
 }
 
+/** 打包 Electron preload 实际交付的 DOM MessagePort 形状（没有 Node 风格 `.on`）。 */
+function fakeDomPort(): {
+	frames: unknown[];
+	emitFrame: (frame: unknown) => void;
+	postMessage: (message: unknown) => void;
+	addEventListener: (type: string, listener: (event: unknown) => void, options?: { once?: boolean }) => void;
+	start: () => void;
+	close: () => void;
+} {
+	const listeners = new Map<string, Array<{ listener: (event: unknown) => void; once: boolean }>>();
+	return {
+		frames: [],
+		addEventListener: (type, listener, options) => {
+			const list = listeners.get(type) ?? [];
+			list.push({ listener, once: options?.once === true });
+			listeners.set(type, list);
+		},
+		postMessage(message) {
+			this.frames.push(message);
+		},
+		emitFrame(frame) {
+			const list = listeners.get("message") ?? [];
+			for (const entry of [...list]) entry.listener({ data: frame });
+			listeners.set(
+				"message",
+				list.filter((entry) => !entry.once),
+			);
+		},
+		start: vi.fn(),
+		close: vi.fn(),
+	};
+}
+
 describe("preload host transport", () => {
 	it("sends the request envelope over the single host channel and unwraps results", async () => {
 		const { ipc, invoke } = fakeIpc({ ok: true, result: "websocket" });
@@ -102,6 +135,21 @@ describe("preload host transport", () => {
 		port.emitFrame({ id: 1, response: { ok: true, result: "https://server.example.test" } });
 		await expect(pending).resolves.toBe("https://server.example.test");
 		expect(invoke).toHaveBeenCalledTimes(1);
+	});
+
+	it("adapts DOM-style MessagePort objects delivered by packaged Electron preload", async () => {
+		const { ipc, deliverPort } = fakeIpc({ ok: true, result: "unused" });
+		const client = createDesktopHostClient(ipc);
+		const ready = client.whenPortReady();
+		const port = fakeDomPort();
+		deliverPort(port);
+		await expect(ready).resolves.toBe(true);
+
+		const pending = client.call("settings.getServerUrl", {});
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(port.frames).toEqual([{ id: 1, request: { method: "settings.getServerUrl", params: {} } }]);
+		port.emitFrame({ id: 1, response: { ok: true, result: "https://server.example.test" } });
+		await expect(pending).resolves.toBe("https://server.example.test");
 	});
 
 	it("falls back to the invoke channel after the port closes", async () => {

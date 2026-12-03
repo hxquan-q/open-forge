@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -192,7 +193,9 @@ describe("scaffolding a marketplace repository", () => {
 		expect(() => initHubRepository({ ...base, name: "My_Market" })).toThrow(/kebab-case/);
 		expect(() => initHubRepository({ ...base, repository: "git@github.com:me/x.git" })).toThrow(/Invalid repository/);
 		expect(() => initHubRepository({ ...base, repository: "http://github.com/me/x" })).toThrow(/https/);
-		expect(() => initHubRepository({ ...base, minAppVersion: "latest" })).toThrow(/min-app-version/);
+		expect(() => initHubRepository({ ...base, minAppVersion: "latest" })).toThrow(
+			/^Invalid --min-app-version "latest": expected a version like 0\.1\.3$/,
+		);
 	});
 
 	it("refuses to overwrite an existing marketplace", () => {

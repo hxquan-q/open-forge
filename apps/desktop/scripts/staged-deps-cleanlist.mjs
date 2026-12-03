@@ -119,19 +119,20 @@ export const STAGED_DEP_NATIVE_SOURCE_DIRECTORIES = Object.freeze(["src/", "deps
 /**
  * 平台变体清单（对应 `.moduleignore.<platform>`）。
  *
- * `prebuilds/<os>-<arch>`（node-gyp-build / prebuildify）与
- * `build/koffi/<os>_<arch>`（koffi 的 triplet 目录）都按 OS 分目录，运行时的
- * `process.platform` 只可能命中本产物那一个；其余目录是本产物永远加载不到的字节。
- * `musl` 归入 linux（Alpine 产物），glibc 产物多带一个目录也无害。
+ * `prebuilds/<os>-<arch>/`（node-gyp-build / prebuildify）或
+ * `prebuilds/<os>-<arch>.node`（better-sqlite3）与
+ * `build/koffi/<os>_<arch>`（koffi 的 triplet 目录）都按 OS 分变体，运行时的
+ * `process.platform` 只可能命中本产物那一个；其余变体是本产物永远加载不到的字节。
+ * `musl`/`linuxmusl` 归入 linux（Alpine 产物），glibc 产物多带一个变体也无害。
  */
 export const STAGED_DEP_PLATFORM_ALIASES = Object.freeze({
 	darwin: Object.freeze(["darwin"]),
 	win32: Object.freeze(["win32"]),
-	linux: Object.freeze(["linux", "musl"]),
+	linux: Object.freeze(["linux", "musl", "linuxmusl"]),
 });
 
 const NATIVE_DIRECTORY_TOKENS = Object.freeze({
-	prebuilds: Object.freeze(["darwin", "linux", "musl", "win32", "freebsd", "openbsd", "sunos", "aix", "android"]),
+	prebuilds: Object.freeze(["darwin", "linux", "linuxmusl", "musl", "win32", "freebsd", "openbsd", "sunos", "aix", "android"]),
 	"build/koffi": Object.freeze(["darwin", "linux", "musl", "win32", "freebsd", "openbsd"]),
 });
 
@@ -141,19 +142,46 @@ const FOREIGN_BINARY_EXTENSIONS = Object.freeze({
 	linux: Object.freeze(["*.dll", "*.dylib"]),
 });
 
-function buildPlatformPatterns(platform) {
-	const keepTokens = STAGED_DEP_PLATFORM_ALIASES[platform];
-	if (!keepTokens) throw new Error(`[staged-deps-cleanlist] unsupported platform: ${platform}`);
+function buildNativeVariantPatterns(keepTokens) {
 	const patterns = [];
 	for (const [directory, tokens] of Object.entries(NATIVE_DIRECTORY_TOKENS)) {
 		const separator = directory === "prebuilds" ? "-" : "_";
 		for (const token of tokens) {
-			if (keepTokens.includes(token)) continue;
+			if (keepTokens.has(token)) continue;
 			patterns.push(`${directory}/${token}${separator}*/`);
+			if (directory === "prebuilds") patterns.push(`${directory}/${token}${separator}*.node`);
 		}
 	}
-	patterns.push(...FOREIGN_BINARY_EXTENSIONS[platform]);
-	return Object.freeze(patterns);
+	return patterns;
+}
+
+function assertSupportedPlatform(platform) {
+	if (!STAGED_DEP_PLATFORM_ALIASES[platform]) {
+		throw new Error(`[staged-deps-cleanlist] unsupported platform: ${platform}`);
+	}
+}
+
+function buildPlatformPatterns(platform) {
+	assertSupportedPlatform(platform);
+	return Object.freeze([
+		...buildNativeVariantPatterns(new Set(STAGED_DEP_PLATFORM_ALIASES[platform])),
+		...FOREIGN_BINARY_EXTENSIONS[platform],
+	]);
+}
+
+/** 多平台目标按并集保留：只有对所有目标都 foreign 的变体才裁剪。 */
+function buildTargetPlatformStripPatterns(platforms) {
+	const keepTokens = new Set();
+	const foreignExtensionSets = [];
+	for (const platform of platforms) {
+		assertSupportedPlatform(platform);
+		for (const token of STAGED_DEP_PLATFORM_ALIASES[platform]) keepTokens.add(token);
+		foreignExtensionSets.push(FOREIGN_BINARY_EXTENSIONS[platform]);
+	}
+	const foreignExtensions = (foreignExtensionSets[0] ?? []).filter((pattern) =>
+		foreignExtensionSets.every((patterns) => patterns.includes(pattern)),
+	);
+	return Object.freeze([...buildNativeVariantPatterns(keepTokens), ...foreignExtensions]);
 }
 
 export const STAGED_DEP_PLATFORM_STRIP_PATTERNS = Object.freeze({
@@ -263,7 +291,8 @@ function isNativeArtifact(path) {
 
 function isTargetPlatformArtifact(path, platforms) {
 	if (!isNativeArtifact(path)) return false;
-	for (const segment of path.split("/").slice(0, -1)) {
+	// better-sqlite3 的 prebuilds 是 `<os>-<arch>.node` 文件而不是目录，文件名也要参与平台判定。
+	for (const segment of path.split("/")) {
 		const token = segment.split(/[-_]/)[0].toLowerCase();
 		for (const platform of platforms) {
 			if (STAGED_DEP_PLATFORM_ALIASES[platform]?.includes(token)) return true;
@@ -294,8 +323,8 @@ export function planStagedDepStripping({ filePaths, platforms = [], packageJson 
 			}
 		}
 	}
-	for (const platform of targetPlatforms) {
-		for (const pattern of STAGED_DEP_PLATFORM_STRIP_PATTERNS[platform] ?? []) {
+	if (targetPlatforms.length > 0) {
+		for (const pattern of buildTargetPlatformStripPatterns(targetPlatforms)) {
 			rules.push({ pattern, category: "foreign-platform" });
 		}
 	}

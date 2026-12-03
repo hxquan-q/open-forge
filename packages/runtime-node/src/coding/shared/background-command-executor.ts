@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { RuntimeToolResult } from "@vetta/runtime-core/kernel";
 import type { BackgroundCommandService, BackgroundCommandSnapshot } from "./background-command-service.js";
 import {
@@ -16,7 +17,8 @@ import type { PathLiteralCorrection } from "./quoted-path-correction.js";
 import { DEFAULT_MAX_BYTES, formatSize, type TruncationResult, truncateTail } from "./truncation.js";
 
 export interface BackgroundCommandExecutorOptions extends CommandExecutionContextOptions {
-	readonly foregroundExecutor: CommandToolExecutor;
+	/** @deprecated Explicit timeouts are enforced through the background service; this executor is no longer used. */
+	readonly foregroundExecutor?: CommandToolExecutor;
 	readonly backgroundService: BackgroundCommandService;
 	readonly blockUntilSec?: number;
 	readonly protectedDirectories?: readonly string[];
@@ -34,10 +36,6 @@ export function createBackgroundCommandToolExecutor(options: BackgroundCommandEx
 	const blockUntilSec = options.blockUntilSec ?? DEFAULT_COMMAND_BLOCK_UNTIL_SEC;
 	return {
 		async execute(request) {
-			if (!request.input.run_in_background && request.input.timeout !== undefined) {
-				return options.foregroundExecutor.execute(request);
-			}
-
 			const { spawnContext, pathCorrections } = resolveCommandExecutionContext(
 				request.input.command,
 				request.cwd,
@@ -77,25 +75,62 @@ export function createBackgroundCommandToolExecutor(options: BackgroundCommandEx
 				toolCallId: request.toolCallId,
 				notifyOnlyIfPromoted: true,
 			});
+			let shellExited = false;
 			const unsubscribe = subscribeToTaskUpdates(
 				options.backgroundService,
 				task.id,
 				pathCorrections,
 				request.onUpdate,
+				() => {
+					shellExited = true;
+				},
 			);
 
+			const hardTimeoutSec =
+				request.input.timeout !== undefined && request.input.timeout > 0 ? request.input.timeout : undefined;
+			const hasExplicitTimeout = request.input.timeout !== undefined;
+			const waitForEnd = options.backgroundService.wait(task.id, {
+				...(hasExplicitTimeout ? {} : { maxMs: blockUntilSec * 1000 }),
+				signal: request.signal,
+			});
+			let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+
 			try {
-				const { stillRunning, snapshot } = await options.backgroundService.wait(task.id, {
-					maxMs: blockUntilSec * 1000,
-					signal: request.signal,
-				});
+				let waitResult: { readonly stillRunning: boolean; readonly snapshot: BackgroundCommandSnapshot };
+				let timedOutBeforeShellExit = false;
+				if (hardTimeoutSec === undefined) {
+					waitResult = await waitForEnd;
+				} else {
+					const raced = await Promise.race([
+						waitForEnd.then((value) => ({ type: "ended" as const, value })),
+						new Promise<{ readonly type: "timeout" }>((resolve) => {
+							timeoutHandle = setTimeout(() => resolve({ type: "timeout" }), hardTimeoutSec * 1000);
+						}),
+					]);
+					if (raced.type === "timeout") {
+						timedOutBeforeShellExit = !shellExited;
+						if (timedOutBeforeShellExit) options.backgroundService.stop(task.id, "agent");
+						waitResult = await waitForEnd;
+					} else {
+						waitResult = raced.value;
+					}
+				}
+
 				const protectedChanges = detectDirectoryChanges(
 					protectedSnapshot,
 					snapshotDirectories(protectedDirectories),
 					protectedDirectories,
 				);
+				const snapshot = waitResult.snapshot;
+				if (timedOutBeforeShellExit && hardTimeoutSec !== undefined) {
+					throw createHardTimeoutError(
+						options.backgroundService.readOutput(snapshot.id, { fromStart: true, advanceCursor: false }),
+						hardTimeoutSec,
+						pathCorrections,
+					);
+				}
 
-				if (stillRunning) {
+				if (waitResult.stillRunning) {
 					return createAutoPromotedResult(
 						request.input.command,
 						blockUntilSec,
@@ -111,6 +146,7 @@ export function createBackgroundCommandToolExecutor(options: BackgroundCommandEx
 				});
 				return createCompletedBackgroundResult(fullOutput, snapshot, pathCorrections, protectedChanges);
 			} finally {
+				if (timeoutHandle) clearTimeout(timeoutHandle);
 				unsubscribe();
 			}
 		},
@@ -122,10 +158,15 @@ function subscribeToTaskUpdates(
 	taskId: string,
 	pathCorrections: readonly PathLiteralCorrection[],
 	onUpdate: ((result: RuntimeToolResult) => void) | undefined,
+	onShellExited?: () => void,
 ): () => void {
 	return service.subscribe((event) => {
-		if (event.type === "tasks_cleared" || !onUpdate || event.task.id !== taskId) return;
-		if (event.type !== "task_output" && event.type !== "task_ended") return;
+		if (event.type === "tasks_cleared" || event.task.id !== taskId) return;
+		if (event.type === "task_shell_exited") {
+			onShellExited?.();
+			return;
+		}
+		if (!onUpdate || (event.type !== "task_output" && event.type !== "task_ended")) return;
 		const truncation = truncateTail(event.task.tail || "");
 		onUpdate({
 			content: [{ type: "text", text: truncation.content || "" }],
@@ -136,6 +177,17 @@ function subscribeToTaskUpdates(
 			} satisfies BackgroundCommandToolDetails,
 		});
 	});
+}
+
+function createHardTimeoutError(
+	fullOutput: string,
+	timeoutSec: number,
+	pathCorrections: readonly PathLiteralCorrection[],
+): Error {
+	const truncation = truncateTail(fullOutput);
+	let output = prependPathCorrectionNotes(truncation.content, pathCorrections);
+	if (output) output += "\n\n";
+	return new Error(`${output}Command timed out after ${timeoutSec} seconds`);
 }
 
 function createAutoPromotedResult(
@@ -197,9 +249,24 @@ function createCompletedBackgroundResult(
 		details = { pathCorrections };
 	}
 
+	outputText = appendDetachedProcessNote(outputText, task);
 	outputText = prependPathCorrectionNotes(outputText, pathCorrections);
+	if (task.status === "failed" && task.exitCode === undefined) {
+		throw new Error(outputText);
+	}
 	if (task.exitCode !== 0 && task.exitCode !== undefined) {
 		throw new Error(`${outputText}\n\nCommand exited with code ${task.exitCode}`);
 	}
 	return { content: [{ type: "text", text: outputText }], details };
+}
+
+/** Tells the model that processes it left running were adopted, and how to manage them. */
+export function appendDetachedProcessNote(text: string, task: BackgroundCommandSnapshot): string {
+	if (!task.detachedTaskId) return text;
+	return (
+		`${text}\n\n` +
+		`[The command left processes running after the shell exited. They are now tracked as background task ${task.detachedTaskId}, ` +
+		"visible to the user and not stopped when the session closes. Use task_output to read their output and task_stop to stop them. " +
+		"For long-running processes, prefer run_in_background over shell backgrounding (&, nohup, disown).]"
+	);
 }

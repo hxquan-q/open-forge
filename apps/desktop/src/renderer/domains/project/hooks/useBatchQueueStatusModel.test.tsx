@@ -4,12 +4,13 @@ import enBatchTasks from "@/shared/i18n/locales/en/batch-tasks.json";
 import zhBatchTasks from "@/shared/i18n/locales/zh/batch-tasks.json";
 import type { BatchProject, BatchTask } from "@shared/store/atoms";
 import { confirmDialogAtom } from "@shared/store/atoms";
-import { renderHook } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { createStore, Provider } from "jotai";
 import type { PropsWithChildren } from "react";
-import { I18nextProvider, initReactI18next } from "react-i18next";
+import { I18nextProvider, initReactI18next, useTranslation } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
+import { BatchQueueStatus } from "../components/BatchQueueStatus";
 import { useBatchQueueStatusModel } from "./useBatchQueueStatusModel";
 
 const batchActions = vi.hoisted(() => ({
@@ -69,9 +70,40 @@ async function renderModel(tasks: BatchTask[], language: "en" | "zh") {
 		</Provider>
 	);
 	return {
+		i18n,
 		store,
-		...renderHook(() => useBatchQueueStatusModel(project(tasks)), { wrapper }),
+		...renderHook(
+			() => {
+				const { t } = useTranslation("batch-tasks");
+				return useBatchQueueStatusModel(project(tasks), t);
+			},
+			{ wrapper },
+		),
 	};
+}
+
+
+async function renderComponent(tasks: BatchTask[], language: "en" | "zh") {
+	const i18n = createInstance();
+	await i18n.use(initReactI18next).init({
+		lng: language,
+		fallbackLng: "en",
+		resources: {
+			en: { "batch-tasks": enBatchTasks },
+			zh: { "batch-tasks": zhBatchTasks },
+		},
+		ns: ["batch-tasks"],
+		interpolation: { escapeValue: false },
+	});
+	const store = createStore();
+	render(
+		<Provider store={store}>
+			<I18nextProvider i18n={i18n}>
+				<BatchQueueStatus project={project(tasks)} />
+			</I18nextProvider>
+		</Provider>,
+	);
+	return { i18n };
 }
 
 const mixedTasks = [
@@ -136,4 +168,43 @@ describe("useBatchQueueStatusModel", () => {
 		expect(confirm?.message).toContain('1 "paused"');
 		expect(confirm?.message).not.toMatch(/[\u4e00-\u9fff]/);
 	});
+	it("语言切换后重新解析队列状态与标签", async () => {
+		const { i18n, result } = await renderModel(mixedTasks, "zh");
+
+		expect(result.current.labels.queueTitle).toBe("任务队列");
+		expect(result.current.filteredTasks[0]?.statusLabel).toBe("运行中");
+
+		await act(async () => {
+			await i18n.changeLanguage("en");
+		});
+
+		expect(result.current.labels.queueTitle).toBe("Task queue");
+		expect(result.current.filteredTasks[0]?.statusLabel).toBe("Running");
+	});
+
+	it("仅暂停任务时可开始并只报告暂停计数", async () => {
+		const { result, store } = await renderModel([task("paused-only", "paused", { sessionId: "s-paused" })], "en");
+
+		result.current.onBatchStart();
+
+		const confirm = store.get(confirmDialogAtom);
+		expect(confirm?.title).toBe("Start execution?");
+		expect(confirm?.message).toContain('1 "paused"');
+		expect(confirm?.message).not.toContain('not run');
+	});
+
+	it("实际连接组件在语言切换后重新渲染", async () => {
+		const { i18n } = await renderComponent(mixedTasks, "zh");
+
+		expect(screen.getByText("任务队列")).toBeTruthy();
+		expect(screen.getAllByText("运行中").length).toBeGreaterThan(0);
+
+		await act(async () => {
+			await i18n.changeLanguage("en");
+		});
+
+		expect(screen.getByText("Task queue")).toBeTruthy();
+		expect(screen.getAllByText("Running")).toHaveLength(2);
+	});
+
 });

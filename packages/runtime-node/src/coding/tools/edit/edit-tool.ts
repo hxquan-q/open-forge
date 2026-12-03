@@ -75,6 +75,7 @@ function executeExactTextMode(
 	displayPath: string,
 	oldText: string,
 	newText: string,
+	replaceAll: boolean,
 	signal: AbortSignal,
 	context: EditExecutionContext,
 ): Promise<EditToolResult> {
@@ -104,7 +105,7 @@ function executeExactTextMode(
 				const rawBuffer = await operations.readFile(absolutePath);
 				const rawContent = rawBuffer.toString("utf-8");
 				if (aborted) return;
-				const edit = prepareExactTextEdit(rawContent, oldText, newText, displayPath);
+				const edit = prepareExactTextEdit(rawContent, oldText, newText, displayPath, replaceAll);
 				if (aborted) return;
 				const capture = await prepareReviewCapture({
 					binding: context.reviewSnapshots,
@@ -134,7 +135,9 @@ function executeExactTextMode(
 							{
 								type: "text",
 								text:
-									`Successfully replaced text in ${displayPath}.` +
+									(replaceAll
+										? `Successfully replaced ${edit.replacedCount} ${edit.replacedCount === 1 ? "occurrence" : "occurrences"} in ${displayPath}.`
+										: `Successfully replaced text in ${displayPath}.`) +
 									formatStrippedPrefixNotice(edit.strippedPrefixCount),
 							},
 						],
@@ -176,12 +179,17 @@ export function createEditTool(cwd: string, options: EditToolOptions): RuntimeTo
 		description: EDIT_TOOL_DESCRIPTION,
 		inputSchema: EditToolInputSchema,
 		async execute(request) {
-			const { path, oldText, newText, edits } = request.input;
+			const { path, oldText, newText, edits, replaceAll } = request.input;
 			const absolutePath = resolveExistingPath(path, cwd, options.pathHost);
 			const rejectionReason = pathPolicy.getRejectionReason(absolutePath);
 			if (rejectionReason !== undefined) throw new Error(rejectionReason);
 			if (edits !== undefined && (oldText !== undefined || newText !== undefined)) {
 				throw new Error("Use either `edits` (anchor mode) or `oldText`/`newText` (exact-text mode), not both.");
+			}
+			if (edits !== undefined && replaceAll === true) {
+				throw new Error(
+					"`replaceAll` only applies to exact-text mode: pass `oldText`/`newText` with `replaceAll: true` instead of `edits`.",
+				);
 			}
 			if (edits !== undefined) {
 				return executeAnchorMode(operations, absolutePath, path, edits, request.signal, context);
@@ -191,7 +199,16 @@ export function createEditTool(cwd: string, options: EditToolOptions): RuntimeTo
 					"Missing edit payload: provide `edits` (anchor mode, preferred) or both `oldText` and `newText`.",
 				);
 			}
-			return executeExactTextMode(operations, absolutePath, path, oldText, newText, request.signal, context);
+			return executeExactTextMode(
+				operations,
+				absolutePath,
+				path,
+				oldText,
+				newText,
+				replaceAll === true,
+				request.signal,
+				context,
+			);
 		},
 	};
 }

@@ -1,7 +1,184 @@
 // Copyright The Open Forge contributors.
 import { EventEmitter } from "node:events";
+import { accessSync, constants, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { createIsolatedEnv, parseCliArgs, registerTerminationHandlers } from "./desktop-baseline.mjs";
+import {
+	createIsolatedEnv,
+	findStartupBootSignal,
+	findStartupContentSignal,
+	measureScan,
+	parseCliArgs,
+	registerTerminationHandlers,
+	resolveStartupObservation,
+	startupReadinessDeadline,
+	summarizeFirstRestSamples,
+} from "./desktop-baseline.mjs";
+
+function commandOnPath(command) {
+	const extensions = process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM").split(";") : [""];
+	for (const pathEntry of (process.env.PATH ?? "").split(delimiter)) {
+		if (!pathEntry && process.platform === "win32") continue;
+		const directory = pathEntry || ".";
+		for (const extension of extensions) {
+			try {
+				const candidate = join(directory, `${command}${extension}`);
+				if (!statSync(candidate).isFile()) continue;
+				accessSync(candidate, constants.X_OK);
+				return true;
+			} catch {
+				// 继续检查 PATH 中的其他扩展或目录。
+			}
+		}
+	}
+	return false;
+}
+
+describe("startup paint log signals", () => {
+	const stamp = (time, text) => `[2026-11-06T10:00:${time}.000+08:00] [info] [main] ${text}`;
+
+	it("recognizes hidden-skipped content as a readiness signal without waiting for timeout", () => {
+		const log = stamp(
+			"02",
+			"renderer content paint skipped while hidden { durationMs: 1800, result: 'skipped-hidden' }",
+		);
+		expect(findStartupContentSignal(log)).toMatchObject({
+			result: "skipped-hidden",
+			method: "log-marker:content-paint-skipped-hidden",
+			marker: { internalDurationMs: 1800 },
+		});
+	});
+
+	it("prefers the first content terminal signal and recognizes hidden-skipped boot fallback", () => {
+		const content = [
+			stamp("02", "renderer content frame visible { durationMs: 1500, result: 'painted' }"),
+			stamp("03", "renderer content paint skipped while hidden { durationMs: 1600, result: 'skipped-hidden' }"),
+		].join("\n");
+		expect(findStartupContentSignal(content)?.method).toBe("log-marker:content-frame-visible");
+		const boot = stamp(
+			"01",
+			"renderer boot paint skipped while hidden { durationMs: 250, result: 'skipped-hidden' }",
+		);
+		expect(findStartupBootSignal(boot)).toMatchObject({
+			result: "skipped-hidden",
+			method: "log-marker:boot-paint-skipped-hidden",
+		});
+	});
+});
+
+describe("startup observation resolution", () => {
+	it("records hidden content signals as their own startup method", () => {
+		const startup = resolveStartupObservation({
+			contentSignal: {
+				method: "log-marker:content-paint-skipped-hidden",
+				marker: { externalMs: 1800, internalDurationMs: 1700 },
+			},
+			bootSignal: null,
+			firstRendererObservedMs: 900,
+			contentPaint: "skipped-hidden",
+			startupTimeoutMs: 20_000,
+		});
+		expect(startup).toMatchObject({
+			method: "log-marker:content-paint-skipped-hidden",
+			externalMs: 1800,
+			internalDurationMs: 1700,
+			firstRendererObservedMs: 900,
+		});
+	});
+
+	it("falls back from content timeout to boot or renderer observations", () => {
+		const boot = resolveStartupObservation({
+			contentSignal: { method: null, marker: { externalMs: 10_000, internalDurationMs: 10_000 } },
+			bootSignal: {
+				method: "log-marker:boot-paint-skipped-hidden",
+				marker: { externalMs: 600, internalDurationMs: 500 },
+			},
+			firstRendererObservedMs: 500,
+			contentPaint: "timeout",
+			startupTimeoutMs: 20_000,
+		});
+		expect(boot).toMatchObject({ method: "log-marker:boot-paint-skipped-hidden", externalMs: 600 });
+		const renderer = resolveStartupObservation({
+			contentSignal: null,
+			bootSignal: null,
+			firstRendererObservedMs: 500,
+			contentPaint: "not-observed",
+			startupTimeoutMs: 20_000,
+		});
+		expect(renderer).toMatchObject({ method: "first-renderer-process", externalMs: 500 });
+	});
+});
+
+describe("startup fallback deadline", () => {
+	it("bounds log-marker waiting after the renderer process appears", () => {
+		expect(startupReadinessDeadline(100_000, 2_000, 5_000)).toBe(7_000);
+		expect(startupReadinessDeadline(5_000, 2_000, 12_000)).toBe(5_000);
+		expect(startupReadinessDeadline(100_000, null, 12_000)).toBe(100_000);
+		expect(startupReadinessDeadline(100_000, 2_000)).toBe(14_000);
+	});
+});
+
+describe("scan first/rest summary", () => {
+	it("keeps the first sample separate from subsequent steadier samples", () => {
+		expect(summarizeFirstRestSamples([100, 40, 42, 44])).toMatchObject({
+			firstMs: 100,
+			restSamplesMs: [40, 42, 44],
+			restSummary: { n: 3, min: 40, p50: 42, p95: 44, max: 44 },
+		});
+	});
+
+	it("reports no rest summary for a single sample and rejects invalid input", () => {
+		expect(summarizeFirstRestSamples([12])).toEqual({ firstMs: 12, restSamplesMs: [], restSummary: null });
+		expect(() => summarizeFirstRestSamples([])).toThrow("non-empty");
+		expect(() => summarizeFirstRestSamples([Number.NaN])).toThrow("finite");
+	});
+});
+
+describe("scan report contract", () => {
+	it("attaches first/rest summaries to the actual walk output", () => {
+		const root = mkdtempSync(join(tmpdir(), "of-scan-contract-"));
+		try {
+			writeFileSync(join(root, "needle.txt"), "TODO\n");
+			const scan = measureScan(root, 3, "TODO");
+			expect(scan.walk.samplesMs).toHaveLength(3);
+			expect(scan.walk.firstRest.firstMs).toBe(scan.walk.samplesMs[0]);
+			expect(scan.walk.firstRest.restSamplesMs).toEqual(scan.walk.samplesMs.slice(1));
+			expect(scan.walk.firstRest.restSummary.n).toBe(2);
+			if (commandOnPath("rg")) {
+				expect(scan.search.available).toBe(true);
+				expect(scan.search.arguments).toContain("--no-config");
+			} else {
+				expect(scan.search.available).toBe(false);
+				expect(scan.search.reason).toContain("rg was not found");
+			}
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	it("ignores user ripgrep config while measuring search", () => {
+		const root = mkdtempSync(join(tmpdir(), "of-scan-no-config-"));
+		const previousConfig = process.env.RIPGREP_CONFIG_PATH;
+		try {
+			writeFileSync(join(root, "needle.txt"), "TODO\n");
+			writeFileSync(join(root, "ripgrep.conf"), "--glob\n!needle.txt\n");
+			process.env.RIPGREP_CONFIG_PATH = join(root, "ripgrep.conf");
+			const scan = measureScan(root, 3, "TODO");
+			if (!commandOnPath("rg")) {
+				expect(scan.search.available).toBe(false);
+				expect(scan.search.reason).toContain("rg was not found");
+				return;
+			}
+			expect(scan.search.available).toBe(true);
+			expect(scan.search.matchedFiles).toBe(1);
+		} finally {
+			if (previousConfig === undefined) delete process.env.RIPGREP_CONFIG_PATH;
+			else process.env.RIPGREP_CONFIG_PATH = previousConfig;
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
 
 describe("desktop baseline termination", () => {
 	it.each([
@@ -67,6 +244,7 @@ describe("desktop baseline cli args", () => {
 			out: null,
 			scanRoot: null,
 			keyword: "TODO",
+			fallbackLogGraceMs: 12_000,
 			help: false,
 		});
 	});
@@ -82,6 +260,7 @@ describe("desktop baseline cli args", () => {
 			"--scan-root=/work/sample",
 			"--keyword=needle",
 			"--idle-ms=0",
+			"--fallback-log-grace-ms=7000",
 			"--max-relative-range",
 			"0.15",
 		]);
@@ -93,6 +272,7 @@ describe("desktop baseline cli args", () => {
 			scanRoot: "/work/sample",
 			keyword: "needle",
 			idleMs: 0,
+			fallbackLogGraceMs: 7000,
 			maxRelativeRange: 0.15,
 		});
 	});

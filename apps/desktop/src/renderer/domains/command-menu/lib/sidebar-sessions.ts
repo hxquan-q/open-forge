@@ -39,6 +39,15 @@ export function findSidebarSessions(
 	return found;
 }
 
+/** 将单个侧栏/项目列表会话转换成命令面板使用的检索结果形状。 */
+export function sidebarSessionToSearchResult(
+	bucket: string,
+	session: SessionInfo,
+	context: SidebarSessionContext,
+): DesktopSessionSearchResult {
+	return toResult(bucket, session, context);
+}
+
 function toResult(bucket: string, session: SessionInfo, context: SidebarSessionContext): DesktopSessionSearchResult {
 	const project = context.projects.find((candidate) => candidate.cwd === bucket);
 	const sourceKind =

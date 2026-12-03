@@ -267,6 +267,7 @@ const sharedStores = new Map<
 	string,
 	{ root: SqliteMemoryWorkerStore; owners: Map<string, number>; closing: Promise<void> | null }
 >();
+const openingStores = new Map<string, Promise<void>>();
 
 export async function acquireMemoryStoreLease(
 	options: SqliteMemoryStoreOptions & { readonly owner: string },
@@ -285,22 +286,42 @@ export async function acquireMemoryStoreLease(
 			},
 		};
 	}
-	const root = await SqliteMemoryWorkerStore.open(options);
-	const entry = {
-		root,
-		owners: new Map<string, number>([[options.owner, 1]]),
-		closing: null as Promise<void> | null,
-	};
-	sharedStores.set(key, entry);
-	let released = false;
-	return {
-		store: root.forScope(options.allowedScopes),
-		release: async () => {
-			if (released) return;
-			released = true;
-			await releaseOwner(key, options.owner);
-		},
-	};
+	const opening = openingStores.get(key);
+	if (opening) {
+		await opening;
+		return acquireMemoryStoreLease(options);
+	}
+	let resolveOpened!: () => void;
+	let rejectOpened!: (error: unknown) => void;
+	const opened = new Promise<void>((resolve, reject) => {
+		resolveOpened = resolve;
+		rejectOpened = reject;
+	});
+	openingStores.set(key, opened);
+	try {
+		const root = await SqliteMemoryWorkerStore.open(options);
+		const entry = {
+			root,
+			owners: new Map<string, number>([[options.owner, 1]]),
+			closing: null as Promise<void> | null,
+		};
+		sharedStores.set(key, entry);
+		resolveOpened();
+		let released = false;
+		return {
+			store: root.forScope(options.allowedScopes),
+			release: async () => {
+				if (released) return;
+				released = true;
+				await releaseOwner(key, options.owner);
+			},
+		};
+	} catch (error) {
+		rejectOpened(error);
+		throw error;
+	} finally {
+		openingStores.delete(key);
+	}
 }
 
 async function releaseOwner(key: string, owner: string): Promise<void> {

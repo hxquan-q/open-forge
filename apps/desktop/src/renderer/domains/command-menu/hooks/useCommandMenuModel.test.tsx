@@ -14,7 +14,7 @@ const sessionSearchState = vi.hoisted(() => ({
 	skipped: 0,
 	sources: [],
 }));
-const scopeBindings = vi.hoisted(() => ({ current: [] as { key: string; run: () => void }[] }));
+const scopeBindings = vi.hoisted(() => ({ current: [] as { key: string; run: (event?: KeyboardEvent) => void }[] }));
 const projectSessions = vi.hoisted(() => ({ current: [] as unknown[] }));
 const prefetchCommandMenuAction = vi.hoisted(() => vi.fn());
 const sessionSearchCalls = vi.hoisted(
@@ -33,7 +33,7 @@ vi.mock("../../plugins/runtime/plugin-i18n", () => ({
 	usePluginTextResolver: () => (_pluginId: string, raw: string) => raw,
 }));
 vi.mock("@shared/shortcuts", () => ({
-	useShortcutScope: ({ active, bindings }: { active: boolean; bindings: { key: string; run: () => void }[] }) => {
+	useShortcutScope: ({ active, bindings }: { active: boolean; bindings: { key: string; run: (event?: KeyboardEvent) => void }[] }) => {
 		if (active) scopeBindings.current = bindings;
 	},
 }));
@@ -70,17 +70,24 @@ function sessionResult(path: string, title: string): DesktopSessionSearchResult 
 
 const store = getDefaultStore();
 
-function press(key: string): void {
+function press(key: string, event?: KeyboardEvent): void {
 	const binding = scopeBindings.current.find((entry) => entry.key === key);
 	if (!binding) throw new Error(`no binding for ${key}`);
-	act(() => binding.run());
+	act(() => binding.run(event));
 }
 
 function render() {
 	return renderHook(() => useCommandMenuModel({ onOpenSession: vi.fn(async () => undefined) }));
 }
 
+const seenBatches: string[][] = [];
+const markSessionsSeen = vi.fn(async (paths: readonly string[]) => {
+	seenBatches.push([...paths]);
+});
+
 beforeEach(() => {
+	markSessionsSeen.mockClear();
+	seenBatches.length = 0;
 	navigate.mockReset();
 	prefetchCommandMenuAction.mockReset();
 	scopeBindings.current = [];
@@ -102,6 +109,7 @@ beforeEach(() => {
 			session: { listSessions: async () => projectSessions.current },
 			// 面板打开后会去读生效的开关键；默认绑定即 mod+t。
 			config: { get: async () => ({}), onShortcutsChanged: () => () => undefined },
+			notification: { markSessionsSeen },
 		},
 	});
 	store.set(commandMenuOpenAtom, true);
@@ -109,6 +117,47 @@ beforeEach(() => {
 		{ cwd: "/w/alpha", name: "alpha", sessionCount: 0, type: "normal" },
 		{ cwd: "/w/alpine", name: "alpine", sessionCount: 0, type: "normal" },
 	]);
+});
+
+it("offers mark-all-read only for finished-but-unseen sessions and clears just those", () => {
+	store.set(runningSessionPathsAtom, new Set(["/run.jsonl"]));
+	store.set(pendingInteractionPathsAtom, new Map([["/ask.jsonl", 1]]));
+	store.set(attentionSessionPathsAtom, new Set(["/run.jsonl", "/ask.jsonl"]));
+	const { result } = render();
+	expect(result.current.onMarkAllRead).toBeUndefined();
+
+	act(() => store.set(attentionSessionPathsAtom, new Set(["/run.jsonl", "/ask.jsonl", "/done.jsonl"])));
+	act(() => result.current.onMarkAllRead?.());
+	expect(seenBatches).toEqual([["/done.jsonl"]]);
+});
+
+it("lets a focused footer button handle enter instead of activating the selected row", () => {
+	render();
+	const button = document.createElement("button");
+	button.dataset.commandMenuFooterAction = "true";
+	let clicks = 0;
+	button.addEventListener("click", () => {
+		clicks += 1;
+	});
+	document.body.appendChild(button);
+
+	press("enter", { target: button } as unknown as KeyboardEvent);
+	expect(clicks).toBe(1);
+	button.remove();
+});
+
+it("does not click a focused result or background button as a footer action", () => {
+	render();
+	const button = document.createElement("button");
+	let clicks = 0;
+	button.addEventListener("click", () => {
+		clicks += 1;
+	});
+	document.body.appendChild(button);
+
+	press("enter", { target: button } as unknown as KeyboardEvent);
+	expect(clicks).toBe(0);
+	button.remove();
 });
 
 it("prepares the selected settings command without activating it", () => {
@@ -146,26 +195,29 @@ it("falls back to the first row only when the anchored id disappears", async () 
 	await waitFor(() => expect(result.current.selectedId).toBe("project:/w/alpha"));
 });
 
-it("suppresses the marker animation on typing but not on arrow navigation", async () => {
+it("stops at both ends of the flattened row order instead of wrapping around", async () => {
 	const { result } = render();
 	act(() => result.current.onQueryChange("alp"));
-	expect(result.current.suppressSelectionAnimation).toBe(true);
+	const flattenedSelectableIds = () =>
+		result.current.groups.flatMap((group) =>
+			group.items.filter((item) => !item.disabled).map((item) => item.id),
+		);
+	await waitFor(() =>
+		expect(flattenedSelectableIds()).toEqual(["project:/w/alpha", "project:/w/alpine", "ability:marketplace-search"]),
+	);
 
-	press("arrowdown");
-	expect(result.current.suppressSelectionAnimation).toBe(false);
-
-	act(() => result.current.onQueryChange("alph"));
-	expect(result.current.suppressSelectionAnimation).toBe(true);
-});
-
-it("wraps around at both ends of the flattened row order", () => {
-	const { result } = render();
-	act(() => result.current.onQueryChange("alp"));
+	const selectableRowIds = flattenedSelectableIds();
+	const first = selectableRowIds[0];
+	const expectedLast = selectableRowIds[selectableRowIds.length - 1];
+	expect(result.current.selectedId).toBe(first);
 
 	press("arrowup");
-	const last = result.current.selectedId;
+	expect(result.current.selectedId).toBe(first);
+
+	for (let i = 0; i < selectableRowIds.length + 5; i += 1) press("arrowdown");
+	expect(result.current.selectedId).toBe(expectedLast);
 	press("arrowdown");
-	expect(result.current.selectedId).not.toBe(last);
+	expect(result.current.selectedId).toBe(expectedLast);
 });
 
 it("opens a project on its latest session rather than the project overview", async () => {
@@ -317,20 +369,6 @@ it("starts a new conversation when the new-session shortcut is pressed inside th
 	press("mod+n");
 	expect(store.get(commandMenuOpenAtom)).toBe(false);
 	expect(navigate).toHaveBeenLastCalledWith({ to: "/new-session/$cwd", params: { cwd: encodeURIComponent("/w/chat") } });
-});
-
-it("slides the selection only for arrow keys, not when the pointer hovers a row", () => {
-	store.set(projectsAtom, [
-		{ cwd: "/w/a", name: "A", sessionCount: 0, type: "normal" },
-		{ cwd: "/w/b", name: "B", sessionCount: 0, type: "normal" },
-	]);
-	const { result } = render();
-
-	press("arrowdown");
-	expect(result.current.suppressSelectionAnimation).toBe(false);
-	act(() => result.current.onHoverItem("project:/w/a"));
-	expect(result.current.selectedId).toBe("project:/w/a");
-	expect(result.current.suppressSelectionAnimation).toBe(true);
 });
 
 it("lists recently opened sessions and does not search again when one starts running", () => {

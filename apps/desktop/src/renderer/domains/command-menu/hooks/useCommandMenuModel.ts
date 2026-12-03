@@ -26,7 +26,6 @@ import type { CommandMenuGroupView, CommandMenuViewLabels } from "@vetta-org/the
 import { useAtom, useAtomValue, useStore } from "jotai";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { resolveDesktopSessionOpenTarget } from "@/shared/session-access";
 import type { DesktopSessionSearchResult } from "@/shared/session-search";
 import type { DesktopTeamSidebarConversation } from "@/shared/sidebar-conversation";
 import { prefetchCommandMenuAction } from "../../../root-layout/nav-route-prefetch";
@@ -36,6 +35,7 @@ import { rememberSpaceLocation, revealSpaceItem, spaceDisplayName } from "../../
 import { buildCommandMenuGroups, type CommandMenuGroupLabels } from "../lib/build-groups";
 import { pickLatestOpenableSession } from "../lib/latest-session";
 import { tokenizeCommandMenuQuery } from "../lib/match";
+import { openSessionResult } from "../lib/open-session-result";
 import { findSidebarSessions } from "../lib/sidebar-sessions";
 import {
 	buildInstalledAbilityEntries,
@@ -56,6 +56,15 @@ const RECENT_GROUP_SIZE = 6;
 
 const OPEN_COMMAND_MENU_ACTION = "open-command-menu";
 const NEW_SESSION_ACTION = "new-session";
+
+/** Enter 的焦点在底部操作按钮上时让按钮自己激活；结果行与背景按钮仍按面板选中态语义处理。 */
+function clickFocusedButton(event: KeyboardEvent | undefined): boolean {
+	if (!(event?.target instanceof Element)) return false;
+	const button = event.target.closest<HTMLButtonElement>("button[data-command-menu-footer-action]");
+	if (!button || button.disabled) return false;
+	button.click();
+	return true;
+}
 
 type ShortcutBindings = Parameters<typeof getEffectiveShortcut>[1];
 
@@ -102,7 +111,8 @@ export interface CommandMenuModel {
 	/** 新建会话的生效快捷键，显示在左下角按钮里。 */
 	readonly newSessionShortcut: string;
 	readonly onNewSession: () => void;
-	readonly suppressSelectionAnimation: boolean;
+	/** 有跑完未看的会话时才有值：把它们一次标为已读。 */
+	readonly onMarkAllRead: (() => void) | undefined;
 	readonly onQueryChange: (value: string) => void;
 	readonly onHoverItem: (id: string) => void;
 	readonly onActivateItem: (id: string) => void;
@@ -182,6 +192,23 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 	const activity = useMemo(
 		() => ({ runningPaths, waitingPaths, attentionPaths }),
 		[runningPaths, waitingPaths, attentionPaths],
+	);
+	/**
+	 * 跑完未看的会话（「进行中」组里标为「刚完成」的那些）：「全部已读」只清它们。
+	 * 在跑 / 等回答的会话还要用户盯着，标已读也不会让它们离开「进行中」，所以不动。
+	 */
+	const unreadPaths = useMemo(
+		() => [...attentionPaths].filter((path) => resolveSessionStatus(path, activity) === "unread"),
+		[attentionPaths, activity],
+	);
+	const markAllRead = useMemo(
+		() =>
+			unreadPaths.length > 0
+				? () => {
+						void window.vetta.notification.markSessionsSeen(unreadPaths).catch(() => undefined);
+					}
+				: undefined,
+		[unreadPaths],
 	);
 	const recentVisits = useAtomValue(recentSessionVisitsAtom);
 	const recentRank = useMemo(
@@ -421,8 +448,6 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 	);
 
 	const [selectedId, setSelectedId] = useState<string | null>(null);
-	// 只有方向键移动才播指示条位移；结果重算导致的选中变化一律不播。
-	const [suppressSelectionAnimation, setSuppressSelectionAnimation] = useState(true);
 
 	/**
 	 * 选中态锚在 id 上：异步会话结果到达会重排列表，若锚在下标，光标的视觉位置不动
@@ -446,7 +471,6 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 		setOpen(false);
 		setQuery("");
 		setSelectedId(null);
-		setSuppressSelectionAnimation(true);
 	}, [setOpen]);
 
 	/** 与全局「新建会话」快捷键同一落点：默认进「对话」的新会话页，cwd 未就绪时退回第一个项目。 */
@@ -461,12 +485,7 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 			// 打开前先切到条目归属的空间：全局搜索跨所有空间，落点应带上下文。
 			// 团队会话不进空间（ADR-0156），commandSpaceItem 不映射，这里自然不切换。
 			const item = commandSpaceItem(action);
-			if (
-				item &&
-				(action.kind !== "openSession" ||
-					resolveDesktopSessionOpenTarget(action.result.session.access) !== "unavailable")
-			)
-				revealSpaceItem(store, item);
+			if (item && action.kind !== "openSession") revealSpaceItem(store, item);
 			switch (action.kind) {
 				case "openTeamSession": {
 					const { teamId, teamSessionId: sessionId } = action.session;
@@ -523,31 +542,8 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 						params: { pluginId: action.pluginId, viewId: action.viewId },
 					});
 					return true;
-				case "openSession": {
-					const { result } = action;
-					const target = resolveDesktopSessionOpenTarget(result.session.access);
-					if (target === "viewer") {
-						if (result.sourceKind === "conversation" || result.sourceKind === "project")
-							rememberSpaceLocation(store, {
-								kind: "conversation",
-								cwd: result.sourceCwd,
-								path: result.session.path,
-								viewer: true,
-							});
-						void navigate({
-							to: "/viewer/$path",
-							params: { path: encodeURIComponent(result.session.path) },
-						});
-						return true;
-					}
-					if (target === "interactive") {
-						// batch 会话的落点是它自己的 cwd，其余取侧栏分桶的 sourceCwd。
-						const cwd = result.sourceKind === "batch" ? result.session.cwd : result.sourceCwd;
-						void onOpenSession(cwd, result.session.path, result.executionMode);
-						return true;
-					}
-					return false;
-				}
+				case "openSession":
+					return openSessionResult(action.result, { navigate, store, onOpenSession });
 			}
 		},
 		[navigate, onOpenSession, store],
@@ -564,11 +560,11 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 
 	const move = useCallback(
 		(delta: number) => {
-			setSuppressSelectionAnimation(false);
 			setSelectedId((current) => {
 				if (orderedIds.length === 0) return null;
 				const index = current ? orderedIds.indexOf(current) : -1;
-				const next = (index + delta + orderedIds.length) % orderedIds.length;
+				// 到顶 / 到底就停住，不绕回另一端：连按方向键冲过头时，选中项突然跳到列表另一头会让人迷失位置。
+				const next = Math.min(Math.max(index + delta, 0), orderedIds.length - 1);
 				return orderedIds[next];
 			});
 		},
@@ -593,7 +589,13 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 			() => [
 				{ key: "arrowdown", run: () => move(1) },
 				{ key: "arrowup", run: () => move(-1) },
-				{ key: "enter", run: () => selectedIdRef.current && activate(selectedIdRef.current) },
+				{
+					key: "enter",
+					run: (event: KeyboardEvent) => {
+						if (clickFocusedButton(event)) return;
+						if (selectedIdRef.current) activate(selectedIdRef.current);
+					},
+				},
 				{ key: "escape", run: () => close() },
 				{ key: toggleKey, run: () => close() },
 				...(newSessionKey ? [{ key: newSessionKey, run: () => newSession() }] : []),
@@ -604,15 +606,9 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 
 	const onQueryChange = useCallback((value: string) => {
 		setQuery(value);
-		setSuppressSelectionAnimation(true);
 	}, []);
 
-	/**
-	 * 鼠标悬停让选中底色直接落到指针下那一行，不做滑动：指针扫过一串行时，
-	 * 底色追着指针一路滑会显得拖沓。只有方向键移动才播放滑动。
-	 */
 	const onHoverItem = useCallback((id: string) => {
-		setSuppressSelectionAnimation(true);
 		setSelectedId(id);
 	}, []);
 
@@ -625,6 +621,7 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 			title: t("commandMenu.title"),
 			actionsLabel: t("commandMenu.actionsLabel"),
 			newSession: t("commandMenu.newSession"),
+			markAllRead: t("commandMenu.markAllRead"),
 			hintSelect: t("commandMenu.hintSelect"),
 			hintClose: t("commandMenu.hintClose"),
 		}),
@@ -645,7 +642,7 @@ export function useCommandMenuModel({ onOpenSession }: UseCommandMenuModelArgs):
 		toggleShortcut: toggleKey,
 		newSessionShortcut: newSessionKey,
 		onNewSession: newSession,
-		suppressSelectionAnimation,
+		onMarkAllRead: markAllRead,
 		onQueryChange,
 		onHoverItem,
 		onActivateItem: activate,

@@ -9,6 +9,7 @@ import {
 	releaseNotesPath,
 	assembleReleaseNotes,
 	assembleReleaseNotesFile,
+	collectReleaseNotesProblems,
 	fragmentProblems,
 	listFragmentPaths,
 	releaseNotesStateProblems,
@@ -238,6 +239,24 @@ describe("release note fragments", () => {
 		expect(after).toContain("- 新条目");
 		expect(after).toContain("## 新增");
 		expect(after).toContain("本文件由 fragments/ 汇编生成");
+	});
+
+	it("checks malformed fragments staged for a future version", () => {
+		const root = fixtureRoot("0.1.5", ["0.1.5"]);
+		writeFileSync(join(root, ".github/release-notes/v0.1.5.md"), NOTE_SKELETON.replace("# Open Forge 0.2.0", "# Open Forge 0.1.5") + ASSEMBLED_MARKER + "\n");
+		mkdirSync(join(root, ".github/release-notes/fragments/v0.1.6"), { recursive: true });
+		writeFileSync(join(root, ".github/release-notes/fragments/v0.1.6/bad.md"), "\n## 新特性\n\n- 一条\n");
+		const { problems } = collectReleaseNotesProblems("0.1.5", root);
+		expect(problems.join("\n")).toContain("fragments/v0.1.6/bad.md");
+	});
+
+	it("accepts well-formed fragments staged for a future version", () => {
+		const root = fixtureRoot("0.1.5", ["0.1.5"]);
+		writeFileSync(join(root, ".github/release-notes/v0.1.5.md"), NOTE_SKELETON.replace("# Open Forge 0.2.0", "# Open Forge 0.1.5") + ASSEMBLED_MARKER + "\n");
+		mkdirSync(join(root, ".github/release-notes/fragments/v0.1.6"), { recursive: true });
+		writeFileSync(join(root, ".github/release-notes/fragments/v0.1.6/good.md"), "\n## 改进\n\n- 一条\n");
+		const { problems } = collectReleaseNotesProblems("0.1.5", root);
+		expect(problems).toEqual([]);
 	});
 
 });

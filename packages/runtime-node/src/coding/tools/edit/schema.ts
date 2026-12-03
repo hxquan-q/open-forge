@@ -1,3 +1,4 @@
+// Copyright The Open Forge contributors.
 import { type Static, Type } from "@sinclair/typebox";
 
 export const AnchorEditInputSchema = Type.Object({
@@ -33,6 +34,11 @@ export const EditToolInputSchema = Type.Object({
 	path: Type.String({ description: "Path to the file to edit (relative or absolute)" }),
 	oldText: Type.Optional(Type.String({ description: "Exact text to find and replace (must match exactly)" })),
 	newText: Type.Optional(Type.String({ description: "New text to replace the old text with" })),
+	replaceAll: Type.Optional(
+		Type.Boolean({
+			description: "Exact-text mode only: replace every occurrence of oldText in the file and report the count.",
+		}),
+	),
 	edits: Type.Optional(
 		Type.Array(AnchorEditInputSchema, {
 			description:

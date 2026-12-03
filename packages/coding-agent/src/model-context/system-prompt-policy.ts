@@ -373,7 +373,7 @@ function buildGuidelines(tools: string[], scenario?: ConversationScenario, model
 	}
 	if (hasEdit) {
 		guidelinesList.push(
-			"Use edit for precise changes. Prefer anchor mode: pass `edits` with the `line:hash` anchors from read/grep output (copy verbatim, never fabricate); the batch is atomic and stale-anchor errors return fresh anchors for immediate retry",
+			"Use edit for precise changes. Prefer anchor mode: pass `edits` with the `line:hash` anchors from read/grep output (copy verbatim, never fabricate); the batch is atomic and stale-anchor errors return fresh anchors for immediate retry. When every occurrence of the same exact text should change in one file, use exact-text mode with `replaceAll: true`",
 		);
 	}
 	if (hasWrite) {

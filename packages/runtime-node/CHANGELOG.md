@@ -7,6 +7,8 @@ All notable changes to `@vetta/runtime-node` are documented in this file.
 
 ### Added
 
+- `edit` 模糊匹配替换现在映射回原始文件范围，只改写命中文本；`replaceAll` 对单处命中也返回计数。
+- `edit` 精确文本模式新增 `replaceAll`：一次替换单文件内全部出现处并回报处数；空 `oldText` 与锚点模式混用会被拒绝。
 - `FileConversationRepository` 新增追加写入缓存（LRU，`documentCacheLimit` 缺省 16）：文件锁内以字节数为失效键复用已解析
   document，长会话的每次事件追加不再全量重读整份 JSONL；任何外部写入都会改变文件大小并自动回退全量读取，版本冲突与
   损坏检测语义不变，旧 schema 会话不缓存。
@@ -28,6 +30,10 @@ All notable changes to `@vetta/runtime-node` are documented in this file.
 - 图片工具描述明确：具备视觉能力时优先通过 `read` 直接检查图片；`extract_text_from_img` 用于机器化 OCR 文本、元数据或结构化结果。
 
 - Node MCP supervisor 默认协议版本升级为 MCP 2025-11-25；协议包同时保留已支持版本列表供兼容策略使用。
+
+### Fixed
+
+- `edit` 在混用 LF/CRLF 的文件中只改写命中范围，未命中行保留原始换行字节；替换文本新增行仍按文件首选行尾写入。
 
 ### Breaking Changes
 

@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { useActivityTab, useTranslation } from "@vetta-org/plugin-sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -33,6 +34,11 @@ const SHOW_EXPORT_SHARE = false;
 
 function storageKey(cwd: string): string {
 	return `vetta-ui-design:file:${cwd}`;
+}
+
+function isLocalNodeStartFailure(error: unknown): boolean {
+	const message = error instanceof Error ? error.message : String(error);
+	return message.includes("Command failed to start: node (ENOENT)") && !message.includes("remote host");
 }
 
 export function CanvasTab() {
@@ -191,7 +197,9 @@ export function CanvasTab() {
 			setPhase({ kind: "ready", port: server.port });
 		})().catch((error: unknown) => {
 			if (cancelled) return;
-			setPhase({ kind: "error", message: error instanceof Error ? error.message : String(error) });
+			const detail = error instanceof Error ? error.message : String(error);
+			const message = isLocalNodeStartFailure(error) ? t("engine.error.node") : detail;
+			setPhase({ kind: "error", message });
 			notify({ message: t("engine.status.error"), error });
 		});
 		return () => {

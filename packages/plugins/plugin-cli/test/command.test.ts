@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it, vi } from "vitest";
 import {
 	parsePluginAddCommand,
@@ -5,6 +6,25 @@ import {
 	runPluginAddCommand,
 	runPluginCommand,
 } from "../src/command.js";
+
+describe("plugin command help", () => {
+	it("uses an Open Forge Desktop version in the marketplace example", async () => {
+		const output: string[] = [];
+		const code = await runPluginCommand(
+			{ type: "help" },
+			{
+				resolveNpmArchive: vi.fn(),
+				runAction: vi.fn(),
+				writeStdout: (value) => output.push(value),
+				writeStderr: vi.fn(),
+			},
+		);
+
+		expect(code).toBe(0);
+		expect(output.join("")).toContain("--min-app-version 0.1.3");
+		expect(output.join("")).not.toContain("--min-app-version 0.55.0");
+	});
+});
 
 describe("plugin add command", () => {
 	it("parses npm add arguments", () => {

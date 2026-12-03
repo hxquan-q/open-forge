@@ -11,6 +11,7 @@ import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BROWSER_ELEMENT_PICKER_TOGGLE_EVENT } from "@/shared/browser-tab-ipc";
 import { FILE_EDITOR_SAVE_EVENT, SPACE_SHORTCUT_ACTIONS } from "@/shared/shortcuts";
+import { useSwitchToPreviousSession } from "../domains/command-menu/hooks/useSwitchToPreviousSession";
 import { loadNewSessionPage } from "../domains/conversation/components/loadNewSessionPage";
 import { useAppInit } from "../domains/conversation/hooks/useAppInit";
 import { useSessionManager } from "../domains/conversation/hooks/useSessionManager";
@@ -204,7 +205,7 @@ export function useRootLayoutModel(): RootLayoutModel {
 	useEffect(() => {
 		const sessionPath = currentPath === "/" ? activeSession?.sessionPath || null : null;
 		void window.vetta.notification.setForegroundSession(sessionPath);
-		if (sessionPath) recordRecentSessionVisit(sessionPath);
+		if (sessionPath) recordRecentSessionVisit(sessionPath, activeSession?.cwd);
 	}, [currentPath, activeSession, recordRecentSessionVisit]);
 
 	// 点击系统通知 → 主进程已前台化窗口，这里把对应 session 打开并路由到聊天页。
@@ -459,6 +460,11 @@ export function useRootLayoutModel(): RootLayoutModel {
 
 	const defaultCwdRef = useRef(defaultConversationCwd);
 	defaultCwdRef.current = defaultConversationCwd;
+	const currentPathRef = useRef(currentPath);
+	currentPathRef.current = currentPath;
+	const activeSessionPathRef = useRef<string | null>(null);
+	activeSessionPathRef.current = activeSession?.sessionPath || null;
+	const switchToPreviousSession = useSwitchToPreviousSession({ onOpenSession: openSession });
 
 	useGlobalShortcuts(
 		useCallback(
@@ -495,6 +501,11 @@ export function useRootLayoutModel(): RootLayoutModel {
 						setCommandMenuOpen(true);
 						break;
 					}
+					case "previous-session": {
+						// 「当前」与记最近打开的口径一致：只有聊天页上开着的会话才算。
+						switchToPreviousSession(currentPathRef.current === "/" ? activeSessionPathRef.current : null);
+						break;
+					}
 					case "save-file": {
 						window.dispatchEvent(new Event(FILE_EDITOR_SAVE_EVENT));
 						break;
@@ -505,7 +516,7 @@ export function useRootLayoutModel(): RootLayoutModel {
 					}
 				}
 			},
-			[openProject, navigate, setCommandMenuOpen, switchSpace],
+			[openProject, navigate, setCommandMenuOpen, switchSpace, switchToPreviousSession],
 		),
 	);
 

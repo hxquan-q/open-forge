@@ -2,7 +2,8 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MemoryScope } from "@vetta/runtime-memory";
-import { LexicalMemoryIndex, SqliteMemoryErasure, SqliteMemoryWorkerStore } from "@vetta/runtime-node/memory";
+import type { SqliteMemoryWorkerStore } from "@vetta/runtime-node/memory";
+import { acquireMemoryStoreLease, LexicalMemoryIndex, SqliteMemoryErasure } from "@vetta/runtime-node/memory";
 import type {
 	MemoryCorrectRequest,
 	MemoryCorrectResult,
@@ -34,25 +35,43 @@ import { readSavedMemoryPolicyState } from "./policy-entry.js";
 const POLICY_FILE = "settings.json";
 
 export class MemoryControlService {
+	private readonly memoryDirectory: string;
 	private readonly databasePath: string;
 	private readonly policyPath: string;
-	private readonly allowedScopes: readonly MemoryScope[];
+	private readonly allowedScopes: readonly MemoryScope[] | (() => readonly MemoryScope[]);
 
-	constructor(options: { readonly memoryDirectory: string; readonly allowedScopes: readonly MemoryScope[] }) {
+	constructor(options: {
+		readonly memoryDirectory: string;
+		readonly allowedScopes: readonly MemoryScope[] | (() => readonly MemoryScope[]);
+	}) {
+		this.memoryDirectory = options.memoryDirectory;
 		this.databasePath = join(options.memoryDirectory, "memory.sqlite");
 		this.policyPath = join(options.memoryDirectory, POLICY_FILE);
 		this.allowedScopes = options.allowedScopes;
 	}
 
-	private async withStore<T>(action: (store: SqliteMemoryWorkerStore) => Promise<T>): Promise<T> {
-		const store = await SqliteMemoryWorkerStore.open({
+	private resolveAllowedScopes(): readonly MemoryScope[] {
+		return typeof this.allowedScopes === "function" ? this.allowedScopes() : this.allowedScopes;
+	}
+
+	private ensureMemoryDirectory(): void {
+		mkdirSync(this.memoryDirectory, { recursive: true });
+	}
+
+	private async withStore<T>(
+		allowedScopes: readonly MemoryScope[],
+		action: (store: SqliteMemoryWorkerStore) => Promise<T>,
+	): Promise<T> {
+		this.ensureMemoryDirectory();
+		const lease = await acquireMemoryStoreLease({
 			databasePath: this.databasePath,
-			allowedScopes: this.allowedScopes,
+			allowedScopes,
+			owner: "desktop-memory-control",
 		});
 		try {
-			return await action(store);
+			return await action(lease.store);
 		} finally {
-			await store.close();
+			await lease.release();
 		}
 	}
 
@@ -60,9 +79,10 @@ export class MemoryControlService {
 		const page = Math.max(1, Number.isInteger(request.page) ? (request.page ?? 1) : 1);
 		const pageSize = Math.min(50, Math.max(1, Number.isInteger(request.pageSize) ? (request.pageSize ?? 20) : 20));
 		const scopeFilter = request.scope ?? "all";
-		return this.withStore(async (store) => {
+		const allowedScopes = this.resolveAllowedScopes();
+		return this.withStore(allowedScopes, async (store) => {
 			const items: MemoryListItem[] = [];
-			for (const scope of this.allowedScopes) {
+			for (const scope of allowedScopes) {
 				if (scopeFilter !== "all" && scope.name !== scopeFilter) continue;
 				const revisions = await store.read(scope, { asOf: new Date().toISOString() });
 				for (const revision of revisions) {
@@ -97,11 +117,13 @@ export class MemoryControlService {
 		}
 		const limit = Math.min(20, Math.max(1, request.limit ?? 10));
 		const scopeFilter = request.scope ?? "all";
+		const allowedScopes = this.resolveAllowedScopes();
+		this.ensureMemoryDirectory();
 		const index = await LexicalMemoryIndex.open({ databasePath: this.databasePath });
 		try {
 			const items: MemoryListItem[] = [];
 			let degraded = false;
-			for (const scope of this.allowedScopes) {
+			for (const scope of allowedScopes) {
 				if (scopeFilter !== "all" && scope.name !== scopeFilter) continue;
 				const result = index.search(scope, query, { asOf: new Date().toISOString() }, limit);
 				degraded = degraded || result.degraded;
@@ -126,8 +148,9 @@ export class MemoryControlService {
 	}
 
 	async detail(request: MemoryDetailRequest): Promise<MemoryDetailResult> {
-		return this.withStore(async (store) => {
-			for (const scope of this.allowedScopes) {
+		const allowedScopes = this.resolveAllowedScopes();
+		return this.withStore(allowedScopes, async (store) => {
+			for (const scope of allowedScopes) {
 				const revisions = await store.listRevisions(request.memoryId, scope);
 				if (revisions.length === 0) continue;
 				const sources = await store.listSources(request.memoryId, scope);
@@ -149,8 +172,9 @@ export class MemoryControlService {
 	}
 
 	async correct(request: MemoryCorrectRequest): Promise<MemoryCorrectResult> {
-		return this.withStore(async (store) => {
-			for (const scope of this.allowedScopes) {
+		const allowedScopes = this.resolveAllowedScopes();
+		return this.withStore(allowedScopes, async (store) => {
+			for (const scope of allowedScopes) {
 				const revisions = await store.listRevisions(request.memoryId, scope);
 				if (revisions.length === 0) continue;
 				const result = await store.write(scope, {
@@ -167,8 +191,9 @@ export class MemoryControlService {
 
 	async forget(request: MemoryForgetRequest): Promise<MemoryForgetResult> {
 		// BUG-0147/R2：先验证目标真实归属——跨 scope/不存在的记忆拒绝遗忘。
-		await this.withStore(async (store) => {
-			for (const scope of this.allowedScopes) {
+		const allowedScopes = this.resolveAllowedScopes();
+		await this.withStore(allowedScopes, async (store) => {
+			for (const scope of allowedScopes) {
 				const revisions = await store.listRevisions(request.memoryId, scope);
 				if (revisions.length > 0) return;
 			}
@@ -204,24 +229,23 @@ export class MemoryControlService {
 			...(state.dailyRequestLimit === undefined ? {} : { dailyRequestLimit: state.dailyRequestLimit }),
 		};
 		const temporaryPath = `${this.policyPath}.tmp`;
-		mkdirSync(join(this.policyPath, ".."), { recursive: true });
+		this.ensureMemoryDirectory();
 		writeFileSync(temporaryPath, `${JSON.stringify(payload, null, "\t")}\n`, "utf8");
 		renameSync(temporaryPath, this.policyPath);
 		return payload;
 	}
 
 	scopeNames(): readonly string[] {
-		return this.allowedScopes.map((scope) => scope.name);
+		return this.resolveAllowedScopes().map((scope) => scope.name);
 	}
 }
 
-export function createDefaultMemoryControlService(agentDir: string): MemoryControlService {
-	const memoryDirectory = join(agentDir, "memory", "profile-default");
+function loadDefaultMemoryScopes(memoryDirectory: string): MemoryScope[] {
 	const registry = loadMemoryIdentityRegistry({
 		filePath: join(memoryDirectory, "identity-registry.json"),
 		principal: { principalId: "desktop-profile-default" },
 	});
-	const scopes: MemoryScope[] = [
+	return [
 		{ name: "user", identity: { principalId: registry.principal.principalId } },
 		...registry.projects.map((project) => ({
 			name: "project" as const,
@@ -231,5 +255,12 @@ export function createDefaultMemoryControlService(agentDir: string): MemoryContr
 			},
 		})),
 	];
-	return new MemoryControlService({ memoryDirectory, allowedScopes: scopes });
+}
+
+export function createDefaultMemoryControlService(agentDir: string): MemoryControlService {
+	const memoryDirectory = join(agentDir, "memory", "profile-default");
+	return new MemoryControlService({
+		memoryDirectory,
+		allowedScopes: () => loadDefaultMemoryScopes(memoryDirectory),
+	});
 }

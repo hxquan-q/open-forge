@@ -8,7 +8,7 @@ source: user-request-2026-11-16
 created: 2026-11-16
 updated: 2026-12-01
 related_plan: []
-related_tasks: [TASK-0486, TASK-0567]
+related_tasks: [TASK-0486, TASK-0629]
 related_issues: []
 related_bugs: []
 ---
@@ -66,7 +66,7 @@ worker/主控的判定：`lifecycle` 标记（常驻 `resident` / 一次性 `one
 
 ## 2026-12-01 后续手册维护
 
-用户确认 AP 可由已指定 Agent/团队的会话及成员任务按需参考，但不覆盖自身工作流、职责和明确约束；默认 Code 会话的自动路由保留。此项由 [TASK-0567](../tasks/TASK-0567-ap-skill-team-scope.md) 单独维护三份 AP 手册与技能说明，不修改本需求 P2 的生命周期、委任或宿主运行代码；上文「不动 ap-*」是原 P2 软件切片边界。
+用户确认 AP 可由已指定 Agent/团队的会话及成员任务按需参考，但不覆盖自身工作流、职责和明确约束；默认 Code 会话的自动路由保留。此项由 [TASK-0629](../tasks/TASK-0629-ap-skill-team-scope.md) 单独维护三份 AP 手册与技能说明，不修改本需求 P2 的生命周期、委任或宿主运行代码；上文「不动 ap-*」是原 P2 软件切片边界。
 
 ## 风险与失效条件
 

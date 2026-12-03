@@ -42,8 +42,8 @@ export interface CommandMenuViewProps {
 	readonly onNewSession?: () => void;
 	/** 新建会话的生效快捷键，显示在按钮里。 */
 	readonly newSessionShortcut?: string;
-	/** 结果集因击键刚变化：抑制选中指示条的位移动画。 */
-	readonly suppressSelectionAnimation: boolean;
+	/** 给了就在「新会话」同一组里追加「全部已读」；宿主只在有跑完未看的会话时传。 */
+	readonly onMarkAllRead?: () => void;
 	readonly inputRef?: RefObject<HTMLInputElement | null>;
 	readonly onQueryChange: (value: string) => void;
 	readonly onHoverItem: (id: string) => void;
@@ -60,7 +60,7 @@ export function CommandMenuView({
 	toggleShortcut,
 	onNewSession,
 	newSessionShortcut,
-	suppressSelectionAnimation,
+	onMarkAllRead,
 	inputRef,
 	onQueryChange,
 	onHoverItem,
@@ -148,7 +148,6 @@ export function CommandMenuView({
 								key={item.id}
 								item={item}
 								active={item.id === selectedId}
-								suppressSelectionAnimation={suppressSelectionAnimation}
 								onActivate={onActivateItem}
 								onHover={handleHoverItem}
 								registerRef={registerRef}
@@ -188,19 +187,30 @@ export function CommandMenuView({
 			<div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex items-center justify-between gap-2">
 				{onNewSession ? (
 					// 只有图标的圆形按钮：胶囊里单个纯图标项正好是一颗与右侧按钮组等高的圆。
+					// 有跑完未看的会话时同组追加「全部已读」，胶囊随之拉长，不另起一组。
 					<ButtonGroup className={COMMAND_MENU_FLOATING_GROUP_CLASS}>
 						<ButtonGroupItem
+							data-command-menu-footer-action="true"
 							onClick={onNewSession}
 							aria-label={labels.newSession}
 							title={newSessionShortcut ? `${labels.newSession} (${formatKbdTitle(newSessionShortcut)})` : labels.newSession}
 							icon={<span aria-hidden="true" className="icon-[solar--pen-new-square-linear] size-4" />}
 						/>
+						{onMarkAllRead && labels.markAllRead ? (
+							<ButtonGroupItem
+								data-command-menu-footer-action="true"
+								onClick={onMarkAllRead}
+								icon={<span aria-hidden="true" className="icon-[solar--check-read-linear] size-4" />}
+								label={labels.markAllRead}
+							/>
+						) : null}
 					</ButtonGroup>
 				) : (
 					<span />
 				)}
 				<ButtonGroup className={COMMAND_MENU_FLOATING_GROUP_CLASS} aria-label={labels.actionsLabel}>
 					<ButtonGroupItem
+						data-command-menu-footer-action="true"
 						disabled={!selectedId}
 						onClick={() => {
 							if (selectedId) onActivateItem(selectedId);
@@ -213,6 +223,7 @@ export function CommandMenuView({
 						}
 					/>
 					<ButtonGroupItem
+						data-command-menu-footer-action="true"
 						onClick={onClose}
 						label={
 							<span className="inline-flex items-center gap-2">

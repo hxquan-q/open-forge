@@ -357,7 +357,15 @@ describe("ssh2 传输：连接建立", () => {
 	it("握手预算取调用方 deadline：交互提示不被 ConnectTimeout 掐断（BUG-0057）", async () => {
 		const client = new FakeClient();
 		const { runner } = runnerWith([client]);
-		const pending = runner.run({ argv: argv("id"), timeoutMs: 240_000 });
+		// remainingMs 在 runner.run 的同步窗口内计算；固定这一小段时钟，避免 1ms wall-clock 递进造成误红。
+		const pending = (() => {
+			const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+			try {
+				return runner.run({ argv: argv("id"), timeoutMs: 240_000 });
+			} finally {
+				nowSpy.mockRestore();
+			}
+		})();
 		await vi.waitFor(() => expect(client.lastChannel()).toBeDefined());
 		// argv 里 ConnectTimeout=15；新主机的指纹确认、KI 提示都在握手内等用户输入，
 		// 预算必须来自调用方 deadline（首命令 4 分钟），不能是 15 秒。

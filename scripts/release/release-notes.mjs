@@ -129,6 +129,17 @@ export function releaseNotesVersions(root = repositoryRoot) {
 		.sort();
 }
 
+/** 已有碎片目录的版本号；未来版本的暂存碎片也应纳入格式校验。 */
+function fragmentVersions(root = repositoryRoot) {
+	const dir = join(root, RELEASE_NOTES_DIR, "fragments");
+	if (!existsSync(dir)) return [];
+	return readdirSync(dir, { withFileTypes: true })
+		.filter((entry) => entry.isDirectory())
+		.map((entry) => /^v(\d+\.\d+\.\d+)$/.exec(entry.name)?.[1])
+		.filter((version) => version !== undefined)
+		.sort();
+}
+
 /** 某版本已有的碎片路径，按文件名排序，保证汇编顺序稳定。 */
 export function listFragmentPaths(version, root = repositoryRoot) {
 	const dir = join(root, fragmentsDir(version));
@@ -226,9 +237,9 @@ export function assembleReleaseNotes({ version, notes, fragments }) {
 	return `${lines.join("\n")}\n`;
 }
 
-function gitOutput(args) {
+function gitOutput(args, cwd = repositoryRoot) {
 	try {
-		return execFileSync("git", args, { cwd: repositoryRoot, encoding: "utf8" });
+		return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 	} catch {
 		return undefined;
 	}
@@ -265,7 +276,7 @@ export function collectReleaseNotesProblems(version, root = repositoryRoot) {
 	const problems = [];
 	const path = releaseNotesPath(version);
 	const notes = readFileSync(join(root, path), "utf8");
-	const tagOutput = gitOutput(["tag", "--list", `v${version}`]);
+	const tagOutput = gitOutput(["tag", "--list", `v${version}`], root);
 	const hasTag = tagOutput === undefined ? undefined : tagOutput.trim().length > 0;
 	problems.push(...releaseNotesStateProblems({ version, notes, hasTag }));
 
@@ -273,7 +284,7 @@ export function collectReleaseNotesProblems(version, root = repositoryRoot) {
 	if (manifestVersionProblem) problems.push(manifestVersionProblem);
 
 	if (hasTag === true) {
-		const tagged = gitOutput(["show", `v${version}:${path}`]);
+		const tagged = gitOutput(["show", `v${version}:${path}`], root);
 		if (tagged !== undefined && normalizeEol(tagged) !== normalizeEol(notes)) {
 			problems.push(`v${version} 已发布，说明文件不得再修改（与 tag 处内容不一致）；发现写错请另起一条修订说明`);
 		}
@@ -285,6 +296,12 @@ export function collectReleaseNotesProblems(version, root = repositoryRoot) {
 	}));
 	for (const fragment of fragments) {
 		problems.push(...fragmentProblems(fragment));
+	}
+	for (const fragmentVersion of fragmentVersions(root)) {
+		if (fragmentVersion === version) continue;
+		for (const fragmentPath of listFragmentPaths(fragmentVersion, root)) {
+			problems.push(...fragmentProblems({ path: fragmentPath, content: readFileSync(join(root, fragmentPath), "utf8") }));
+		}
 	}
 
 	// 内容层校验：允许小节之外的标题、小节外条目、占位记号判负；

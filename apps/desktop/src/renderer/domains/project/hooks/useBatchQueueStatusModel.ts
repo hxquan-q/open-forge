@@ -1,20 +1,22 @@
 // Modified by The Open Forge contributors.
+import { computeCounts, relativeTime, statusLabel } from "@shared/lib/batch-task-list";
 import type { BatchProject } from "@shared/store/atoms";
 import { batchQueuedTaskIdsAtom, confirmDialogAtom, openSessionFnRef } from "@shared/store/atoms";
 import type { BatchQueueStatusViewProps, BatchQueueTaskItemView } from "@vetta-org/theme-ui/project";
+import type { TFunction } from "i18next";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { useBatchTasks } from "../../batch-tasks/hooks/useBatchTasks";
-import { computeCounts, relativeTime, statusLabel } from "../../batch-tasks/utils/batchTaskListData";
 
 function truncateError(error: string, maxLength: number = 60): string {
 	if (error.length <= maxLength) return error;
 	return `${error.slice(0, maxLength)}...`;
 }
 
-export function useBatchQueueStatusModel(project: BatchProject): BatchQueueStatusViewProps {
-	const { t } = useTranslation("batch-tasks");
+export function useBatchQueueStatusModel(
+	project: BatchProject,
+	t: TFunction<"batch-tasks">,
+): BatchQueueStatusViewProps {
 	const setConfirm = useSetAtom(confirmDialogAtom);
 	const { runTask, retryTask, stopTask, batchStart, batchStop, batchReset } = useBatchTasks();
 	const [searchQuery, setSearchQuery] = useState("");

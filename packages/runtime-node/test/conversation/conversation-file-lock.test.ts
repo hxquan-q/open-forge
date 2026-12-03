@@ -1,9 +1,8 @@
 // Copyright The Open Forge contributors.
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	acquireConversationFileLock,
 	conversationFileLockRetryDelayMs,
@@ -55,23 +54,40 @@ describe("acquireConversationFileLock", () => {
 		).rejects.toThrow(/lock held by another process/);
 	});
 
-	it("持锁超 staleMs 时心跳刷新 mtime，竞争者不判 stale 抢删", async () => {
-		const release = await acquireConversationFileLock(lockPath, "s-4", { heartbeatMs: 15 });
-		// 让心跳至少跑两轮，把 mtime 推到 staleMs 窗口内的新鲜值。
-		await delay(80);
-		const contender = acquireConversationFileLock(lockPath, "s-4", {
-			retryCount: 4,
-			retryDelayMs: 10,
-			maxRetryDelayMs: 10,
-			staleMs: 50,
-		});
-		// 竞争者 stale 阈值 50ms：若无心跳，锁文件 mtime 早已 >50ms 会被抢删；
-		// 有心跳它只能重试到超时。锁文件在竞争期间始终属于持有者。
-		await expect(contender).rejects.toThrow(/Timed out acquiring conversation file lock/);
-		const content = await readFile(lockPath, "utf8");
-		expect(content.split("\n")[0].length).toBeGreaterThan(0);
-		await release();
+	it("心跳刷新持锁文件 mtime", async () => {
+		const release = await acquireConversationFileLock(lockPath, "s-4", { heartbeatMs: 10 });
+		try {
+			const initialMtimeMs = (await stat(lockPath)).mtimeMs;
+
+			// 初始 mtime 来自创建锁文件；只有心跳再次 utimes 后才应看到它变大。
+			// 这样不需要和心跳抢老去时间戳，也不把竞争者成败绑定到压缩调度窗口。
+			await vi.waitFor(
+				async () => {
+					expect((await stat(lockPath)).mtimeMs).toBeGreaterThan(initialMtimeMs);
+				},
+				{ timeout: 5_000, interval: 10 },
+			);
+		} finally {
+			await release();
+		}
 		await expect(stat(lockPath)).rejects.toMatchObject({ code: "ENOENT" });
+	});
+
+	it("mtime 超过 staleMs 的残留锁会被竞争者回收", async () => {
+		await writeFile(lockPath, "stale-token\n999999\n2020-01-01T00:00:00.000Z", "utf8");
+		const oldTime = new Date(Date.now() - 10_000);
+		await utimes(lockPath, oldTime, oldTime);
+
+		const release = await acquireConversationFileLock(lockPath, "s-stale", {
+			retryCount: 3,
+			retryDelayMs: 5,
+			maxRetryDelayMs: 5,
+			staleMs: 50,
+			heartbeatMs: 60_000,
+		});
+		const content = await readFile(lockPath, "utf8");
+		expect(content.split("\n")[0]).not.toBe("stale-token");
+		await release();
 	});
 
 	it("竞争者超时后持有者仍正常释放自己的锁", async () => {

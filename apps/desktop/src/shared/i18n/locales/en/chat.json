@@ -33,7 +33,10 @@
 			"durationHour": "{{hr}}h {{min}}m",
 			"empty": "No background tasks",
 			"clearFinished": "Clear finished ({{count}})",
-			"stop": "Stop"
+			"stop": "Stop",
+			"statusExited": "Exited",
+			"detachedBadge": "Detached",
+			"detachedHint": "Processes still running after their command finished (process group {{processGroupId}}). Vetta does not stop them when it quits, but processes still writing to the terminal may exit when that connection closes. Come back to this conversation to stop them."
 		},
 		"mcpTasks": {
 			"statusWorking": "Working",

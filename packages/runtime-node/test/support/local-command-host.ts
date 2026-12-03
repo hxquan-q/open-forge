@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -6,6 +7,7 @@ import type {
 	ForegroundCommandOperations,
 	SpawnBackgroundCommandProcessOptions,
 } from "../../src/coding/index.js";
+import { StreamingCommandOutputDecoder } from "../../src/coding/shared/text-decoding.js";
 
 export function createTestForegroundCommandHost(cwd: string) {
 	return {
@@ -79,14 +81,18 @@ function spawnBackgroundCommand(options: SpawnBackgroundCommandProcessOptions) {
 		shell: true,
 		windowsHide: true,
 	});
-	const decoder = new TextDecoder();
+	const decoder = new StreamingCommandOutputDecoder();
 	const onData = (data: Buffer) => {
-		const text = decoder.decode(data, { stream: true }).replaceAll("\r", "");
+		const text = decoder.decode(data).replaceAll("\r", "");
 		if (text) options.onOutput(text);
 	};
 	child.stdout?.on("data", onData);
 	child.stderr?.on("data", onData);
-	child.once("close", (exitCode) => options.onExit(exitCode ?? undefined));
+	child.once("close", (exitCode) => {
+		const trailing = decoder.end().replaceAll("\r", "");
+		if (trailing) options.onOutput(trailing);
+		options.onExit(exitCode ?? undefined);
+	});
 	child.once("error", options.onError);
 	return { stop: () => stopProcessTree(child) };
 }

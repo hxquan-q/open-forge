@@ -45,7 +45,7 @@ export interface BatchQueueStatusViewProps {
 	isBatchActive: boolean;
 	labels: BatchQueueStatusViewLabels;
 	neverExecuted: number;
-	paused: number;
+	paused?: number;
 	onBatchReset: () => void;
 	onBatchStart: () => void;
 	onBatchStop: () => void;
@@ -68,7 +68,7 @@ export function BatchQueueStatusView({
 	isBatchActive,
 	labels,
 	neverExecuted,
-	paused,
+	paused = 0,
 	onBatchReset,
 	onBatchStart,
 	onBatchStop,

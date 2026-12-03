@@ -1017,6 +1017,7 @@
 		"loading": "正在搜索会话",
 		"title": "命令面板",
 		"actionsLabel": "操作",
+		"markAllRead": "全部已读",
 		"newSession": "新会话",
 		"hintSelect": "↵ 打开",
 		"hintClose": "esc 关闭",
@@ -1024,6 +1025,7 @@
 		"sessionUnavailable": "当前无法打开这个会话",
 		"searchMarketplace": "在能力市场中搜索",
 		"trigger": "搜索",
+		"triggerActiveSummary": "进行中会话：{{count}}",
 		"groups": {
 			"activeSessions": "进行中",
 			"recentSessions": "最近打开",

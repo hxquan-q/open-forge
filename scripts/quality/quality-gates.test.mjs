@@ -456,7 +456,7 @@ describe("CI unit test coverage", () => {
 		const installAction = readFileSync(join(repoRoot, ".github/actions/install-bun-dependencies/action.yml"), "utf8");
 		expect(installAction).not.toContain("node_modules");
 		expect(installAction).toContain("~/.bun/install/cache");
-		expect(installAction).toContain("bun-downloads-v1-");
+		expect(installAction).toContain("bun-downloads-v2-");
 		expect(installAction).toContain("hashFiles('bun.lock', 'package.json')");
 		expect(installAction).not.toContain("restore-keys");
 	});

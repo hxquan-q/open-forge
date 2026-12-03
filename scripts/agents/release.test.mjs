@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, expect, it, vi } from "vitest";
 import { digest } from "./contracts.mjs";
 import { git, snapshot } from "./git.mjs";
 import {
@@ -22,6 +22,17 @@ import { cleanupSubject, recoverCleanup, trustedServices, verifyServiceProof } f
 import { createStore } from "./store.mjs";
 
 vi.setConfig({ testTimeout: 20_000 });
+
+// 发布器故意校验 effective origin URL；宿主机 credential proxy 的 insteadOf 不能污染临时仓库。
+const gitConfigRoot = mkdtempSync(join(tmpdir(), "forge-release-gitconfig-"));
+const emptyGitConfig = join(gitConfigRoot, "gitconfig");
+writeFileSync(emptyGitConfig, "");
+vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+vi.stubEnv("GIT_CONFIG_GLOBAL", emptyGitConfig);
+afterAll(() => {
+	rmSync(gitConfigRoot, { recursive: true, force: true });
+	vi.unstubAllEnvs();
+});
 
 const roots = [];
 function fixture({ loseResponse = false } = {}) {
@@ -165,6 +176,17 @@ function fixture({ loseResponse = false } = {}) {
 }
 afterEach(() => {
 	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+it("keeps release fixtures isolated from host URL rewrites", () => {
+	expect(process.env.GIT_CONFIG_NOSYSTEM).toBe("1");
+	const isolatedConfig = process.env.GIT_CONFIG_GLOBAL;
+	expect(isolatedConfig).toBe(emptyGitConfig);
+	expect(readFileSync(emptyGitConfig, "utf8")).toBe("");
+	const context = fixture();
+	const expected = "https://github.com/hxquan-q/open-forge.git";
+	expect(git(context.repo, ["config", "--get", "remote.origin.url"])).toBe(expected);
+	expect(git(context.repo, ["remote", "get-url", "origin"])).toBe(expected);
 });
 
 it("publishes once only after CI and artifact proofs, then holds, advances and confirms a remote pause", async () => {

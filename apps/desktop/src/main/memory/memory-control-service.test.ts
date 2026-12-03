@@ -1,11 +1,11 @@
 // Modified by The Open Forge contributors.
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FIXTURE_PROJECT_SCOPE, FIXTURE_USER_SCOPE } from "@vetta/runtime-memory/fixtures";
 import { SqliteMemoryWorkerStore } from "@vetta/runtime-node/memory";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { MemoryControlService } from "./memory-control-service.js";
+import { createDefaultMemoryControlService, MemoryControlService } from "./memory-control-service.js";
 
 /**
  * TASK-0376 控制面服务合同（真实存储）：分页/搜索/详情/更正（expectedRevision）
@@ -40,6 +40,47 @@ afterEach(async () => {
 });
 
 describe("记忆控制面服务", () => {
+	it("默认服务延迟读取身份注册表，缺失注册表不阻断 scopeNames", () => {
+		const agentDir = join(workDir, "agent-missing-registry");
+		const service = createDefaultMemoryControlService(agentDir);
+		expect(service.scopeNames()).toEqual(["user"]);
+		expect(existsSync(join(agentDir, "memory", "profile-default"))).toBe(false);
+	});
+
+	it("默认服务构造不读取注册表，损坏注册表只在记忆操作时显式报错", async () => {
+		const agentDir = join(workDir, "agent-corrupt-registry");
+		const memoryDirectory = join(agentDir, "memory", "profile-default");
+		mkdirSync(memoryDirectory, { recursive: true });
+		writeFileSync(join(memoryDirectory, "identity-registry.json"), "not json at all", "utf8");
+		const service = createDefaultMemoryControlService(agentDir);
+		await expect(service.list({ scope: "user" })).rejects.toThrow(/损坏/);
+	});
+
+	it("记忆目录不存在时列表自愈创建空库，构造不阻断启动", async () => {
+		const memoryDirectory = join(workDir, "missing", "profile-default");
+		const missingService = new MemoryControlService({
+			memoryDirectory,
+			allowedScopes: [FIXTURE_USER_SCOPE],
+		});
+		expect(existsSync(memoryDirectory)).toBe(false);
+		const result = await missingService.list({ scope: "user" });
+		expect(result.items).toEqual([]);
+		expect(result.hasMore).toBe(false);
+		expect(existsSync(memoryDirectory)).toBe(true);
+	});
+
+	it("并发首次列表共享同一数据库连接，不触发 database is locked", async () => {
+		const concurrentService = new MemoryControlService({
+			memoryDirectory: join(workDir, "concurrent-control"),
+			allowedScopes: [FIXTURE_USER_SCOPE],
+		});
+		const results = await Promise.all([
+			concurrentService.list({ scope: "user" }),
+			concurrentService.list({ scope: "user" }),
+		]);
+		expect(results.map((result) => result.items)).toEqual([[], []]);
+	});
+
 	it("分页列表：按 recordedAt 倒序、scope 过滤与 hasMore", async () => {
 		for (let i = 0; i < 5; i += 1) {
 			await seed.write(FIXTURE_PROJECT_SCOPE, {

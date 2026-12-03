@@ -8,7 +8,7 @@ source: user-request（2026-11-06 AIMES CustomDev 五角色 Agent Team 改造合
 created: 2026-11-06
 updated: 2026-12-01
 related_plan: []
-related_tasks: [TASK-0480, TASK-0561, TASK-0562, TASK-0563, TASK-0564, TASK-0565]
+related_tasks: [TASK-0480, TASK-0623, TASK-0624, TASK-0625, TASK-0626, TASK-0627]
 ---
 <!-- Copyright The Open Forge contributors. -->
 

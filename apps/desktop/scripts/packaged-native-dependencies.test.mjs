@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveMainBundleExternals, resolvePackagedNativeDependencies } from "./packaged-native-dependencies.mjs";
@@ -49,6 +50,14 @@ test("stages the node-pty wrapper everywhere and only matching-OS binary package
 		for (const dep of all.filter((name) => !expected.includes(name))) {
 			assert.ok(!result.optional.includes(dep), `${platform} 产物带上了别的系统的 ${dep}`);
 		}
+	}
+});
+
+test("stages better-sqlite3 on every platform with its native binding unpacked", () => {
+	for (const platform of ["darwin", "win32", "linux"]) {
+		const result = resolvePackagedNativeDependencies(new Set([platform]));
+		assert.ok(result.required.includes("better-sqlite3"), `${platform} 产物缺少 better-sqlite3`);
+		assert.ok(result.asarUnpack.includes("node_modules/better-sqlite3/**/*"), `${platform} 产物没有 unpack better-sqlite3`);
 	}
 });
 

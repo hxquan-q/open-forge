@@ -78,7 +78,7 @@ describe("ButtonGroup", () => {
 		const rim = groups[0]?.className ?? "";
 		expect(rim).toContain("shadow-none");
 		expect(rim).not.toContain("inset_0_1px_0_rgb(255_255_255/0.85)");
-		expect(rim).toContain("dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.22)");
+		expect(rim).toContain("dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12)");
 		expect(rim).toContain("0_8px_32px_rgb(0_0_0/0.18)");
 		expect(rim).not.toContain("ring-foreground/10");
 		expect(groups[0]?.className).toContain("rounded-full");
@@ -98,5 +98,17 @@ describe("ButtonGroup", () => {
 		expect(className).toContain("before:absolute");
 		expect(className).not.toContain("not-first:before:absolute");
 		expect(className).toContain("first:before:hidden");
+	});
+
+	test("hovered item hides its own divider and its right neighbour's, same as active", async () => {
+		await mount(
+			<ButtonGroup>
+				<ButtonGroupItem title="a" />
+				<ButtonGroupItem title="b" />
+			</ButtonGroup>,
+		);
+		const className = document.querySelector("button")?.className ?? "";
+		expect(className).toContain("hover:before:opacity-0");
+		expect(className).toContain("[@media(hover:hover)]:[:hover+&]:before:opacity-0");
 	});
 });
