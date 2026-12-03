@@ -152,6 +152,25 @@ describe("AIMES form demo preset", () => {
 		expect(prototype).toContain("dev 不存在时报告阻塞");
 	});
 
+	it("restricts developer self-review to static inspection with git writes owned by the deployer", async () => {
+		const prototype = await prompt("prototype");
+		expect(prototype).toContain("只做静态代码自审");
+		expect(prototype).toContain("不执行构建");
+		expect(prototype).toContain("不启动预览");
+		expect(prototype).toContain("不发起 HTTP 请求");
+		expect(prototype).toContain("只读查询基础资料");
+		expect(prototype).toContain("不提交、不推送");
+		const lead = await prompt("demo");
+		expect(lead).toContain("提交、推送私有分支、合并与 `dev` 回写一律归部署成员");
+		expect(lead).toContain("不把本地提交列为开发交付或完成标准");
+		expect(lead).toContain("授权只转述用户明确答复的内容");
+		expect(lead).toContain("项目配置中已有的部署参考值");
+		const deployer = await prompt("deployer");
+		expect(deployer).toContain("构建成功后的动作只有三件：回写 dev、核对推送回执、按模板填卡");
+		expect(deployer).toContain("不统计包体或体积");
+		expect(await memberGuide("deployer")).toContain("不以未实测为由标缺失");
+	});
+
 	it("passes source evidence and one usable field contract to prototype without requiring database introspection", async () => {
 		const requirements = await prompt("requirements");
 		expect(requirements).toContain("有实体表单附件时");
@@ -297,7 +316,7 @@ describe("AIMES form demo preset", () => {
 		const deployer = await prompt("deployer");
 		expect(deployer).toContain("合并无冲突就直接构建");
 		expect(deployer).toContain("仅在合并出现实际冲突时");
-		expect(deployer).toContain("构建成功后不再追加测试、静态检测或制品复验");
+		expect(deployer).toContain("不以任何形式追加制品复验");
 		const workflow = await read("../agent/workflows/demo.md");
 		expect(workflow).toContain("回写 dev 成功后出部署指导");
 		expect(await memberGuide("deployer")).toContain("交付物只有本卡");
