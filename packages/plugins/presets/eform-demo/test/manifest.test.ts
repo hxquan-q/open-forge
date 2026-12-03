@@ -152,12 +152,11 @@ describe("AIMES form demo preset", () => {
 		expect(prototype).toContain("dev 不存在时报告阻塞");
 	});
 
-	it("restricts developer self-review to static inspection with git writes owned by the deployer", async () => {
+	it("anchors developer self-review on static inspection as the deliverable", async () => {
 		const prototype = await prompt("prototype");
-		expect(prototype).toContain("只做静态代码自审");
-		expect(prototype).toContain("不执行构建");
-		expect(prototype).toContain("不启动预览");
-		expect(prototype).toContain("不发起 HTTP 请求");
+		expect(prototype).toContain("静态代码审视");
+		expect(prototype).toContain("审视的全部内容就是「读」与「结论」");
+		expect(prototype).toContain("你的交付物是一份审视报告");
 		expect(prototype).toContain("只读查询基础资料");
 		expect(prototype).toContain("不提交、不推送");
 		const lead = await prompt("demo");
