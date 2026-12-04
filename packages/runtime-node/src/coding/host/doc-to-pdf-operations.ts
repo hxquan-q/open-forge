@@ -1,5 +1,6 @@
+// Modified by The Open Forge contributors.
 import { constants } from "node:fs";
-import { access } from "node:fs/promises";
+import { access, stat } from "node:fs/promises";
 import nodePath from "node:path";
 import type { CommandProcessPort, DesktopCommandResult } from "../shared/desktop-command.js";
 import type { DocToPdfDetectedBackend, DocToPdfOperations } from "../tools/doc-to-pdf/doc-to-pdf-tool.js";
@@ -11,7 +12,10 @@ const PROCESS_MAX_BUFFER_BYTES = 1024 * 1024;
 export interface NodeDocToPdfOperationsOptions {
 	readonly platform?: NodeJS.Platform;
 	readonly commandProcess?: CommandProcessPort;
+	/** `detect` 用：后端安装探测（macOS 应用包等）。 */
 	readonly fileExists?: (filePath: string) => Promise<boolean>;
+	/** 产物校验用：返回 `undefined` 表示文件不存在或不可读。 */
+	readonly fileStat?: (filePath: string) => Promise<{ readonly sizeBytes: number } | undefined>;
 }
 
 /** Microsoft Office/WPS 的本地宿主操作；Runtime Tool 只消费 DocToPdfOperations。 */
@@ -19,10 +23,11 @@ export function createNodeDocToPdfOperations(options: NodeDocToPdfOperationsOpti
 	const platform = options.platform ?? process.platform;
 	const commandProcess = options.commandProcess ?? createNodeCommandProcessHost();
 	const exists = options.fileExists ?? defaultFileExists;
+	const fileStat = options.fileStat ?? defaultFileStat;
 	return {
 		detect: () => detectBackend(platform, commandProcess, exists),
 		convert: (inputPath, outputPath, backend) =>
-			convertDocument(platform, commandProcess, inputPath, outputPath, backend),
+			convertDocument(platform, commandProcess, inputPath, outputPath, backend, exists, fileStat),
 	};
 }
 
@@ -43,6 +48,8 @@ async function detectBackend(
 	if (platform === "win32") {
 		if (
 			await commandSucceeds(commandProcess, "powershell", [
+				"-NoProfile",
+				"-NonInteractive",
 				"-Command",
 				"Get-ItemProperty HKLM:\\SOFTWARE\\Microsoft\\Office\\*\\Word -ErrorAction Stop",
 			])
@@ -54,6 +61,8 @@ async function detectBackend(
 		}
 		if (
 			await commandSucceeds(commandProcess, "powershell", [
+				"-NoProfile",
+				"-NonInteractive",
 				"-Command",
 				"Get-ItemProperty HKLM:\\SOFTWARE\\Kingsoft\\Office -ErrorAction Stop",
 			])
@@ -71,13 +80,17 @@ async function detectBackend(
 	return null;
 }
 
-async function convertDocument(
+interface ConversionCommand {
+	readonly executable: string;
+	readonly args: readonly string[];
+}
+
+function buildConversionCommand(
 	platform: NodeJS.Platform,
-	commandProcess: CommandProcessPort,
 	inputPath: string,
 	outputPath: string,
 	backend: DocToPdfDetectedBackend,
-): Promise<string> {
+): ConversionCommand {
 	if (backend.type === "msoffice" && platform === "darwin") {
 		const script = `
 tell application "Microsoft Word"
@@ -88,8 +101,7 @@ tell application "Microsoft Word"
 	close theDoc saving no
 	if not wasRunning then quit
 end tell`;
-		await runChecked(commandProcess, "osascript", ["-e", script]);
-		return outputPath;
+		return { executable: "osascript", args: ["-e", script] };
 	}
 	if (backend.type === "msoffice" && platform === "win32") {
 		const script = `
@@ -103,19 +115,13 @@ try {
 	$word.Quit()
 	[System.Runtime.Interopservices.Marshal]::ReleaseComObject($word) | Out-Null
 }`;
-		await runChecked(commandProcess, "powershell", ["-Command", script]);
-		return outputPath;
+		return { executable: "powershell", args: ["-NoProfile", "-NonInteractive", "-Command", script] };
 	}
 	if (backend.type === "wps" && platform === "darwin") {
-		await runChecked(commandProcess, "/Applications/wpsoffice.app/Contents/MacOS/wps", [
-			"--headless",
-			"--convert-to",
-			"pdf",
-			"--outdir",
-			nodePath.dirname(outputPath),
-			inputPath,
-		]);
-		return outputPath;
+		return {
+			executable: "/Applications/wpsoffice.app/Contents/MacOS/wps",
+			args: ["--headless", "--convert-to", "pdf", "--outdir", nodePath.dirname(outputPath), inputPath],
+		};
 	}
 	if (backend.type === "wps" && platform === "win32") {
 		const script = `
@@ -129,23 +135,94 @@ try {
 	$wps.Quit()
 	[System.Runtime.Interopservices.Marshal]::ReleaseComObject($wps) | Out-Null
 }`;
-		await runChecked(commandProcess, "powershell", ["-Command", script]);
-		return outputPath;
+		return { executable: "powershell", args: ["-NoProfile", "-NonInteractive", "-Command", script] };
 	}
 	if (backend.type === "wps" && platform === "linux") {
-		await runChecked(commandProcess, "wps", [
-			"--headless",
-			"--convert-to",
-			"pdf",
-			"--outdir",
-			nodePath.dirname(outputPath),
-			inputPath,
-		]);
-		return outputPath;
+		return {
+			executable: "wps",
+			args: ["--headless", "--convert-to", "pdf", "--outdir", nodePath.dirname(outputPath), inputPath],
+		};
 	}
 	throw new Error(
 		`${backend.type === "msoffice" ? "Microsoft Office" : "WPS Office"} conversion is not supported on ${platform}`,
 	);
+}
+
+/** COM 拉起的 Office 进程独立于 powershell 进程树，进程树终止杀不到它；仅 win32 参与清理。 */
+const WINDOWS_OFFICE_PROCESS_IMAGES: Record<DocToPdfDetectedBackend["type"], string> = {
+	msoffice: "WINWORD.EXE",
+	wps: "wps.exe",
+};
+
+async function convertDocument(
+	platform: NodeJS.Platform,
+	commandProcess: CommandProcessPort,
+	inputPath: string,
+	outputPath: string,
+	backend: DocToPdfDetectedBackend,
+	directoryExists: (filePath: string) => Promise<boolean>,
+	fileStat: (filePath: string) => Promise<{ readonly sizeBytes: number } | undefined>,
+): Promise<string> {
+	const command = buildConversionCommand(platform, inputPath, outputPath, backend);
+	const win32 = platform === "win32";
+	// 探测失败按“用户可能自己开着”处理：宁可不清理，也不误杀用户的 Office 实例。
+	const officeImage = win32 ? WINDOWS_OFFICE_PROCESS_IMAGES[backend.type] : undefined;
+	const preExistingOffice = officeImage ? await isProcessRunning(commandProcess, officeImage) : false;
+	try {
+		await runChecked(commandProcess, command.executable, command.args);
+	} catch (error) {
+		if (officeImage && !preExistingOffice) {
+			await terminateLingeringProcess(commandProcess, officeImage);
+		}
+		throw error;
+	}
+	await ensureOutputArtifact(outputPath, backend.label, directoryExists, fileStat);
+	return outputPath;
+}
+
+async function ensureOutputArtifact(
+	outputPath: string,
+	backendLabel: string,
+	directoryExists: (filePath: string) => Promise<boolean>,
+	fileStat: (filePath: string) => Promise<{ readonly sizeBytes: number } | undefined>,
+): Promise<void> {
+	const artifact = await fileStat(outputPath);
+	if (!artifact) {
+		const directoryReady = await directoryExists(nodePath.dirname(outputPath));
+		throw new Error(
+			`Output PDF was not written by ${backendLabel} even though the conversion command succeeded: ${outputPath}` +
+				`\nOutput directory exists: ${directoryReady ? "yes" : "no"}`,
+		);
+	}
+	if (artifact.sizeBytes <= 0) {
+		throw new Error(`Output PDF written by ${backendLabel} is empty (0 bytes): ${outputPath}`);
+	}
+}
+
+async function isProcessRunning(commandProcess: CommandProcessPort, image: string): Promise<boolean> {
+	try {
+		const result = await runProcess(commandProcess, "tasklist", [
+			"/FI",
+			`IMAGENAME eq ${image}`,
+			"/FO",
+			"CSV",
+			"/NH",
+		]);
+		return result.stdout.toLowerCase().includes(image.toLowerCase());
+	} catch {
+		return true;
+	}
+}
+
+async function terminateLingeringProcess(commandProcess: CommandProcessPort, image: string): Promise<void> {
+	if (!(await isProcessRunning(commandProcess, image))) {
+		return;
+	}
+	try {
+		await runProcess(commandProcess, "taskkill", ["/IM", image, "/F"]);
+	} catch {
+		// 尽力而为：清理失败不应掩盖原始转换错误。
+	}
 }
 
 async function commandSucceeds(
@@ -189,6 +266,18 @@ async function defaultFileExists(filePath: string): Promise<boolean> {
 		return true;
 	} catch {
 		return false;
+	}
+}
+
+async function defaultFileStat(filePath: string): Promise<{ readonly sizeBytes: number } | undefined> {
+	try {
+		const info = await stat(filePath);
+		if (!info.isFile()) {
+			return undefined;
+		}
+		return { sizeBytes: info.size };
+	} catch {
+		return undefined;
 	}
 }
 

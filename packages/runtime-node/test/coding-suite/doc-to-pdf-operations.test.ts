@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { CommandProcessPort, DesktopCommandResult } from "@vetta/runtime-node/coding";
 import { describe, expect, it } from "vitest";
 import { createNodeDocToPdfOperations } from "../../src/coding/host/doc-to-pdf-operations.js";
@@ -30,7 +31,12 @@ describe("Node doc-to-pdf host operations", () => {
 		expect(fixture.calls.map(({ executable, args }) => ({ executable, args }))).toEqual([
 			{
 				executable: "powershell",
-				args: ["-Command", "Get-ItemProperty HKLM:\\SOFTWARE\\Microsoft\\Office\\*\\Word -ErrorAction Stop"],
+				args: [
+					"-NoProfile",
+					"-NonInteractive",
+					"-Command",
+					"Get-ItemProperty HKLM:\\SOFTWARE\\Microsoft\\Office\\*\\Word -ErrorAction Stop",
+				],
 			},
 			{ executable: "which", args: ["winword"] },
 		]);
@@ -41,6 +47,7 @@ describe("Node doc-to-pdf host operations", () => {
 		const operations = createNodeDocToPdfOperations({
 			platform: "linux",
 			commandProcess: fixture.port,
+			fileStat: async (filePath) => (filePath === "/work/output.pdf" ? { sizeBytes: 1024 } : undefined),
 		});
 		const backend = await operations.detect();
 		if (!backend) throw new Error("Expected Linux WPS backend");
@@ -60,6 +67,7 @@ describe("Node doc-to-pdf host operations", () => {
 		const macOperations = createNodeDocToPdfOperations({
 			platform: "darwin",
 			commandProcess: macFixture.port,
+			fileStat: async () => ({ sizeBytes: 1024 }),
 		});
 		await macOperations.convert("/work/input.docx", "/work/output.pdf", {
 			type: "msoffice",
@@ -89,6 +97,171 @@ describe("Node doc-to-pdf host operations", () => {
 		await expect(operations.convert("input.docx", "output.pdf", { type: "wps", label: "WPS" })).rejects.toThrow(
 			"conversion failed",
 		);
+	});
+
+	it("fails when Windows Word COM reports success but the output PDF was never written", async () => {
+		// 复现 BUG-0227：进程退出码 0（旧实现据此返回成功）但文件从未落盘。
+		const fixture = processFixture([
+			result(0), // registry detect
+			result(0), // tasklist probe: no pre-existing WINWORD
+			result(0), // conversion command "succeeds" without writing anything
+		]);
+		const operations = createNodeDocToPdfOperations({
+			platform: "win32",
+			commandProcess: fixture.port,
+			fileStat: async () => undefined,
+		});
+
+		await expect(
+			operations.convert("C:/work/input.doc", "C:/work/output.pdf", {
+				type: "msoffice",
+				label: "Microsoft Office (Windows)",
+			}),
+		).rejects.toThrow(/Output PDF was not written.*C:\/work\/output\.pdf/s);
+	});
+
+	it("diagnoses a missing output directory when the artifact is absent", async () => {
+		const fixture = processFixture([
+			result(0), // registry detect
+			result(0), // tasklist probe
+			result(0), // conversion
+		]);
+		const operations = createNodeDocToPdfOperations({
+			platform: "win32",
+			commandProcess: fixture.port,
+			fileStat: async () => undefined,
+			fileExists: async () => false,
+		});
+
+		await expect(
+			operations.convert("C:/work/input.doc", "C:/missing-dir/output.pdf", {
+				type: "msoffice",
+				label: "Microsoft Office (Windows)",
+			}),
+		).rejects.toThrow(/Output PDF was not written.*Output directory exists: no/s);
+	});
+
+	it("rejects a zero-byte output PDF", async () => {
+		const fixture = processFixture([
+			result(0), // registry detect
+			result(0), // tasklist probe
+			result(0), // conversion
+		]);
+		const operations = createNodeDocToPdfOperations({
+			platform: "win32",
+			commandProcess: fixture.port,
+			fileStat: async () => ({ sizeBytes: 0 }),
+		});
+
+		await expect(
+			operations.convert("C:/work/input.doc", "C:/work/output.pdf", {
+				type: "msoffice",
+				label: "Microsoft Office (Windows)",
+			}),
+		).rejects.toThrow(/Output PDF written by Microsoft Office \(Windows\) is empty \(0 bytes\)/);
+	});
+
+	it("succeeds when Windows Word COM writes a non-empty PDF and skips cleanup", async () => {
+		const fixture = processFixture([
+			result(0), // tasklist probe
+			result(0), // conversion
+		]);
+		const operations = createNodeDocToPdfOperations({
+			platform: "win32",
+			commandProcess: fixture.port,
+			fileStat: async (filePath) => (filePath === "C:/work/output.pdf" ? { sizeBytes: 4096 } : undefined),
+		});
+
+		await expect(
+			operations.convert("C:/work/input.doc", "C:/work/output.pdf", {
+				type: "msoffice",
+				label: "Microsoft Office (Windows)",
+			}),
+		).resolves.toBe("C:/work/output.pdf");
+		// 成功路径不触发 taskkill。
+		expect(fixture.calls.map(({ executable }) => executable)).not.toContain("taskkill");
+		const conversion = fixture.calls[1];
+		expect(conversion?.executable).toBe("powershell");
+		expect(conversion?.args.slice(0, 2)).toEqual(["-NoProfile", "-NonInteractive"]);
+		expect(conversion?.args[3]).toContain("SaveAs2");
+	});
+
+	it("verifies artifacts for the macOS WPS and Linux WPS backends too", async () => {
+		const macFixture = processFixture([result(0)]);
+		const macOperations = createNodeDocToPdfOperations({
+			platform: "darwin",
+			commandProcess: macFixture.port,
+			fileStat: async () => undefined,
+		});
+		await expect(
+			macOperations.convert("/work/input.docx", "/work/output.pdf", { type: "wps", label: "WPS Office (macOS)" }),
+		).rejects.toThrow(/Output PDF was not written/);
+
+		const linuxFixture = processFixture([result(0), result(0)]);
+		const linuxOperations = createNodeDocToPdfOperations({
+			platform: "linux",
+			commandProcess: linuxFixture.port,
+			fileStat: async () => undefined,
+		});
+		await expect(
+			linuxOperations.convert("/work/input.docx", "/work/output.pdf", { type: "wps", label: "WPS Office (Linux)" }),
+		).rejects.toThrow(/Output PDF was not written/);
+	});
+
+	it("terminates a self-launched Office process after a failed Windows conversion", async () => {
+		const fixture = processFixture([
+			result(0), // tasklist probe: WINWORD absent before conversion (self-launched)
+			result(1, "", "COM failure"), // conversion fails
+			result(0, '"WINWORD.EXE","1234"'), // tasklist after failure: lingering process
+			result(0), // taskkill succeeds
+		]);
+		const operations = createNodeDocToPdfOperations({
+			platform: "win32",
+			commandProcess: fixture.port,
+		});
+
+		await expect(
+			operations.convert("C:/work/input.doc", "C:/work/output.pdf", {
+				type: "msoffice",
+				label: "Microsoft Office (Windows)",
+			}),
+		).rejects.toThrow("COM failure");
+
+		const taskkill = fixture.calls.find(({ executable }) => executable === "taskkill");
+		expect(taskkill?.args).toEqual(["/IM", "WINWORD.EXE", "/F"]);
+	});
+
+	it("does not terminate Office when the user already had it running before conversion", async () => {
+		const fixture = processFixture([
+			result(0, '"WINWORD.EXE","1234"'), // tasklist probe: user had WINWORD open
+			result(1, "", "COM failure"), // conversion fails
+		]);
+		const operations = createNodeDocToPdfOperations({
+			platform: "win32",
+			commandProcess: fixture.port,
+		});
+
+		await expect(
+			operations.convert("C:/work/input.doc", "C:/work/output.pdf", {
+				type: "msoffice",
+				label: "Microsoft Office (Windows)",
+			}),
+		).rejects.toThrow("COM failure");
+
+		expect(fixture.calls.map(({ executable }) => executable)).not.toContain("taskkill");
+	});
+
+	it("runs Windows WPS detection with a profile-free non-interactive PowerShell", async () => {
+		const fixture = processFixture([result(1, "", "missing registry"), result(1), result(0), result(1)]);
+		const operations = createNodeDocToPdfOperations({
+			platform: "win32",
+			commandProcess: fixture.port,
+		});
+
+		await expect(operations.detect()).resolves.toEqual({ type: "wps", label: "WPS Office (Windows)" });
+		const registryProbe = fixture.calls[2];
+		expect(registryProbe?.executable).toBe("powershell");
+		expect(registryProbe?.args.slice(0, 2)).toEqual(["-NoProfile", "-NonInteractive"]);
 	});
 });
 
