@@ -70,7 +70,7 @@
 						"instructionsPath": "agent/docs/field-specification.md"
 					},
 					{ "agent": "prototype", "responsibility": "实现 Vue mock 原型与 AIMES 菜单接入。" },
-					{ "agent": "tester", "responsibility": "做必要的构建检查、静态审视和按需单元测试，不操作页面。" },
+					{ "agent": "tester", "responsibility": "仅在可能改变既有行为时，按派工定向验证，不操作页面。" },
 					{
 						"agent": "deployer",
 						"responsibility": "按授权集成私有分支，只构建前端包并交付 AIMES 部署信息卡。",

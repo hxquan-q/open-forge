@@ -61,9 +61,17 @@ describe("AIMES form demo preset", () => {
 		}
 	});
 
-	it("routes a user request through requirements, prototype, tester, and deployer without leader re-review", async () => {
+	it("defaults to requirements, prototype, and deployer with targeted tester routing only when needed", async () => {
 		const workflow = await read("../agent/workflows/demo.md");
-		expect(workflow).toMatch(/`requirements`[\s\S]*`prototype`[\s\S]*`tester`[\s\S]*`deployer`/);
+		expect(workflow).toContain("默认按「需求 → 开发 → 部署」推进，不固定派发测试");
+		expect(workflow).toMatch(/`requirements`[\s\S]*`prototype`[\s\S]*`deployer`/);
+		expect(workflow).toContain("仅新增菜单或路由条目不触发测试");
+		expect(workflow).toContain("不要求先构建一遍");
+		const lead = await prompt("demo");
+		expect(lead).toContain("「可直接部署」就转部署");
+		expect(lead).toContain("「需定向验证」就把受影响项和待验证问题交给 `tester`");
+		expect(lead).toContain("主控不读代码来决定是否派测试");
+		expect(await prompt("deployer")).toContain("未触发定向验证时，不等待测试报告");
 		expect(workflow).toContain("默认包含 AIMES 内嵌入口");
 		expect(await prompt("demo")).toContain("不复审产物");
 	});
@@ -152,11 +160,13 @@ describe("AIMES form demo preset", () => {
 		expect(prototype).toContain("dev 不存在时报告阻塞");
 	});
 
-	it("anchors developer self-review on static inspection as the deliverable", async () => {
+	it("lets developers resolve noncritical ambiguities and hand off without a separate review report", async () => {
 		const prototype = await prompt("prototype");
 		expect(prototype).toContain("静态代码审视");
-		expect(prototype).toContain("审视的全部内容就是「读」与「结论」");
-		expect(prototype).toContain("你的交付物是一份审视报告");
+		expect(prototype).toContain("不影响核心演示流程、关键业务结果、既有行为或授权边界");
+		expect(prototype).toContain("采用最简单、可回退的做法，不暂停、不请示");
+		expect(prototype).toContain("关键假设在交接时一句话说明");
+		expect(prototype).toContain("不另写审视报告、不为交接单独构建");
 		expect(prototype).toContain("只读查询基础资料");
 		expect(prototype).toContain("不提交、不推送");
 		const lead = await prompt("demo");
@@ -243,7 +253,9 @@ describe("AIMES form demo preset", () => {
 
 	it("limits team testing to builds, static review, and optional unit tests", async () => {
 		const tester = await prompt("tester");
-		expect(tester).toContain("只做必要的构建检查与静态代码审视");
+		expect(tester).toContain("不是默认流程的一环");
+		expect(tester).toContain("只验证任务书指定的既有行为及其受影响范围");
+		expect(tester).toContain("静态证据足够就收尾，不默认构建");
 		expect(tester).toContain("单元测试能不用就不用");
 		expect(tester).toContain("不做实际交互测试或操作测试");
 		const workflow = await read("../agent/workflows/demo.md");
@@ -308,13 +320,13 @@ describe("AIMES form demo preset", () => {
 		expect(prototype).toContain("mock 作用域仅限本次演示表单");
 		expect(prototype).toContain("保留既有模块的真实 API");
 		const tester = await prompt("tester");
-		expect(tester).toContain("已依赖真实后端的现有模块");
+		expect(tester).toContain("若风险涉及真实后端的现有模块，只核对它没有被移除或被 mock 接管");
 	});
 
 	it("builds immediately after a clean merge and hands off without post-build checks", async () => {
 		const deployer = await prompt("deployer");
 		expect(deployer).toContain("合并无冲突就直接构建");
-		expect(deployer).toContain("仅在合并出现实际冲突时");
+		expect(deployer).toContain("实际冲突可能改变既有行为时才请求最小必要验证");
 		expect(deployer).toContain("不以任何形式追加制品复验");
 		const workflow = await read("../agent/workflows/demo.md");
 		expect(workflow).toContain("回写 dev 成功后出部署指导");
