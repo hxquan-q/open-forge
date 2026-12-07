@@ -54,6 +54,17 @@ updated: 2026-12-04
 
 `doc-to-pdf-operations.test.ts`：stub 进程返回成功、文件未落盘 → 旧实现 resolves，修复后 rejects 且消息含输出路径；另覆盖零字节输出拒绝、macOS WPS/Linux WPS 产物校验、目录缺失诊断、`-NoProfile -NonInteractive` 参数、win32 失败后清理自拉起 WINWORD、用户 Word 在场时不清理。
 
+## 2026-12-07 定向诊断（已回收）
+
+- OpenForge 实际调用：定位 0 ms、探测 131 ms、转换 628 ms，退出码为 0，但指定路径未找到 PDF，父目录存在。用户手动用 Word 将同一原件另存为 PDF 成功，无二次确认。另一次受限宿主的 COM 初始化超时不是同环境复现。
+- 临时阶段、TEMP/TMP 和超时输出捕获只用于取证，定因后已移除。保留非零退出时的正常错误以及产物缺失、空文件校验；不修改 Office API、超时、授权、清理或其他后端。
+
+## 2026-12-07 定位到 Windows PowerShell 启动方式
+
+- OpenForge 实测回执为退出码 0、无第一条 Word 阶段标记、无 stderr、无 PDF。同版本 Electron 41.10.7 / Node 24.18.0 的无 Office 对照：脚本显式 `exit 37`，`detached: true` 时无输出且得到 0，`detached: false` 时输出哨兵且得到 37。
+- Given Windows Word 后端已选中；When `doc_to_pdf` 启动转换；Then 仅这条 PowerShell 转换命令以 `detached: false` 运行，保留原 `SaveAs2`、等待、清理与产物检查。共享默认行为、Office 探测、WPS、其他平台及 Agent 工具输入不变。
+- 实机：Windows 原生反斜杠路径从原 `.doc` 写出 PDF（8.85 秒），Agent 从实际产物读取全部 5 页文本层并抽查字段（4.50 秒）。同一原件用正斜杠路径时到了 `Documents.Open` 但报找不到文件；此路径兼容问题另行修复。未纳入 Windows Office 探测的独立故障验证。
+
 ## 修复与验证
 
 - 修复：见 `doc-to-pdf-operations.ts`（产物校验 + `-NoProfile -NonInteractive` + 进程卫生）。

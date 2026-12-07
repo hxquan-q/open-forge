@@ -2,16 +2,16 @@
 import { constants } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import nodePath from "node:path";
-import type { CommandProcessPort, DesktopCommandResult } from "../shared/desktop-command.js";
+import type { DesktopCommandResult } from "../shared/desktop-command.js";
 import type { DocToPdfDetectedBackend, DocToPdfOperations } from "../tools/doc-to-pdf/doc-to-pdf-tool.js";
-import { createNodeCommandProcessHost } from "./command-process.js";
+import { createNodeCommandProcessHost, type NodeCommandProcessPort } from "./command-process.js";
 
 const PROCESS_TIMEOUT_MS = 60_000;
 const PROCESS_MAX_BUFFER_BYTES = 1024 * 1024;
 
 export interface NodeDocToPdfOperationsOptions {
 	readonly platform?: NodeJS.Platform;
-	readonly commandProcess?: CommandProcessPort;
+	readonly commandProcess?: NodeCommandProcessPort;
 	/** `detect` 用：后端安装探测（macOS 应用包等）。 */
 	readonly fileExists?: (filePath: string) => Promise<boolean>;
 	/** 产物校验用：返回 `undefined` 表示文件不存在或不可读。 */
@@ -33,7 +33,7 @@ export function createNodeDocToPdfOperations(options: NodeDocToPdfOperationsOpti
 
 async function detectBackend(
 	platform: NodeJS.Platform,
-	commandProcess: CommandProcessPort,
+	commandProcess: NodeCommandProcessPort,
 	fileExists: (filePath: string) => Promise<boolean>,
 ): Promise<DocToPdfDetectedBackend | null> {
 	if (platform === "darwin") {
@@ -83,6 +83,7 @@ async function detectBackend(
 interface ConversionCommand {
 	readonly executable: string;
 	readonly args: readonly string[];
+	readonly detached?: boolean;
 }
 
 function buildConversionCommand(
@@ -105,6 +106,7 @@ end tell`;
 	}
 	if (backend.type === "msoffice" && platform === "win32") {
 		const script = `
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $word = New-Object -ComObject Word.Application
 $word.Visible = $false
 try {
@@ -115,7 +117,8 @@ try {
 	$word.Quit()
 	[System.Runtime.Interopservices.Marshal]::ReleaseComObject($word) | Out-Null
 }`;
-		return { executable: "powershell", args: ["-NoProfile", "-NonInteractive", "-Command", script] };
+		// On Windows, a detached PowerShell can exit 0 without running the Word script (BUG-0227).
+		return { executable: "powershell", args: ["-NoProfile", "-NonInteractive", "-Command", script], detached: false };
 	}
 	if (backend.type === "wps" && platform === "darwin") {
 		return {
@@ -156,7 +159,7 @@ const WINDOWS_OFFICE_PROCESS_IMAGES: Record<DocToPdfDetectedBackend["type"], str
 
 async function convertDocument(
 	platform: NodeJS.Platform,
-	commandProcess: CommandProcessPort,
+	commandProcess: NodeCommandProcessPort,
 	inputPath: string,
 	outputPath: string,
 	backend: DocToPdfDetectedBackend,
@@ -169,7 +172,10 @@ async function convertDocument(
 	const officeImage = win32 ? WINDOWS_OFFICE_PROCESS_IMAGES[backend.type] : undefined;
 	const preExistingOffice = officeImage ? await isProcessRunning(commandProcess, officeImage) : false;
 	try {
-		await runChecked(commandProcess, command.executable, command.args);
+		const result = await runProcess(commandProcess, command.executable, command.args, command.detached);
+		if (result.code !== 0) {
+			throw new Error(result.stderr.trim() || `${command.executable} exited with code ${result.code}`);
+		}
 	} catch (error) {
 		if (officeImage && !preExistingOffice) {
 			await terminateLingeringProcess(commandProcess, officeImage);
@@ -199,7 +205,7 @@ async function ensureOutputArtifact(
 	}
 }
 
-async function isProcessRunning(commandProcess: CommandProcessPort, image: string): Promise<boolean> {
+async function isProcessRunning(commandProcess: NodeCommandProcessPort, image: string): Promise<boolean> {
 	try {
 		const result = await runProcess(commandProcess, "tasklist", [
 			"/FI",
@@ -214,7 +220,7 @@ async function isProcessRunning(commandProcess: CommandProcessPort, image: strin
 	}
 }
 
-async function terminateLingeringProcess(commandProcess: CommandProcessPort, image: string): Promise<void> {
+async function terminateLingeringProcess(commandProcess: NodeCommandProcessPort, image: string): Promise<void> {
 	if (!(await isProcessRunning(commandProcess, image))) {
 		return;
 	}
@@ -226,7 +232,7 @@ async function terminateLingeringProcess(commandProcess: CommandProcessPort, ima
 }
 
 async function commandSucceeds(
-	commandProcess: CommandProcessPort,
+	commandProcess: NodeCommandProcessPort,
 	executable: string,
 	args: readonly string[],
 ): Promise<boolean> {
@@ -237,26 +243,16 @@ async function commandSucceeds(
 	}
 }
 
-async function runChecked(
-	commandProcess: CommandProcessPort,
-	executable: string,
-	args: readonly string[],
-): Promise<DesktopCommandResult> {
-	const result = await runProcess(commandProcess, executable, args);
-	if (result.code !== 0) {
-		throw new Error(result.stderr.trim() || `${executable} exited with code ${result.code}`);
-	}
-	return result;
-}
-
 function runProcess(
-	commandProcess: CommandProcessPort,
+	commandProcess: NodeCommandProcessPort,
 	executable: string,
 	args: readonly string[],
+	detached?: boolean,
 ): Promise<DesktopCommandResult> {
 	return commandProcess.run(executable, args, {
 		timeoutMs: PROCESS_TIMEOUT_MS,
 		maxBufferBytes: PROCESS_MAX_BUFFER_BYTES,
+		...(detached === undefined ? {} : { detached }),
 	});
 }
 

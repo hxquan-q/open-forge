@@ -181,9 +181,24 @@ describe("Node doc-to-pdf host operations", () => {
 		// 成功路径不触发 taskkill。
 		expect(fixture.calls.map(({ executable }) => executable)).not.toContain("taskkill");
 		const conversion = fixture.calls[1];
-		expect(conversion?.executable).toBe("powershell");
+		expect(conversion).toMatchObject({ executable: "powershell", options: { detached: false, timeoutMs: 60_000 } });
+		expect(fixture.calls[0]?.options).not.toHaveProperty("detached");
 		expect(conversion?.args.slice(0, 2)).toEqual(["-NoProfile", "-NonInteractive"]);
-		expect(conversion?.args[3]).toContain("SaveAs2");
+		expect(conversion?.args[3]).toContain('$doc.SaveAs2("C:/work/output.pdf", 17)');
+	});
+
+	it("leaves the Windows WPS conversion launch mode unchanged", async () => {
+		const fixture = processFixture([result(0), result(0)]);
+		const operations = createNodeDocToPdfOperations({
+			platform: "win32",
+			commandProcess: fixture.port,
+			fileStat: async () => ({ sizeBytes: 4096 }),
+		});
+
+		await expect(
+			operations.convert("C:/work/input.doc", "C:/work/output.pdf", { type: "wps", label: "WPS Office (Windows)" }),
+		).resolves.toBe("C:/work/output.pdf");
+		expect(fixture.calls[1]?.options).not.toHaveProperty("detached");
 	});
 
 	it("verifies artifacts for the macOS WPS and Linux WPS backends too", async () => {
