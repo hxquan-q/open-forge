@@ -110,8 +110,8 @@ end tell`;
 $word = New-Object -ComObject Word.Application
 $word.Visible = $false
 try {
-	$doc = $word.Documents.Open("${escapeWindowsPath(inputPath)}")
-	$doc.SaveAs2("${escapeWindowsPath(outputPath)}", 17)
+	$doc = $word.Documents.Open(${toWordPathLiteral(inputPath)})
+	$doc.SaveAs2(${toWordPathLiteral(outputPath)}, 17)
 	$doc.Close()
 } finally {
 	$word.Quit()
@@ -279,6 +279,11 @@ async function defaultFileStat(filePath: string): Promise<{ readonly sizeBytes: 
 
 function escapeAppleScript(value: string): string {
 	return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+function toWordPathLiteral(value: string): string {
+	// PowerShell treats smart single quotes as delimiters too, but does not escape backslashes.
+	return `'${nodePath.win32.normalize(value).replace(/['\u2018\u2019\u201A\u201B]/g, (quote) => quote + quote)}'`;
 }
 
 function escapeWindowsPath(value: string): string {

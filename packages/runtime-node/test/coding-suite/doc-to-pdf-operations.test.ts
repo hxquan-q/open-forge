@@ -184,7 +184,36 @@ describe("Node doc-to-pdf host operations", () => {
 		expect(conversion).toMatchObject({ executable: "powershell", options: { detached: false, timeoutMs: 60_000 } });
 		expect(fixture.calls[0]?.options).not.toHaveProperty("detached");
 		expect(conversion?.args.slice(0, 2)).toEqual(["-NoProfile", "-NonInteractive"]);
-		expect(conversion?.args[3]).toContain('$doc.SaveAs2("C:/work/output.pdf", 17)');
+		expect(conversion?.args[3]).toContain(String.raw`$doc.SaveAs2('C:\work\output.pdf', 17)`);
+	});
+
+	it.each([
+		{
+			input: "C:/docs/检 1110.doc",
+			output: String.raw`D:\reports/验收.pdf`,
+			wordInput: String.raw`C:\docs\检 1110.doc`,
+			wordOutput: String.raw`D:\reports\验收.pdf`,
+		},
+		{
+			input: "//server/share/O'Brien ‘终版’ $draft.doc",
+			output: "//server/share/表单/O'Brien $draft.pdf",
+			wordInput: String.raw`\\server\share\O''Brien ‘‘终版’’ $draft.doc`,
+			wordOutput: String.raw`\\server\share\表单\O''Brien $draft.pdf`,
+		},
+	])("passes native literal paths to Windows Word: $input", async ({ input, output, wordInput, wordOutput }) => {
+		const fixture = processFixture([result(0), result(0)]);
+		const operations = createNodeDocToPdfOperations({
+			platform: "win32",
+			commandProcess: fixture.port,
+			fileStat: async (path) => (path === output ? { sizeBytes: 4096 } : undefined),
+		});
+
+		await expect(
+			operations.convert(input, output, { type: "msoffice", label: "Microsoft Office (Windows)" }),
+		).resolves.toBe(output);
+		const script = fixture.calls[1]?.args[3];
+		expect(script).toContain(`$word.Documents.Open('${wordInput}')`);
+		expect(script).toContain(`$doc.SaveAs2('${wordOutput}', 17)`);
 	});
 
 	it("leaves the Windows WPS conversion launch mode unchanged", async () => {

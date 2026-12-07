@@ -65,6 +65,11 @@ updated: 2026-12-04
 - Given Windows Word 后端已选中；When `doc_to_pdf` 启动转换；Then 仅这条 PowerShell 转换命令以 `detached: false` 运行，保留原 `SaveAs2`、等待、清理与产物检查。共享默认行为、Office 探测、WPS、其他平台及 Agent 工具输入不变。
 - 实机：Windows 原生反斜杠路径从原 `.doc` 写出 PDF（8.85 秒），Agent 从实际产物读取全部 5 页文本层并抽查字段（4.50 秒）。同一原件用正斜杠路径时到了 `Documents.Open` 但报找不到文件；此路径兼容问题另行修复。未纳入 Windows Office 探测的独立故障验证。
 
+## 2026-12-07 Windows Word 路径兼容
+
+- Given Windows Microsoft Word 后端收到同一文档的正斜杠、反斜杠或混合路径；When 调用 `Documents.Open` 和 `SaveAs2`；Then 在 Word COM 边界将两个参数统一为原生 Windows 路径和 PowerShell 字面量，保留盘符、UNC 和文件名字符。调用方提供的输出路径回执、文件检查与其他后端保持不变。
+- 验证：新增的两个路径断言在上一笔提交（未规范化）失败，修复后 26 项定向测试及 `bun run check` 通过。真实 PowerShell 回显代码生成的参数，确认 UNC、中文、单引号和 `$` 保持字面含义，未启动 Word。仍待用正斜杠路径实机转换同一文档并核验产物；历史反斜杠 Word 实测不能代替此项验收。
+
 ## 修复与验证
 
 - 修复：见 `doc-to-pdf-operations.ts`（产物校验 + `-NoProfile -NonInteractive` + 进程卫生）。
