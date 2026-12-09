@@ -25,7 +25,7 @@ SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五�
 
 [Team workflow](agent/workflows/studio.md)：环境预检/首次 dev 同步 → 需求确认 → 开发 → 本地测试 → 校验占位跳过 → 私有分支推送/再次 dev 同步与 PR → 合入 dev 的完整二开包 → 测试服务器更新/验收。第二次 dev 合并冲突后不插额外本地复测，冲突影响在测试服务器确认，不能据此省本地原有行为测试。
 
-项目根和 AI workspace 根来自 Code session Runtime；project-config.md 从该 AI workspace 读取。辅助需求/展示稿/Skills/记忆默认留 AI workspace，源码/测试/SQL/构建必需文件留 CustomDev。不得拼接本机路径或继续从旧项目内配置兜底。
+项目根和 AI workspace 根来自 Code session Runtime；project-config.md 从该 AI workspace 读取。辅助需求/展示稿/Skills/记忆默认留 AI workspace，源码/测试/SQL/构建必需文件留 CustomDev。不得拼接本机路径或继续从旧项目内配置兜底。声明项目根为空目录时按「源码待准备」处理：询问用户在「按配置克隆/拉取到项目根（优先）」与「改用指定路径/已就绪检出」间选择，不由主控亲自克隆，也不自行改用其他目录的远端相同检出顶替（详见共享合同 Git 节）。
 
 操作须遵守当前用户授权，默认 dev 各项操作先批准，任务级授权只在当次范围有效；不是新增不可绕过硬门禁。Nacos 永不写、失败不猜测回退、DBX 只读元数据、测试凭据不复制输出；详情统一见共享合同。
 

@@ -607,6 +607,37 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 		expect(card).toContain("仅 dev 测试环境，不做生产部署");
 	});
 
+	it("asks the user to pull or re-target when the declared project root has no project", async () => {
+		const prompt = await readPluginFile("agent/agents/eform.md");
+		for (const marker of [
+			"空目录或尚未初始化 Git",
+			"先询问用户",
+			"优先按 project-config 的仓库地址",
+			"克隆/拉取到声明的项目根",
+			"不得未经用户选择就改用其他路径的既有检出顶替当前项目根",
+			"由责任成员执行",
+		])
+			expect(prompt).toContain(marker);
+		const workflow = await readPluginFile("agent/workflows/studio.md");
+		for (const marker of [
+			"项目根是空目录或不是 Git 仓库时",
+			"优先按 project-config 的远端地址克隆/拉取到项目根",
+			"不得自行改用其他目录的既有检出顶替",
+			"不由主控亲自克隆",
+		])
+			expect(workflow).toContain(marker);
+		const contract = await readPluginFile("agent/operating-contract.md");
+		for (const marker of [
+			"源码待准备",
+			"优先按 project-config 的远端地址克隆/拉取到声明项目根",
+			"不得改用远端相同的其他检出顶替声明项目根",
+			"被指定复用的检出先核对分支与基线并记录",
+		])
+			expect(contract).toContain(marker);
+		const acceptance = await readPluginFile("test/acceptance-cases.md");
+		expect(acceptance).toContain("空目录冷启动");
+	});
+
 	it("keeps the agreed Git sequence, risk-based tests and test-only deployment fallback", async () => {
 		const contract = await readPluginFile("agent/operating-contract.md");
 		for (const marker of [
