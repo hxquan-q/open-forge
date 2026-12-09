@@ -199,7 +199,8 @@ describe("AIMES form demo preset", () => {
 		expect(guide).toContain("只做填值替换");
 		expect(guide).toContain("不得增删章节");
 		expect(guide).toContain("按正式交付口径书写");
-		expect(guide).toContain("部署方式固定为**备份后替换**");
+		expect(guide).toContain("替换方式固定为**备份后替换**：备份可省略");
+		expect(guide).toContain("共享文件夹不可用（未提供路径、无法访问或只读）时生成为兜底交付物");
 		expect(guide).toContain("不打 jar、不替换 jar、不重启服务");
 		expect(guide).toContain("待确认（缺什么）");
 		expect(guide).toContain("| 本次演示菜单 | <本次演示菜单名> |");
@@ -375,5 +376,30 @@ describe("AIMES form demo preset", () => {
 		expect(lead).toContain("只把用户在本次明确提供的 AIMES 菜单注册用户名/密码原样转交部署成员");
 		const readme = await read("../README.md");
 		expect(readme).toContain("scripts/aimes-add-menu.ps1");
+	});
+
+	it("deploys automatically through the shared folder by default and falls back to the card", async () => {
+		const deployer = await prompt("deployer");
+		expect(deployer).toContain("具备可用的测试环境共享文件夹时，默认在菜单注册后用共享文件夹直接替换前端包");
+		expect(deployer).toContain("不生成部署信息卡");
+		expect(deployer).toContain("共享文件夹不可用（未提供路径、无法访问或只读）时，如实告知后降级为按本插件[部署信息卡](../docs/static-delivery.md)填卡");
+		expect(deployer).toContain("共享文件夹写覆盖");
+		expect(deployer).toContain("不先清空或删除目标目录");
+		expect(deployer).toContain("不做服务器端备份");
+		expect(deployer).toContain("按 master 和项目实际脚本重新构建前端包再次覆盖");
+		expect(deployer).toContain("共享文件夹不可用时才按本节交付");
+		expect(deployer).toContain("注册失败时不覆盖前端包");
+		expect(deployer).not.toContain("交付时按本插件[部署信息卡]");
+		const workflow = await read("../agent/workflows/demo.md");
+		expect(workflow).toContain("菜单注册成功后按共享文件夹可用性二选一");
+		expect(workflow).toContain("测试环境共享文件夹路径（如有）");
+		const lead = await prompt("demo");
+		expect(lead).toContain("测试环境共享文件夹路径（如有）");
+		expect(lead).toContain("共享文件夹自动化部署完成");
+		const guide = await memberGuide("deployer");
+		expect(guide).toContain("本卡是共享文件夹自动化部署不可用时的兜底交付物");
+		expect(guide).toContain("出问题拿 master 重新构建前端包再替换");
+		const readme = await read("../README.md");
+		expect(readme).toContain("共享文件夹不可用");
 	});
 });
