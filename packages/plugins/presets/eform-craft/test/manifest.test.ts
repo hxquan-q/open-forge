@@ -615,7 +615,9 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 			"优先按 project-config 的仓库地址",
 			"克隆/拉取到声明的项目根",
 			"不得未经用户选择就改用其他路径的既有检出顶替当前项目根",
-			"由责任成员执行",
+			"环境勘察与源码准备",
+			"由主控在获准后亲自执行",
+			"不接手需求、开发、测试、部署等成员工作",
 		])
 			expect(prompt).toContain(marker);
 		const workflow = await readPluginFile("agent/workflows/studio.md");
@@ -623,7 +625,8 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 			"项目根是空目录或不是 Git 仓库时",
 			"优先按 project-config 的远端地址克隆/拉取到项目根",
 			"不得自行改用其他目录的既有检出顶替",
-			"不由主控亲自克隆",
+			"由主控在用户批准后亲自执行",
+			"不把环境准备扩成需求、开发、测试、部署等成员工作",
 		])
 			expect(workflow).toContain(marker);
 		const contract = await readPluginFile("agent/operating-contract.md");
@@ -632,10 +635,13 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 			"优先按 project-config 的远端地址克隆/拉取到声明项目根",
 			"不得改用远端相同的其他检出顶替声明项目根",
 			"被指定复用的检出先核对分支与基线并记录",
+			"由主控在获准后亲自执行",
+			"不接手需求、开发、测试、部署等成员工作",
 		])
 			expect(contract).toContain(marker);
 		const acceptance = await readPluginFile("test/acceptance-cases.md");
 		expect(acceptance).toContain("空目录冷启动");
+		expect(acceptance).toContain("由主控亲自执行");
 	});
 
 	it("keeps the agreed Git sequence, risk-based tests and test-only deployment fallback", async () => {
