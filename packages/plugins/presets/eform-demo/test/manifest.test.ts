@@ -175,7 +175,7 @@ describe("AIMES form demo preset", () => {
 		expect(lead).toContain("授权只转述用户明确答复的内容");
 		expect(lead).toContain("项目配置中已有的部署参考值");
 		const deployer = await prompt("deployer");
-		expect(deployer).toContain("构建成功后的动作只有三件：回写 dev、核对推送回执、按模板填卡");
+		expect(deployer).toContain("构建成功后的动作固定为：回写 dev、核对推送回执、执行菜单注册、按模板填卡");
 		expect(deployer).toContain("不统计包体或体积");
 		expect(await memberGuide("deployer")).toContain("不以未实测为由标缺失");
 	});
@@ -194,7 +194,7 @@ describe("AIMES form demo preset", () => {
 		expect(guide).toContain("不查库");
 	});
 
-	it("ships a fill-in deployment card with fixed deploy flow and AIMES menu registration", async () => {
+	it("ships a fill-in deployment card with fixed deploy flow and team-run menu registration", async () => {
 		const guide = await memberGuide("deployer");
 		expect(guide).toContain("只做填值替换");
 		expect(guide).toContain("不得增删章节");
@@ -202,14 +202,14 @@ describe("AIMES form demo preset", () => {
 		expect(guide).toContain("部署方式固定为**备份后替换**");
 		expect(guide).toContain("不打 jar、不替换 jar、不重启服务");
 		expect(guide).toContain("待确认（缺什么）");
-		expect(guide).toContain("已有则只核对，不新增");
-		expect(guide).toContain("| 上级菜单 | 拆改配业务/新增表单（固定） |");
-		expect(guide).toContain("/home/custom-dev/<本次演示路由段>");
-		expect(guide).toContain("Qiankun微应用跳转（固定）");
-		expect(guide).toContain("正常进入表单模块则算成功");
-		expect(guide).toContain("## 四、回滚");
-		expect(guide).toContain("## 五、推送私有分支（可选）");
-		expect(guide).toContain("## 六、未执行项");
+		expect(guide).toContain("| 本次演示菜单 | <本次演示菜单名> |");
+		expect(guide).toContain("| 菜单路由 | /home/custom-dev/<本次演示路由段> |");
+		expect(guide).toContain("| 菜单挂载位置 | 电子批记录/新增表单（固定，parentId=332） |");
+		expect(guide).toContain("| 菜单注册结果 | <新增 id / 失败原因> |");
+		expect(guide).not.toContain("流程②：核对菜单项");
+		expect(guide).toContain("## 三、回滚");
+		expect(guide).toContain("## 四、推送私有分支（可选）");
+		expect(guide).toContain("## 五、未执行项");
 	});
 
 	it("carries list and form field shapes to a bundled mock-only prototype", async () => {
@@ -234,7 +234,12 @@ describe("AIMES form demo preset", () => {
 		expect(prototype).toContain("不为演示新增独立打包配置，也不强制修改资源 base");
 		expect(tester).toContain("不默认重复执行另一套演示配置");
 		expect(deployer).toContain("不为预览另造一套构建方式");
+		expect(deployer).toContain("构建命令");
+		expect(deployer).toContain("cd web-ui && npm run build");
+		expect(deployer).toContain("web-ui/dist");
+		expect(await memberGuide("deployer")).toContain("cd web-ui && npm run build");
 		expect(await read("../agent/workflows/demo.md")).toContain("复用项目现有构建配置和脚本");
+		expect(await read("../agent/workflows/demo.md")).toContain("cd web-ui && npm run build");
 	});
 
 	it("keeps same-package HTTP preview without promising arbitrary paths or double-click HTML", async () => {
@@ -260,7 +265,7 @@ describe("AIMES form demo preset", () => {
 		expect(tester).toContain("不做实际交互测试或操作测试");
 		const workflow = await read("../agent/workflows/demo.md");
 		expect(workflow).toContain("不把交互验收改派给其他成员");
-		expect(await memberGuide("deployer")).toContain("本卡交用户执行");
+		expect(await memberGuide("deployer")).toContain("服务器前端包替换与运行态核对交用户执行");
 	});
 
 	it("withholds deployment instructions until dev integration, build, and writeback are complete", async () => {
@@ -285,7 +290,7 @@ describe("AIMES form demo preset", () => {
 		expect(deployer).toContain("dev 回写被拒时保持阻塞");
 		expect(deployer).toContain("不强推、不删除或重建 dev");
 		expect(await prompt("demo")).toContain("授权范围必须包含构建成功后回写远端 dev");
-		expect(await read("../agent/workflows/demo.md")).toContain("回写 dev 成功后出部署指导");
+		expect(await read("../agent/workflows/demo.md")).toContain("核对结果后出部署指导");
 	});
 
 	it("pins the pre-integration dev commit for frontend recovery rather than a moving branch", async () => {
@@ -301,7 +306,7 @@ describe("AIMES form demo preset", () => {
 		expect(deployer).toContain("以明确问题向主控请求所缺授权并等待");
 		expect(deployer).toContain("授权不足时保持阻塞");
 		const lead = await prompt("demo");
-		expect(lead).toContain("将缺少的集成授权直接转问用户");
+		expect(lead).toContain("将缺少的授权或凭据直接转问用户");
 		expect(lead).toContain("获准后交回同一部署成员继续未完成任务");
 		expect(lead).toContain("不把必需集成改成可选后续");
 		expect(lead).toContain("只有用户明确改为仅本机预览");
@@ -329,7 +334,7 @@ describe("AIMES form demo preset", () => {
 		expect(deployer).toContain("实际冲突可能改变既有行为时才请求最小必要验证");
 		expect(deployer).toContain("不以任何形式追加制品复验");
 		const workflow = await read("../agent/workflows/demo.md");
-		expect(workflow).toContain("回写 dev 成功后出部署指导");
+		expect(workflow).toContain("核对结果后出部署指导");
 		expect(await memberGuide("deployer")).toContain("交付物只有本卡");
 	});
 
@@ -340,7 +345,35 @@ describe("AIMES form demo preset", () => {
 		);
 		expect(deployer).toContain("保留本表单的随包 JSON mock、不为它新增后端");
 		expect(deployer).toContain("标（固定）的值照抄");
-		expect(await memberGuide("deployer")).toContain("已有则只核对，不新增");
+		expect(await memberGuide("deployer")).toContain("卡面只保留菜单名、路由、挂载位置与注册结果");
 		expect(await prompt("tester")).toContain("不能把构建成功写成实际接入通过");
+	});
+
+	it("registers the demo menu through a credential-free four-parameter script with an apply gate", async () => {
+		const script = await read("../scripts/aimes-add-menu.ps1");
+		expect(script).toContain("[string]$MenuName");
+		expect(script).toContain("[string]$RoutePath");
+		expect(script).toContain("[string]$Username");
+		expect(script).toContain("[string]$Password");
+		expect(script).toContain("[switch]$Apply");
+		expect(script).not.toMatch(/chenxvhua|123456/);
+		expect(script).toContain("$ParentId = 332");
+		expect(script).not.toContain("/platform/menu/children/list");
+		expect(script).not.toContain("same menu name");
+		expect(script).toContain("does not check for an existing menu");
+		expect(script).toContain("/platform/menu/create");
+		expect(script).toContain("dry run only; add -Apply to write");
+		expect(script).toContain("[System.Text.Encoding]::UTF8.GetBytes");
+		expect(script).toContain("application/json; charset=utf-8");
+		const deployer = await prompt("deployer");
+		expect(deployer).toContain("scripts/aimes-add-menu.ps1");
+		expect(deployer).toContain("不查重");
+		expect(deployer).toContain("先不带 `-Apply` 运行");
+		expect(deployer).toContain("用户名和密码只使用用户在本次任务中明确提供的值");
+		expect(deployer).not.toContain("本卡交用户执行；团队只产出本卡");
+		const lead = await prompt("demo");
+		expect(lead).toContain("只把用户在本次明确提供的 AIMES 菜单注册用户名/密码原样转交部署成员");
+		const readme = await read("../README.md");
+		expect(readme).toContain("scripts/aimes-add-menu.ps1");
 	});
 });
