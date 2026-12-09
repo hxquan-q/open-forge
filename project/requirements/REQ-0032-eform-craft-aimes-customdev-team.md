@@ -8,7 +8,7 @@ source: user-request（2026-11-06 AIMES CustomDev 五角色 Agent Team 改造合
 created: 2026-11-06
 updated: 2026-12-09
 related_plan: []
-related_tasks: [TASK-0480, TASK-0623, TASK-0624, TASK-0625, TASK-0626, TASK-0627, TASK-0630]
+related_tasks: [TASK-0480, TASK-0623, TASK-0624, TASK-0625, TASK-0626, TASK-0627, TASK-0630, TASK-0631]
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -57,6 +57,7 @@ related_tasks: [TASK-0480, TASK-0623, TASK-0624, TASK-0625, TASK-0626, TASK-0627
 
 - Given Agent 生成数据库变更 SQL；When 开发、测试与部署交接；Then 每份正向脚本必须同时有配套回退 SQL，同版本维护、双向标注并填写恢复前提/对应路径/摘要与正反向各自验证状态。缺有效回退脚本不得标交付完成或放行对应迁移，备份说明/前向修复不是替代；不能安全撤销时标阻塞并补齐原值/备份或调整迁移设计，不用空文件或危险删除凑配套。该约束只落实到正式 Agent，不修改业务工程文档/代码/已有 SQL/数据库，执行仍须原有授权。
 
+- Given 表单需求包含 signature 且明确要求电子签；When 需求/开发按领域 Skill 处理；Then 按固化统一样板实现（2026-12-09 用户确认，平台无签名模块）：手写签名板统一表现形式，signature 字段与人员/用户类型字段配对、由该字段所选人员经账号密码服务端核验后落签，配对字段值变更立即清空并由新人员重签，其他内容修改不清空不锁单；不代签、密码不存储不写日志、不承诺法律效力，需求阶段只确认配对字段/时机/多签，不重新设计交互。
 - Given Agent 新建二开表或新增二开列；When 需求/开发形成规格、SQL 与映射；Then 新表及所有新增列包括公共列均以 t_custom_ 开头，已有表列和外部引用目标原名保留，不因规则自动迁移/复制同义列。该前缀只约束数据库物理名，不强迫 Java/DTO/API/页面标签加前缀；主键/组织/逻辑删除/用户归属映射及行为须核实，不以默认驼峰转换冒充前缀剥离或关闭权限校验。
 
 ## 必须保持

@@ -383,7 +383,15 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 			"仅有 signature 字段",
 			"均不触发",
 			"先由需求角色",
-			"不可抵赖",
+			"人员/用户类型字段配对",
+			"手写签名板",
+			"账号与密码",
+			"服务端校验",
+			"不存储、不写日志",
+			"不代签",
+			"立即清空",
+			"重新签署",
+			"不承诺法律效力",
 		])
 			expect(signature).toContain(marker);
 		const field = await readSkill("form-field-specification-and-base-data");

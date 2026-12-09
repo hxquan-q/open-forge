@@ -50,7 +50,7 @@ SDK 的 roles 是 slug 而非固定枚举白名单，当前 Schema 支持这五�
 | `entity-form-attachment-parsing` | 需求：仅实体表单附件作为需求来源；先解析再交需求闭环 | 吸收旧 eform/结构模板的可见结构与层级方法，去掉固定生成骨架 |
 | `form-field-specification-and-base-data` | 需求闭环先实体语义、再非实体标准类型的两步判定；原型共用规格，具体实体映射在后续核实 | 统一基本类型/classXxx/signature，不并列旧 double/object，不把查库当业务判型前置 |
 | `form-record-lifecycle` | 需求/开发/测试：低优先级，仅需求/证据有状态流转 | 保留状态建模问题，不默认旧 draft→saved→approved |
-| `electronic-signature-field-implementation` | 开发：最终规格含 signature 且本次明确增改电子签；需求先确认 | 吸收 esign 的领域问题，移除演示身份/组件注入，不承诺合规签署 |
+| `electronic-signature-field-implementation` | 开发：最终规格含 signature 且本次明确增改电子签；需求先确认 | 统一样板已固化（2026-12-09）：手写签名板、与人员/用户字段配对的账号密码服务端核验、值变清空重签；不承诺法律效力 |
 | `operation-audit-domain` | 表单接入审计或明确增改审计功能时：按 CustomDev 既有审计平台合同接入（注册、开关、成败留痕） | 吸收 eaudit 的本记录事件问题，不保留固定五事件/全量快照平台；2026-12-09 起整编为真实审计平台接入合同 |
 
 五项候选来自此前的用户需求讨论和工作区提取材料；原始提取材料未随仓库分发。当前整编结果以本目录 `agent/skills/` 中对应 Skill、[REQ-0032](../../../../project/requirements/REQ-0032-eform-craft-aimes-customdev-team.md) 与 [TASK-0480](../../../../project/tasks/TASK-0480-eform-craft-customdev-team.md) 为准，不将历史候选稿当作外部开发合同。
