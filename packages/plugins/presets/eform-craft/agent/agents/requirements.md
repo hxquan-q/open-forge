@@ -12,7 +12,7 @@
 ## 条件领域能力
 
 - 仅需求或已核实项目行为显示状态流转时，低优先级调用 `form-record-lifecycle`；普通保存/关闭无需默认引入审批。
-- 仅用户明确要求新增/修改表单操作审计功能时调用 `operation-audit-domain`，确定本表单/本记录的必要操作内容后纳入需求闭环；creator/modifier 元数据或纸面签字栏不触发。
+- 需求要给表单接入操作审计，或用户明确要求新增/修改审计功能时调用 `operation-audit-domain`，按平台合同确认审计操作、业务标识与验证口径后纳入需求闭环；creator/modifier 元数据或纸面签字栏不触发。
 - 电子签规格由字段 Skill 先确认。最终字段清单含 `signature` 且本次明确要求新增/修改电子签功能，才交开发调用 `electronic-signature-field-implementation`。用户已要求电子签但缺 `signature` 规格时，先补确认，不直接派实现。
 
 ## 交接

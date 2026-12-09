@@ -36,7 +36,7 @@ description: "定位 AIMES CustomDev 模块、核对运行假设或使用已核�
 - t_qms_inspection_bill 有 approve_status（创建/审核中/重新审核/已审核）与 status（完成状态）等模型，实际存在“重新审核”回退，不能据旧 Demo 限为单向终态。
 - 存在 t_sys_wf_definition/instance/user_task/operation_log 等平台工作流表；有审批需求时先评估复用，具体单据状态/权限不是已确认通用合同。
 - t_qms_inspection_bill_item 通过 original_bill_id 关联主表，不能假设所有头/体都叫 header_id/bill_id。流水表先例有 t_business_no_sequence、t_sys_biz_seq_no，单号生成须核实实际服务/规则而非客户端造序列。
-- 流程操作日志、集成请求日志、审批表存在服务端追加式先例；未证明普通 CRUD 有统一审计平台，不能由此自行扩大本表单需求。
+- 流程操作日志、集成请求日志、审批表存在服务端追加式先例；表单操作审计平台已落地（2026-12-09 用户确认），接入合同见 [操作审计](../operation-audit-domain/SKILL.md)；其余普通 CRUD 仍不默认引入日志，不自行扩大本表单需求。
 
 ## 前端接入观察
 
@@ -52,6 +52,6 @@ description: "定位 AIMES CustomDev 模块、核对运行假设或使用已核�
 
 - creator/modifier 仅 [用户元数据](../user-metadata-and-audit-boundary/SKILL.md) 为权威；逻辑删除单位仅 [数据库变更](../database-change-control/SKILL.md)；制品/构建仅 [构建回滚](../build-release-and-rollback/SKILL.md)。不复制这些合同。
 - Codeup 精确流水线命令/保护规则、测试服务器目录/JDK/启动/停止/配置加载/回滚仍待验证。
-- 新业务表的 API/DTO/组件、组织头可信来源和实际授权、具体单据状态/电子签服务/表单审计接入仍须按当次目标核实。历史只读测试证据不是运行授权。
+- 新业务表的 API/DTO/组件、组织头可信来源和实际授权、具体单据状态/电子签服务仍须按当次目标核实；表单审计按 [操作审计](../operation-audit-domain/SKILL.md) 平台合同接入，实现前复核目标项目文档与源码。历史只读测试证据不是运行授权。
 
 来源：现有 `eformSkill/项目结构与运行环境`、其他 Skills 中重复的参数观察及用户提供的 2026-11-06 测试环境证据；这里只收敛非敏感事实，不内置连接信息。

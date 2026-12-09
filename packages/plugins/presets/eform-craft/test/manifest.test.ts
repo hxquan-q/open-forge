@@ -400,9 +400,17 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 		expect(lifecycle).toContain("只有需求或已核实项目行为显示状态流转时才调用");
 		expect(lifecycle).toContain("不是 CustomDev 默认");
 		const audit = await readSkill("operation-audit-domain");
-		expect(audit).toContain("仅用户明确要求新增/修改表单操作审计功能时调用");
-		expect(audit).toContain("纸面签字栏不触发");
-		expect(audit).toContain("不默认保存完整表单快照");
+		expect(audit).toContain("已有统一表单操作审计平台");
+		expect(audit).toContain("唯一权威依据是目标项目的操作审计接入文档");
+		expect(audit).toContain("写入后不可改");
+		expect(audit).toContain("为真才上报");
+		expect(audit).toContain("成功与失败都要留痕");
+		expect(audit).toContain("错误码与失败原因写进 remark");
+		expect(audit).toContain("不随业务事务回滚");
+		expect(audit).toContain("纸面签字栏");
+		expect(audit).toContain("不在循环里查开关或逐条写");
+		expect(audit).toContain("只增不改不删");
+		expect(audit).toContain("不自建另一套记录方式");
 	});
 
 	it("documents Runtime dual roots, Nacos failure and secret boundaries, without adding host gates", async () => {

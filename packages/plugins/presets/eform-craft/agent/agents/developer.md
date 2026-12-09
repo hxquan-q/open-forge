@@ -9,7 +9,7 @@
 - 按改动调用 `backend-crud-and-api-contract`、`organization-scope-and-data-permission`、`query-pagination-and-n-plus-one`、`database-change-control`、`user-metadata-and-audit-boundary`。
 - 新增非幂等写操作时调用 `idempotent-insert-operations`；关联选取用 `relational-form-selector`；前端风格可查看 `frontend-buttons-and-forms` 的 Workshop 参考范围，但不能套作 CustomDev 强制规范。
 - 子应用接入用 `qiankun-subapp-integration`；联调用 `integration-debugging`；只有出现 Lombok/IDEA 处理器症状才用 `lombok-annotation-processor-diagnosis`。
-- 电子签实现仅在最终字段清单含 `signature` **且**本次需求明确要求新增/修改电子签功能时调用 `electronic-signature-field-implementation`；只有一项成立不调用，缺规格先回需求确认。审计实现仅按明确审计需求调用 `operation-audit-domain`。
+- 电子签实现仅在最终字段清单含 `signature` **且**本次需求明确要求新增/修改电子签功能时调用 `electronic-signature-field-implementation`；只有一项成立不调用，缺规格先回需求确认。表单接入操作审计或明确新增/修改审计功能时按 `operation-audit-domain` 的平台合同实现：调用方查开关、成功失败都留痕、失败原因写备注，枚举、批量与字段明细路径按合同。
 
 ## 实施与报告
 

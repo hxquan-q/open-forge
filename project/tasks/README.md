@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0630` | `verifying` | — | [eform 操作审计 Skill 整编审计平台合同](TASK-0630-eform-audit-platform-contract-skill.md)：正式 eform 按 CustomDev 既有审计平台接入合同更新（注册/开关/成败留痕/独立事务/枚举/批量明细）；合同 26/26、类型/构建/制品及 quick 通过，demo 不动，待真实团队验收。 |
 | `TASK-0629` | `blocked` | — | [AP 手册默认触发与团队按需参考](TASK-0629-ap-skill-team-scope.md)：三份手册与中英文技能说明已同步，合同 9/9；quick 待存量豁免/发布状态清理，真实模型行为待验收。 |
 | `TASK-0628` | `blocked` | — | [Team 完成通知回声修复](TASK-0628-team-notification-echo-fix.md)：BUG-0225；旧红新绿，Desktop 147/147 + domain 96/96，完整 check 仅被用户选择保留的豁免/发布记录阻断，本地候选待验收。 |
 | `TASK-0627` | `blocked` | — | [eform 二开表列前缀规范](TASK-0627-eform-custom-table-column-prefix.md)：新表/新增列含公共列统一 t_custom_、存量保留；26/26、类型/构建/制品通过，quick 被存量 WAIVER-0008 到期阻断，用户授权本地存档，待门禁复验。 |

@@ -32,7 +32,7 @@ AIMES CustomDev 实现 Skill。进入前同时确认：
 
 ## 职责边界
 
-电子签证据不自动等于操作审计；仅用户明确要求新增/修改审计时另用 [操作审计](../operation-audit-domain/SKILL.md)。归属字段按 [用户元数据](../user-metadata-and-audit-boundary/SKILL.md)，不在此重定义。
+电子签证据不自动等于操作审计；表单接入审计或明确要求新增/修改审计功能时另用 [操作审计](../operation-audit-domain/SKILL.md)。归属字段按 [用户元数据](../user-metadata-and-audit-boundary/SKILL.md)，不在此重定义。
 
 旧 `esign-craft` 的演示身份、canvas/dataURL、空/待签/锁定状态、CSS/HTML 注入均非 CustomDev 合同；只保留签名关联、意图、状态、失败、重签、锁定这些需要确认的领域问题。
 
