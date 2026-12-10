@@ -1,6 +1,6 @@
 ---
 name: qiankun-subapp-integration
-description: "处理 qiankun 子应用注册、路由、资源加载或测试部署接入时调用。先核实当前项目 name/entry/activeRule/base，不把 Workshop 或历史 CustomDev 参数当作固定环境配置。"
+description: "处理 qiankun 子应用注册、路由、资源加载、原型挂载或测试部署接入时调用。先核实当前项目 name/entry/activeRule/base，不把 Workshop 或历史 CustomDev 参数当作固定环境配置。"
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -14,6 +14,15 @@ description: "处理 qiankun 子应用注册、路由、资源加载或测试部
 - entry 是子应用 HTML 入口，不是宿主业务路由；静态目录与生产 base 对应。
 - 子路由托管时按当前宿主路由前缀配置，检查直达/刷新和导航；请求代理区分网关与本地后端。
 - 前后端端口、app name、API prefix、base 都是项目/环境参数，两个项目间不可复制。
+
+## 原型挂载
+
+可部署原型也走同一套接入，不是另开一条：
+
+- 入口导出 `bootstrap`、`mount`、`unmount`，挂载到宿主给的容器；不抢主壳根节点、不改宿主路由表。
+- base 与 `activeRule` 以子应用入口为基准，和菜单路由一致；能复用已有子应用注册就不新开一个。
+- 新增菜单时 `activeRule` 与菜单 `path` 必须对应，否则菜单能点进去但挂不上。
+- 不为本机预览改变既有资源 base 或构建方式；独立预览优先用同一份 `dist` 走静态 HTTP。
 
 ## 验收
 

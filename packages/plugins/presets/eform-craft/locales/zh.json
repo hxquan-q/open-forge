@@ -1,16 +1,16 @@
 {
 	"plugin.name": "电子表单工坊",
-	"plugin.description": "面向 AIMES CustomDev 二开的五角色团队：主控、需求（原型）、开发、测试、部署。从已确认规格推进真实工程开发，本地合入并推送 dev 后构建完整资源包并出具部署信息卡；原型不替代实现，电子签/审计按明确需求触发，不含生产部署。",
+	"plugin.description": "面向 AIMES CustomDev 二开的五角色团队：主控、需求（可部署原型）、开发、测试、部署。需求先出能部署的 Vue 原型交用户验收，通过后开发在原型代码上换数据层硬化，再走完整测试与全栈构建；原型迭代由部署自动部署，全栈交付出极简执行单。电子签/审计按明确需求触发，不含生产部署。",
 	"agent.eform.name": "主控",
-	"agent.eform.description": "保留 @eform 主入口：确认用户目标与授权、派发任务、路由阻塞并汇总成员汇报，只面向用户不面向执行；不代做成员工作、不执行 Git 或环境操作。仅用户要求、成员请求或成员崩溃无法接续时按授权接手，不猜项目事实。",
-	"agent.requirements.name": "需求（原型）",
-	"agent.requirements.description": "澄清需求与字段取值逻辑，按需解析实体表单附件并产出原型/展示稿；材料进入需求闭环，不替代正式工程实现。",
+	"agent.eform.description": "保留 @eform 主入口：按状态机推进阶段、核对每道门禁是否有对应产物与用户确认记录，派发任务、路由阻塞并汇总汇报，只面向用户不面向执行；不做技术评审，不代做成员工作、不执行 Git 或环境操作。仅用户要求、成员请求或成员崩溃无法接续时按授权接手，不猜项目事实。",
+	"agent.requirements.name": "需求（可部署原型）",
+	"agent.requirements.description": "澄清需求与字段取值逻辑，按需解析实体表单附件，产出可部署原型：Vue 子应用 + 随包 JSON mock + qiankun 接入，部署成员可直接构建。原型是需求表达，不是硬化后的正式实现。",
 	"agent.developer.name": "开发",
-	"agent.developer.description": "依据确认需求与 CustomDev 实际项目合同完成前后端、API、配置、SQL 和必要行为测试，并负责源码准备、私有分支提交推送与本地合入并推送 dev，不照搬 Workshop 或旧 Demo。",
+	"agent.developer.description": "在用户通过的原型代码上换数据层硬化：先列前置澄清清单，再补后端、API、权限、审计、幂等与 SQL，保留原型 UI、路由与字段语义；负责源码准备与本地分支，不提交不推送。",
 	"agent.tester.name": "测试",
-	"agent.tester.description": "按风险组合黑盒/白盒、行为测试与构建验证；computer-use 可用且获准时尽量采用，记录缺口并提供部署后核对清单。",
+	"agent.tester.description": "按任务书声明的 route 走互斥的两条路线：原型路线只做静态检查与定向验证，完整路线按风险组合黑盒/白盒并给证据清单；computer-use 可用且获准时尽量采用，记录缺口并提供部署后核对清单。",
 	"agent.deployer.name": "部署",
-	"agent.deployer.description": "仅限 dev：从推送后的 dev 构建完整前后端二开包，构建成功后按固定部署信息卡引导用户部署（数据库脚本与状态、资源替换、服务重启、菜单按钮权限、验收回滚）；不连接或操作测试服务器，不做生产部署。",
+	"agent.deployer.description": "唯一 Git 集成者：提交、推送私有分支、合入并推送 dev，然后按路线交付——原型路线构建前端包并自动部署（菜单只注册一次、共享目录覆盖），全栈路线构建完整包并出极简执行单（四项 + SQL 必填）。不操作测试服务器，不做生产部署。",
 	"team.studio.name": "电子表单工坊",
-	"team.studio.description": "AIMES CustomDev 五角色二开团队：环境预检 → 需求 → 开发 → 本地测试 → 校验占位跳过 → 本地合入并推送 dev → 构建资源包与部署信息卡。Skills 为插件级共享，按职责与触发条件调用。"
+	"team.studio.description": "AIMES CustomDev 五角色二开团队：需求与可部署原型 → 原型部署 → 用户验收硬门禁（不通过则循环）→ 硬化前置澄清 → 硬化 → 完整路线测试 → 全栈构建与执行单。Skills 为插件级共享，按阶段由各成员 Prompt 白名单裁剪。"
 }

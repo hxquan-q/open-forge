@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"type": "plugin",
 	"slug": "eform-craft",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"detail": {
 		"blocks": [
 			{
@@ -11,27 +11,27 @@
 				"items": [
 					{
 						"title": "主控",
-						"description": "保留 @eform 入口，只面向用户不面向执行：确认目标与授权、派发任务、路由阻塞并汇总汇报；不代做成员工作、不执行 Git 或环境操作。仅用户要求、成员请求或成员崩溃无法接续时按授权接手，不猜项目事实。",
+						"description": "保留 @eform 入口，按状态机推进阶段并核对每道门禁是否有对应产物与用户确认记录；不做技术评审，不代做成员工作、不执行 Git 或环境操作。仅用户要求、成员请求或成员崩溃无法接续时按授权接手，不猜项目事实。",
 						"icon": "solar:checklist-minimalistic-line-duotone"
 					},
 					{
-						"title": "需求（原型）",
-						"description": "按需解析表单附件、澄清需求和字段取值；原型是需求材料，不替代正式工程实现。",
+						"title": "需求（可部署原型）",
+						"description": "解析表单附件、澄清需求与字段取值，产出可部署原型：Vue 子应用 + 随包 JSON mock + qiankun 接入，部署成员可直接构建；原型不是硬化后的正式实现。",
 						"icon": "solar:document-add-line-duotone"
 					},
 					{
 						"title": "开发",
-						"description": "依据确认规格与 CustomDev 实际合同完成前后端、API、配置与数据库开发，并负责源码准备与 Git 集成；电子签/审计仅按明确需求触发。",
+						"description": "先列硬化前置澄清清单，再在用户通过的原型代码上换数据层：后端、API、权限、审计、幂等与 SQL；保留原型 UI、路由与字段语义。负责源码准备与本地分支，提交推送归部署。",
 						"icon": "solar:pen-new-square-line-duotone"
 					},
 					{
 						"title": "测试",
-						"description": "按风险组合黑盒/白盒、行为测试与构建；computer-use 可用且获准则尽量用，缺失时说明并替代；提供部署后核对清单。",
+						"description": "按任务书的 route 走互斥两路：原型路线只做静态检查与定向验证（不写用例、不做交互测试），完整路线按风险组合黑盒/白盒并给证据清单；提供部署后核对清单。",
 						"icon": "solar:clipboard-list-line-duotone"
 					},
 					{
 						"title": "部署",
-						"description": "仅 dev：从推送后的 dev 构建完整前后端包，按固定部署信息卡引导用户部署（数据库脚本与状态、资源替换、服务重启、菜单按钮权限、验收回滚）；不操作测试服务器，不做生产部署。",
+						"description": "唯一 Git 集成者：提交、推送私有分支、合入并推送 dev。原型路线构建前端包自动部署（菜单只注册一次、共享目录覆盖）；全栈路线构建完整包并出极简执行单（四项 + SQL 必填、五步行为引导）。不操作测试服务器，不做生产部署。",
 						"icon": "solar:checklist-minimalistic-line-duotone"
 					}
 				]
@@ -46,27 +46,27 @@
 						"items": [
 							{
 								"title": "Coordinator",
-								"description": "Keeps @eform for goal and authorization confirmation, dispatch, blocker routing and report summaries; user-facing only, never executes. Does not perform members' work, run Git or perform environment operations. Takes over only on user request, member request, or when a crash prevents continuation; never invents project facts.",
+								"description": "Keeps @eform, drives the state machine and checks each stage gate for existing artifacts and user confirmations; no technical review. Does not perform members' work, run Git or perform environment operations. Takes over only on user request, member request, or when a crash prevents continuation; never invents project facts.",
 								"icon": "solar:checklist-minimalistic-line-duotone"
 							},
 							{
-								"title": "Requirements & Prototypes",
-								"description": "Parses source attachments when present and confirms requirements and field-value logic. Prototypes are requirements material, not engineering delivery.",
+								"title": "Requirements & Deployable Prototype",
+								"description": "Parses form attachments and confirms requirements and field-value logic, then delivers a deployable prototype: a Vue sub-app with in-package JSON mock and qiankun integration the deployer can build directly. Not the hardened implementation.",
 								"icon": "solar:document-add-line-duotone"
 							},
 							{
 								"title": "Developer",
-								"description": "Implements frontend, backend, APIs, configuration and SQL from confirmed specifications and the actual CustomDev contract, and owns source preparation and Git integration; signatures and audits are conditional.",
+								"description": "Raises the pre-hardening clarification list, then swaps the mock data layer on the user-approved prototype for backend, APIs, permissions, audit, idempotency and SQL, keeping prototype UI, routes and field semantics. Prepares source and the local branch; commits and pushes belong to the deployer.",
 								"icon": "solar:pen-new-square-line-duotone"
 							},
 							{
 								"title": "Tester",
-								"description": "Combines risk-based black-box/white-box tests and builds; uses computer-use when available and authorized, otherwise records alternatives and gaps; provides the post-deployment checklist.",
+								"description": "Follows the mutually exclusive route in the task book: prototype rounds get static checks and targeted verification only (no new test cases, no interactive testing); the full route gets risk-based black-box/white-box tests with an evidence list. Provides the post-deployment checklist.",
 								"icon": "solar:clipboard-list-line-duotone"
 							},
 							{
-								"title": "Test Deployer",
-								"description": "Dev only: builds the complete frontend/backend package from the pushed dev and delivers the fixed deployment card that guides the user through deployment (database scripts/status, resource replacement, service restart, menus/buttons, permissions, acceptance and rollback). Does not operate the test server; no production deployment.",
+								"title": "Deployer",
+								"description": "Single Git integrator: commits, pushes the private branch, merges and pushes dev. Prototype route builds the frontend package and auto-deploys it (menu registered once, shared-folder overwrite); full route builds the complete package and delivers the minimal execution sheet (four items, required SQL line, five-step guidance). Does not operate the test server; no production deployment.",
 								"icon": "solar:checklist-minimalistic-line-duotone"
 							}
 						]

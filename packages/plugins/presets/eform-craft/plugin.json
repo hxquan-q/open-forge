@@ -1,7 +1,7 @@
 {
 	"id": "eform-craft",
 	"name": "%plugin.name%",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"icon": "icon.png",
 	"defaultLocale": "zh",
 	"pluginApiVersion": "^2.11.0",
@@ -70,26 +70,26 @@
 				"members": [
 					{
 						"agent": "eform",
-						"responsibility": "Coordinator and single user entry, user-facing only: confirms the user's goal and authorization, routes work and blockers, collects member reports and summarizes results without inventing project facts; does not perform members' work, run Git or perform environment operations. Takes over only on explicit user request, explicit member request, or when a member crash prevents continuation, within existing authorization."
+						"responsibility": "Coordinator and single user entry: drives the prototype-gate state machine, checks each stage gate for existing artifacts and user confirmations without technical review, and routes work and blockers. Does not perform members' work, run Git or perform environment operations. Takes over only on user request, member request, or when a crash prevents continuation, within existing authorization."
 					},
 					{
 						"agent": "requirements",
-						"responsibility": "Requirements and prototypes: parse source attachments when present, confirm requirements and field-value logic, and produce optional presentation prototypes, not production implementation.",
+						"responsibility": "Requirements and a deployable prototype: parses source attachments when present, confirms requirements and field-value logic, and delivers a Vue prototype with in-package JSON mock and qiankun integration that the deployer can build directly. The prototype is not the hardened implementation.",
 						"instructionsPath": "agent/operating-contract.md"
 					},
 					{
 						"agent": "developer",
-						"responsibility": "Implement frontend, backend, APIs, configuration and SQL within the verified AIMES CustomDev contract and confirmed requirements; owns source preparation, private-branch commits and pushes, and the local merge and push of `dev`.",
+						"responsibility": "Hardens the user-approved prototype in place: raises the pre-hardening clarification list, then replaces the mock data layer with real APIs, database, permissions, audit and idempotency while keeping prototype UI, routes and field semantics. Prepares source and the local branch; commits, pushes and merges belong to the deployer.",
 						"instructionsPath": "agent/operating-contract.md"
 					},
 					{
 						"agent": "tester",
-						"responsibility": "Choose risk-based black-box and white-box tests; use computer-use where available, otherwise document alternatives; verify local behavior and provide the post-deployment checklist for the built package.",
+						"responsibility": "Runs one of two mutually exclusive routes declared in the task book: lightweight static and targeted verification for prototype rounds, or risk-based black-box/white-box tests with an evidence list for the full route. Provides the post-deployment checklist for the user.",
 						"instructionsPath": "agent/operating-contract.md"
 					},
 					{
 						"agent": "deployer",
-						"responsibility": "Build the complete frontend/backend package from the pushed `dev` and deliver the fixed full-stack deployment card that guides the user through deployment: database scripts/status, backend and frontend resource replacement, target-service restart, menus/buttons and permissions, acceptance and rollback. Does not operate the test server; no production deployment.",
+						"responsibility": "Single Git integrator and deployment owner: commits, pushes the private branch, merges and pushes dev, then either builds and auto-deploys the prototype frontend package (menu registered once, shared-folder overwrite) or builds the full package and delivers the minimal execution sheet. Does not operate the test server; no production deployment.",
 						"instructionsPath": "agent/operating-contract.md"
 					}
 				],
