@@ -70,7 +70,7 @@
 				"members": [
 					{
 						"agent": "eform",
-						"responsibility": "Coordinator and single user entry: preflight project identity and authorization, route work and blockers, check handoff evidence and summarize results without inventing project facts; does not do members' work by default. Takes over only on explicit user request, explicit member request, or when a member crash prevents continuation, within existing authorization."
+						"responsibility": "Coordinator and single user entry, user-facing only: confirms the user's goal and authorization, routes work and blockers, collects member reports and summarizes results without inventing project facts; does not perform members' work, run Git or perform environment operations. Takes over only on explicit user request, explicit member request, or when a member crash prevents continuation, within existing authorization."
 					},
 					{
 						"agent": "requirements",
@@ -79,17 +79,17 @@
 					},
 					{
 						"agent": "developer",
-						"responsibility": "Implement frontend, backend, APIs, configuration and SQL within the verified AIMES CustomDev contract and confirmed requirements.",
+						"responsibility": "Implement frontend, backend, APIs, configuration and SQL within the verified AIMES CustomDev contract and confirmed requirements; owns source preparation, private-branch commits and pushes, and the local merge and push of `dev`.",
 						"instructionsPath": "agent/operating-contract.md"
 					},
 					{
 						"agent": "tester",
-						"responsibility": "Choose risk-based black-box and white-box tests; use computer-use where available, otherwise document alternatives; verify local behavior and the complete dev integration package.",
+						"responsibility": "Choose risk-based black-box and white-box tests; use computer-use where available, otherwise document alternatives; verify local behavior and provide the post-deployment checklist for the built package.",
 						"instructionsPath": "agent/operating-contract.md"
 					},
 					{
 						"agent": "deployer",
-						"responsibility": "Deliver the fixed full-stack deployment card for the complete dev integration package: database script/status handoff, backend and frontend resource replacement, target-service restart, menus/buttons and permissions, acceptance and rollback. Execute only within existing authorization; no production deployment.",
+						"responsibility": "Build the complete frontend/backend package from the pushed `dev` and deliver the fixed full-stack deployment card that guides the user through deployment: database scripts/status, backend and frontend resource replacement, target-service restart, menus/buttons and permissions, acceptance and rollback. Does not operate the test server; no production deployment.",
 						"instructionsPath": "agent/operating-contract.md"
 					}
 				],

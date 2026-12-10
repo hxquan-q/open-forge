@@ -221,15 +221,19 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 		const prompt = await readPluginFile(leader.systemPromptPath!);
 		const workflow = await readPluginFile(team.workflowPath!);
 		for (const marker of [
-			"团队模式下默认不代做",
-			"原始附件和用户材料交给责任成员",
-			"不重新解析附件、编写第二份规格、审代码、执行测试/构建或操作服务器",
+			"主控只面向用户，不面向执行",
+			"不做任何事，只传话",
+			"原样转交路径",
+			"不复审产物",
+			"不执行测试或操作服务器",
 			"交接核对",
 			"缺项或失败交回责任成员",
 			"常规技术问题路由给对应成员",
 			"单 Agent 模式",
 		])
 			expect(prompt).toContain(marker);
+		expect(prompt).toContain("源码准备、分支同步与全部 Git 操作归开发成员");
+		expect(prompt).not.toContain("由主控在获准后亲自执行");
 		expect(workflow).toContain("技术调查和执行由对应成员负责");
 		expect(workflow).toContain("只核对需求映射、产物位置、证据与未执行项");
 		expect(workflow).not.toContain("主控可协助但必须标明接手范围与证据");
@@ -253,7 +257,7 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 			expect(prompt).toContain(marker);
 		const workflow = await readPluginFile("agent/workflows/studio.md");
 		expect(workflow).toContain("接手只按主控 Prompt 的三种条件执行");
-		expect(workflow).toContain("不因接手跳过本地测试或测试服务器验收");
+		expect(workflow).toContain("不因接手跳过本地测试或部署后核对");
 	});
 
 	it("aligns coordinator descriptions across the manifest, locales and ability card", async () => {
@@ -266,7 +270,7 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 			detail: { blocks: FeatureBlock[]; i18n: { en: { blocks: FeatureBlock[] } } };
 		};
 		for (const description of [zh["agent.eform.description"], ability.detail.blocks[0]!.items[0]!.description]) {
-			for (const marker of ["默认不代做", "用户要求", "成员请求", "崩溃无法接续"]) {
+			for (const marker of ["不代做成员工作", "用户要求", "成员请求", "崩溃无法接续"]) {
 				expect(description).toContain(marker);
 			}
 		}
@@ -276,12 +280,13 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 			ability.detail.i18n.en.blocks[0]!.items[0]!.description,
 		]) {
 			for (const marker of [
-				"does not do members' work by default",
+				"Does not perform members' work",
 				"user request",
 				"member request",
 				"crash prevents continuation",
 			]) {
-				expect(description).toContain(marker);
+				// 名册里的职责是句中片段，句首大小写与 locale 文案不同；只比语义文本，不比大小写。
+				expect(description.toLowerCase()).toContain(marker.toLowerCase());
 			}
 		}
 	});
@@ -306,7 +311,7 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 			"## 4. 本地测试",
 			"## 5. 校验占位（跳过）",
 			"## 6. dev 集成",
-			"## 7. dev 测试包与测试服务器验收",
+			"## 7. dev 资源包构建与部署信息卡",
 		];
 		let previous = -1;
 		for (const stage of stages) {
@@ -314,9 +319,11 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 			expect(index, stage).toBeGreaterThan(previous);
 			previous = index;
 		}
-		for (const marker of ["team_delegate_task", "team_wait_tasks", "自包含", "不重做已产生的副作用"]) {
+		for (const marker of ["team_delegate_task", "team_wait_tasks", "自包含", "重复副作用"]) {
 			expect(workflow).toContain(marker);
 		}
+		expect(workflow).not.toContain("创建指向 `dev` 的远端 PR");
+		expect(workflow).toContain("推送成功且无冲突即视为集成完成");
 		const requirements = await readPluginFile("agent/agents/requirements.md");
 		expect(requirements.indexOf("entity-form-attachment-parsing")).toBeLessThan(
 			requirements.indexOf("requirements-design-to-delivery"),
@@ -607,44 +614,49 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 		expect(card).toContain("仅 dev 测试环境，不做生产部署");
 	});
 
-	it("asks the user to pull or re-target when the declared project root has no project", async () => {
+	it("routes an empty project root to the developer instead of the coordinator", async () => {
 		const prompt = await readPluginFile("agent/agents/eform.md");
 		for (const marker of [
 			"空目录或尚未初始化 Git",
-			"先询问用户",
+			"主控只把处理选项转达用户",
 			"优先按 project-config 的仓库地址",
 			"克隆/拉取到声明的项目根",
 			"不得未经用户选择就改用其他路径的既有检出顶替当前项目根",
-			"环境勘察与源码准备",
-			"由主控在获准后亲自执行",
+			"源码准备、分支同步与全部 Git 操作归开发成员",
+			"主控不亲自克隆、拉取、提交或推送",
 			"不接手需求、开发、测试、部署等成员工作",
 		])
 			expect(prompt).toContain(marker);
+		expect(prompt).not.toContain("由主控在获准后亲自执行");
 		const workflow = await readPluginFile("agent/workflows/studio.md");
 		for (const marker of [
 			"项目根是空目录或不是 Git 仓库时",
 			"优先按 project-config 的远端地址克隆/拉取到项目根",
 			"不得自行改用其他目录的既有检出顶替",
-			"由主控在用户批准后亲自执行",
-			"不把环境准备扩成需求、开发、测试、部署等成员工作",
+			"主控不执行任何环境操作",
+			"归开发成员",
+			"用户未选择前不派实现任务",
 		])
 			expect(workflow).toContain(marker);
+		expect(workflow).not.toContain("由主控在用户批准后亲自执行");
 		const contract = await readPluginFile("agent/operating-contract.md");
 		for (const marker of [
 			"源码待准备",
 			"优先按 project-config 的远端地址克隆/拉取到声明项目根",
 			"不得改用远端相同的其他检出顶替声明项目根",
 			"被指定复用的检出先核对分支与基线并记录",
-			"由主控在获准后亲自执行",
-			"不接手需求、开发、测试、部署等成员工作",
+			"由开发成员在获准后执行",
+			"源码准备、分支同步与全部 Git 写操作归",
+			"主控不执行任何 Git 操作",
 		])
 			expect(contract).toContain(marker);
+		expect(contract).not.toContain("由主控在获准后亲自执行");
 		const acceptance = await readPluginFile("test/acceptance-cases.md");
 		expect(acceptance).toContain("空目录冷启动");
-		expect(acceptance).toContain("由主控亲自执行");
+		expect(acceptance).toContain("由开发执行");
 	});
 
-	it("keeps the agreed Git sequence, risk-based tests and test-only deployment fallback", async () => {
+	it("keeps the agreed Git sequence, risk-based tests and build-then-card handoff", async () => {
 		const contract = await readPluginFile("agent/operating-contract.md");
 		for (const marker of [
 			"有未提交改动先报告",
@@ -652,21 +664,29 @@ describe("eform-craft workflow text contracts (not LLM behavior evaluation)", ()
 			"每项涉及 `dev`",
 			"任务级全权",
 			"不插入额外的本地复测",
-			"创建指向 `dev` 的远端 PR",
-			"实际集成提交",
+			"在本地把私有分支合入 `dev`",
+			"推送成功且无冲突即视为集成完成",
 			"完整 CustomDev",
 			"computer-use",
 			"本地行为测试",
 			"不停止同机其他服务",
-			"只交付构建产物",
-			"不处理生产 `main` PR",
+			"只交付 dev 前后端资源包与部署信息卡",
+			"不处理生产 `main` 分支",
 		])
 			expect(contract).toContain(marker);
+		expect(contract).not.toContain("创建指向 `dev` 的远端 PR");
+		const developer = await readPluginFile("agent/agents/developer.md");
+		expect(developer).toContain("源码准备与全部 Git 写操作归你");
+		expect(developer).toContain("在本地把私有分支合入 `dev`");
+		expect(developer).toContain("不创建远端 PR");
 		const tester = await readPluginFile("agent/agents/tester.md");
 		expect(tester).toContain("不可用/失败时说明原因");
-		expect(tester).toContain("不等于跳过本地测试或测试服务器验收");
+		expect(tester).toContain("不等于跳过本地测试或部署后核对");
+		expect(tester).toContain("部署后核对清单");
 		const deployer = await readPluginFile("agent/agents/deployer.md");
 		expect(deployer).toContain("回滚路径");
 		expect(deployer).toContain("不猜目录/命令");
+		expect(deployer).toContain("不连接、不替换、不重启测试服务器");
+		expect(deployer).toContain("卡面交付不等于已部署");
 	});
 });

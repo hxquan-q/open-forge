@@ -11,7 +11,7 @@
 				"items": [
 					{
 						"title": "主控",
-						"description": "保留 @eform 入口，预检项目与授权、协调并核对交接，默认不代做；仅用户要求、成员请求或成员崩溃无法接续时按授权接手，不猜项目事实。",
+						"description": "保留 @eform 入口，只面向用户不面向执行：确认目标与授权、派发任务、路由阻塞并汇总汇报；不代做成员工作、不执行 Git 或环境操作。仅用户要求、成员请求或成员崩溃无法接续时按授权接手，不猜项目事实。",
 						"icon": "solar:checklist-minimalistic-line-duotone"
 					},
 					{
@@ -21,17 +21,17 @@
 					},
 					{
 						"title": "开发",
-						"description": "依据确认规格与 CustomDev 实际合同完成前后端、API、配置与数据库开发；电子签/审计仅按明确需求触发。",
+						"description": "依据确认规格与 CustomDev 实际合同完成前后端、API、配置与数据库开发，并负责源码准备与 Git 集成；电子签/审计仅按明确需求触发。",
 						"icon": "solar:pen-new-square-line-duotone"
 					},
 					{
 						"title": "测试",
-						"description": "按风险组合黑盒/白盒、行为测试与构建；computer-use 可用且获准则尽量用，缺失时说明并替代。",
+						"description": "按风险组合黑盒/白盒、行为测试与构建；computer-use 可用且获准则尽量用，缺失时说明并替代；提供部署后核对清单。",
 						"icon": "solar:clipboard-list-line-duotone"
 					},
 					{
 						"title": "部署",
-						"description": "仅 dev 测试环境：固定部署信息卡覆盖完整前后端包、数据库脚本与状态、资源替换、服务重启、菜单按钮权限及验收回滚；执行遵守既有授权，不做生产部署。",
+						"description": "仅 dev：从推送后的 dev 构建完整前后端包，按固定部署信息卡引导用户部署（数据库脚本与状态、资源替换、服务重启、菜单按钮权限、验收回滚）；不操作测试服务器，不做生产部署。",
 						"icon": "solar:checklist-minimalistic-line-duotone"
 					}
 				]
@@ -46,7 +46,7 @@
 						"items": [
 							{
 								"title": "Coordinator",
-								"description": "Keeps @eform for project and authorization preflight, coordination and handoff checks; does not do members' work by default. Takes over only on explicit user request, explicit member request, or when a member crash prevents continuation, within existing authorization; never invents project facts.",
+								"description": "Keeps @eform for goal and authorization confirmation, dispatch, blocker routing and report summaries; user-facing only, never executes. Does not perform members' work, run Git or perform environment operations. Takes over only on user request, member request, or when a crash prevents continuation; never invents project facts.",
 								"icon": "solar:checklist-minimalistic-line-duotone"
 							},
 							{
@@ -56,17 +56,17 @@
 							},
 							{
 								"title": "Developer",
-								"description": "Implements frontend, backend, APIs, configuration and SQL from confirmed specifications and the actual CustomDev contract; signatures and audits are conditional.",
+								"description": "Implements frontend, backend, APIs, configuration and SQL from confirmed specifications and the actual CustomDev contract, and owns source preparation and Git integration; signatures and audits are conditional.",
 								"icon": "solar:pen-new-square-line-duotone"
 							},
 							{
 								"title": "Tester",
-								"description": "Combines risk-based black-box/white-box tests and builds; uses computer-use when available and authorized, otherwise records alternatives and gaps.",
+								"description": "Combines risk-based black-box/white-box tests and builds; uses computer-use when available and authorized, otherwise records alternatives and gaps; provides the post-deployment checklist.",
 								"icon": "solar:clipboard-list-line-duotone"
 							},
 							{
 								"title": "Test Deployer",
-								"description": "Fixed full-stack deployment card for dev test environments: complete frontend/backend packages, database scripts/status, resource replacement, service restart, menus/buttons, permissions, acceptance and rollback. Execution follows existing authorization; no production deployment.",
+								"description": "Dev only: builds the complete frontend/backend package from the pushed dev and delivers the fixed deployment card that guides the user through deployment (database scripts/status, resource replacement, service restart, menus/buttons, permissions, acceptance and rollback). Does not operate the test server; no production deployment.",
 								"icon": "solar:checklist-minimalistic-line-duotone"
 							}
 						]
