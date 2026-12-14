@@ -1,7 +1,7 @@
 ---
 id: TASK-0241
 type: task
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop conversation（team 会话渲染）
 requirement:
@@ -26,7 +26,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-10-13
-updated: 2026-10-13
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -112,3 +112,13 @@ updated: 2026-10-13
 - 集成：已推 origin/dev（`1c627a0f2..5587b31de` fast-forward，含 TASK-0240 验证反馈 docs 提交，未夹带未提交改动）。
 - 人工功能验收：待验收（用户日常使用团队会话流式场景观察；崩溃属偶发高频事件型，无固定操作步骤）。
 - 发布：未授权。
+
+## 2026-12-14 收尾
+
+随 BUG-0101 一并收尾（用户 2026-12-14 决定：近期很少遇到，先收，再遇到另开新 Bug）。本 Task 的人工功能面是「用户日常使用团队会话流式场景观察崩溃是否再现」——本次 121003 的 18 段大会话实跑（最长约 1 小时、高频流式 + 多轮委派）未出现路由错误页，据此关闭。
+
+工程侧结论不变：根因是 `TeamMemberRoster` 测量循环（effect 依赖数组身份 + 每次写新对象，亚像素反馈下不收敛），修复后 team 套件 155 例全绿、实机验证（修复前 qwen 流式 78s 崩溃复现 → 修复后 31.7s 回合与 4 分钟+ 委派回合均无 `Maximum update depth`）已在原交付记录中。
+
+状态 `verifying → done`（`integration_status` 原为 `integrated`）。残余按用户口径降级为「再复现另开新 Bug」，不在本条挂长期待办。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

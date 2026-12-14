@@ -298,7 +298,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0250` | `done` | — | [runtime-node 用户可见报错与工具描述去遗留品牌名](TASK-0250-runtime-user-visible-brand-strings.md)<br>chenxvhua 补充（状态 `done`；Plan `—`）：2026-11-18 静态核查确认报错/描述文案全改、`runtime-node` 内 `\bVetta\b` 仅 5 处且均为冻结标识与注释；勘误：兜底路径已由 TASK-0441 指向 OpenForge（该 Task 仍 verifying），候选 integration pending。 |
 | `TASK-0249` | `in_progress` | — | [agent 身份行与 CLI 指引按品牌档位渲染](TASK-0249-agent-identity-and-cli-guidance-brand.md) |
 | `TASK-0248` | `verifying` | — | [dev:electron 启动前校验并自愈 Electron 二进制](TASK-0248-electron-binary-dev-guard.md) |
-| `TASK-0241` | `verifying` | — | [修复团队会话失败终态的同步渲染循环（BUG-0101）](TASK-0241-team-error-state-update-loop.md) |
+| `TASK-0241` | `done` | — | [修复团队会话失败终态的同步渲染循环（BUG-0101）](TASK-0241-team-error-state-update-loop.md)：测量循环已修（155 例 + 实机红→绿）；用户 2026-12-14 决定收尾，再遇崩溃另开新 Bug。 |
 | `TASK-0240` | `verifying` | — | [SSH 远程项目文件传输（上传/下载）](TASK-0240-ssh-file-transfer.md) |
 | `TASK-0239` | `verifying` | — | [updater 检查错误分类：无 feed 配置与 feed 404 降为「配置不可用」结论](TASK-0239-updater-expected-check-errors.md) |
 | `TASK-0238` | `verifying` | — | [Windows CLI shim 目标占用降级：内容等价静默跳过、真差异有界重试 + warn 降级](TASK-0238-cli-shim-eperm-degrade.md) |

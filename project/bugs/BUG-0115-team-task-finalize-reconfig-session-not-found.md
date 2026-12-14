@@ -1,7 +1,7 @@
 ---
 id: BUG-0115
 type: bug
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop agent-teams
 requirement:
@@ -13,7 +13,7 @@ related_tasks: [TASK-0284]
 related_issues: []
 related_bugs: [BUG-0108, BUG-0114, BUG-0116]
 created: 2026-10-16
-updated: 2026-10-17
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 # 团队长任务收尾连环失败：结算失败 → 成员 runtime 重配竞态 → SESSION_NOT_FOUND
@@ -91,3 +91,13 @@ updated: 2026-10-17
 - 验证（dev 线）：`team-member-runtime-reconfiguration.test.ts` 收尾竞态回归（dispose SESSION_NOT_FOUND → 幂等继续重建，旧实现红）+ agent-teams 34 文件 250 例全绿。
 - 验证（localtest 线）红→绿：`team-member-runtime-reconfiguration.test.ts` 新增两例——「判加载与 dispose 之间被并发逐出时按幂等继续重开」（旧实现红）与「dispose 抛非 SESSION_NOT_FOUND 仍严格传播」（钉住既有语义）。
 - 待实机：按最小复现走一遍（长任务收尾窗口内重启/逐出成员 runtime）。
+
+## 2026-12-14 收尾
+
+用户 2026-12-14 反馈：在近期的团队长任务实跑里，**`SESSION_NOT_FOUND` 没有再出现**（收尾、成员重配、会话恢复都走完）。据此关闭本条，状态 `verifying → done`。
+
+对应修复面不变：重配 dispose 分支对 `SESSION_NOT_FOUND` 幂等 no-op（`isSessionNotFoundFailure` 覆盖普通对象与挂 code 的 Error 双形态），非该码的 dispose 失败仍严格传播；「结算失败」被认定为当时 SESSION_NOT_FOUND 传播的下游表现，两层收口后链路已断。
+
+验收边界：本次是**日常实跑观察**，不是刻意构造「判加载与 dispose 之间被并发逐出」的竞态窗口；该窗口的确定性复现仍只有 `team-member-runtime-reconfiguration.test.ts` 的两例红→绿在守。若后续再出现同码失败，按用户口径**另开新 Bug**，不复活本条。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。
