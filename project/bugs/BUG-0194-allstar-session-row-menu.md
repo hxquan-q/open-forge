@@ -1,7 +1,7 @@
 ---
 id: BUG-0194
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement: REQ-0030
@@ -11,7 +11,7 @@ related_plan: []
 related_tasks: [TASK-0492]
 related_issues: []
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -70,3 +70,16 @@ updated: 2026-11-19
 - 检查：`run-vitest.mjs --run AllstarDevHomePageView.test.tsx`（20/20）、`useAllstarDevHomePageModel.test.tsx`（4/4）；`bun run check:quick -- <改动文件>` 全绿（含 DESIGN D03：标题按钮改用共享 `Button`）。
 - 未运行及原因：真实浏览器目视与删除/改名的真机闭环需当次授权，未执行。
 - 剩余风险：删除与改名复用既有 IPC 链路（`session.rename/delete`、`agentTeams.renameSession/deleteSession`），其失败反馈依赖 toast；普通会话删除失败的用户可见性另有 `BUG-0191` 在跟。
+
+## 2026-12-14 收尾
+
+用户 2026-12-14 在 dev 实例（`bun run dev`，数据目录 `~/.openforge-dev`）对卡片内会话行做真机走查，通过：
+
+- 点行尾 `···` → 展开三项菜单（重命名 / 打开会话数据目录 / 删除），**页面不导航**，即原缺陷「点了直接打开会话」不再复现；`<li>` 内已是普通容器 + 标题按钮 + 独立 `DropdownMenu` 触发器（`AllstarSessionRow.tsx`），无整行 `role="button"` 冒泡路径。
+- 点「打开会话数据目录」→ 在文件管理器中定位到**该会话的数据文件**（chat 为 JSONL）并选中，不是项目目录——即 2026-11-19 那次语义取错（照抄侧栏 `showInFolder(session.cwd)`）后的修正仍然生效。
+
+验证范围边界（不扩大叙述）：本次真机点了「展开菜单」与「打开会话数据目录」两项；重命名与删除未在本次真机闭环，它们由 `AllstarDevHomePageView.test.tsx`（20/20）与 `useAllstarDevHomePageModel.test.tsx`（4/4）的用例覆盖回调，并复用侧栏既有 `session.rename/delete`、`agentTeams.renameSession/deleteSession` 链路——失败时的 toast 可见性仍归 `BUG-0191`，不在本 Bug 范围。
+
+结论：状态 `verifying → done`。剩余风险不变：菜单动作的真实 IPC 失败反馈依赖 toast（见 `BUG-0191`）；置顶/归档仍无承载面，未接入。
+
+本次无代码改动，故未重跑定向测试；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

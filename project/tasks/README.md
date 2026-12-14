@@ -158,7 +158,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0505` | `verifying` | PLAN-0032 | [通用「列表 + 详情」分屏布局与本地面板第一批](TASK-0505-list-detail-layout-and-first-panels.md)：PLAN-0032 P4；P4a~P4c 已集成 main，P4d WeKnora 由 TASK-0506 承接收口；待用户实机走查。 |
 | `TASK-0507` | `verifying` | PLAN-0032 | [Allstar 页头「打开项目/新建会话」迁入 ButtonGroup](TASK-0507-allstar-header-button-group.md)：PLAN-0032 P5a；并行 worktree，仅 `AllstarDevHomePageView.tsx` 独占，待派工。 |
 | `TASK-0506` | `verifying` | PLAN-0032 | [WeKnora 接入 SplitDetailLayout，平铺 props 收 view model](TASK-0506-weknora-split-detail-and-view-model.md)：PLAN-0032 P4d；最大回归面（68 个测试文件），并行 worktree，`weknora/` 整目录独占，待派工。 |
-| `TASK-0492` | `verifying` | — | [版块会话行接入三项操作菜单](TASK-0492-allstar-session-row-menu.md)：BUG-0194，抽 `AllstarSessionRow`（标题按钮 + `···` 菜单：重命名/在文件夹打开/删除），20/20 + 4/4 + `check:quick` 全绿，待实机走查。 |
+| `TASK-0492` | `done` | — | [版块会话行接入三项操作菜单](TASK-0492-allstar-session-row-menu.md)：BUG-0194，抽 `AllstarSessionRow`（标题按钮 + `···` 菜单：重命名/在文件夹打开/删除），20/20 + 4/4 + `check:quick` 全绿；用户 2026-12-14 真机走查菜单展开且不导航、「打开会话数据目录」落到会话 JSONL，验收通过。 |
 | `TASK-0491` | `done` | — | [版块首页卡片放大 125% 并拉开左右间距](TASK-0491-allstar-home-card-density.md)：REQ-0030，列宽 13rem→16.25rem、`gap-x` 12→32px，契约测试 18/18 + `check:quick` 全绿；用户 2026-12-14 截图实测卡宽 271 逻辑px、间距 32 逻辑px、4 列吻合 `auto-fill` 公式，验收通过。 |
 | `TASK-0490` | `done` | — | [Allstar 版块首页未撑满内容区宽度](TASK-0490-allstar-home-width-fill.md)：BUG-0193，页面根补 `w-full`（与 `min-w-0` 并存），定向测试 22/22 + `check:quick` 全绿；用户 2026-12-14 截图实测网格右缘贴内容区、页头右簇对齐，验收通过。 |
 | `TASK-0489` | `verifying` | — | [普通会话删除失败反馈与副作用顺序](TASK-0489-session-delete-failure-feedback.md)：BUG-0191 已修复——删除编排收口 panel model，失败 Toast+保留标记/路由，清理移后，完成时判定活动会话；红 12→绿 27/27 + 邻近回归 30/30 + `bun run check` 全绿；待独立复查与实机验收。 |
