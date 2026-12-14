@@ -12,5 +12,5 @@
 	"agent.tester.name": "Tester",
 	"agent.tester.description": "Verifies affected existing behavior when requested, without interaction testing.",
 	"agent.deployer.name": "Deployer",
-	"agent.deployer.description": "Integrates an authorized private branch, builds the frontend package only (no jar replacement or service restart), and delivers an AIMES test deployment card."
+	"agent.deployer.description": "Integrates an authorized private branch, builds the frontend package only (no jar replacement or service restart), registers the AIMES test menu, and delivers a deployment card."
 }

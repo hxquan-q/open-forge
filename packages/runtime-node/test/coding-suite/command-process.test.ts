@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { execPath } from "node:process";
 import { describe, expect, it } from "vitest";
 import { createNodeCommandProcessHost, NodeCommandProcessAbortedError } from "../../src/coding/index.js";
@@ -12,6 +13,17 @@ describe("Node command process host", () => {
 		});
 		expect(success).toEqual({ stdout: "hello", stderr: "", code: 0 });
 		expect(failure).toEqual({ stdout: "", stderr: "boom", code: 3 });
+	});
+
+	it.skipIf(process.platform !== "win32")("runs Windows PowerShell with an explicit non-detached launch", async () => {
+		const result = await host.run(
+			"powershell.exe",
+			["-NoProfile", "-NonInteractive", "-Command", "Write-Output 'script-executed'; exit 37"],
+			{ timeoutMs: 5_000, detached: false },
+		);
+		expect(result.stdout.trim()).toBe("script-executed");
+		expect(result.stderr).toBe("");
+		expect(result.code).toBe(37);
 	});
 
 	it("aborts active and already-aborted requests", async () => {

@@ -1,8 +1,9 @@
 // Modified by The Open Forge contributors.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { pluginBlueprintId } from "@vetta/agent-team";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InstalledPlugin } from "../../preload/api-types/plugins.js";
 import { buildPluginAgentPresets } from "./plugin-agent-presets.js";
 
@@ -507,5 +508,188 @@ describe("plugin agent presets", () => {
 			// 宿主不再有内置角色可引用，这个插件也就不再发团队。
 			expect(teams).toEqual([]);
 		});
+	});
+});
+
+/**
+ * 插件正文里指向本插件文件的相对链接，装配后必须能被智能体直接 Read。
+ *
+ * 真实故障（2026-12-09 实机）：队长先拿到「源码待准备」的正确判定，接着要读共享操作合同，
+ * 却按文件名在自己的用户目录里全盘搜索——宿主把 `](../operating-contract.md)` 原样留在
+ * 提示词里，也没告诉它插件装在哪。插件目录不在用户工作区内，搜索注定搜不到。
+ */
+describe("plugin resource links in prompt text", () => {
+	let root: string;
+
+	beforeEach(() => {
+		root = mkdtempSync(join(tmpdir(), "openforge-plugin-links-"));
+	});
+
+	afterEach(() => {
+		rmSync(root, { recursive: true, force: true });
+	});
+
+	function writePluginFile(relativePath: string, content: string): void {
+		const target = join(root, relativePath);
+		mkdirSync(dirname(target), { recursive: true });
+		writeFileSync(target, content, "utf-8");
+	}
+
+	/** 提示词里应当出现的绝对路径：统一正斜杠，跨平台断言才不用分叉。 */
+	function absolute(relativePath: string): string {
+		return join(root, relativePath).replace(/\\/g, "/");
+	}
+
+	function installed(
+		manifest: NonNullable<InstalledPlugin["agent"]>,
+		overrides: Partial<InstalledPlugin> = {},
+	): InstalledPlugin {
+		return {
+			id: "eform-craft",
+			enabled: true,
+			defaultLocale: "zh",
+			locales: {},
+			rootPath: root,
+			agent: manifest,
+			...overrides,
+		} as unknown as InstalledPlugin;
+	}
+
+	function leader(): InstalledPlugin {
+		return installed({
+			agents: [{ id: "lead", name: "主控", systemPromptPath: "agent/agents/lead.md" }],
+		});
+	}
+
+	it("rewrites a plugin-internal link in the agent prompt into a path the agent can read", () => {
+		writePluginFile("agent/operating-contract.md", "# 共享操作合同");
+		writePluginFile("agent/agents/lead.md", "先读[共享操作合同](../operating-contract.md)，再开工。");
+
+		const { agents } = buildPluginAgentPresets({ plugins: [leader()], logger: logger() });
+
+		const prompt = agents[0]?.blueprint.systemPrompt ?? "";
+		expect(prompt).toContain(`](${absolute("agent/operating-contract.md")})`);
+		expect(prompt).not.toContain("](../operating-contract.md)");
+		// 光有绝对路径还不够：它得知道那是插件资源根，别再去用户目录按文件名搜。
+		expect(prompt).toContain("本插件资源根：");
+	});
+
+	it("leaves a link untouched when the target is not a readable file inside the plugin", () => {
+		writePluginFile("agent/agents/lead.md", "见[缺失](../missing.md)与[越界](../../../etc/hosts.md)。");
+
+		const { agents } = buildPluginAgentPresets({ plugins: [leader()], logger: logger() });
+
+		const prompt = agents[0]?.blueprint.systemPrompt ?? "";
+		// 指向不存在文件的绝对路径比原相对链接更糟：它会诱导智能体去读一个空路径。
+		expect(prompt).toContain("](../missing.md)");
+		expect(prompt).toContain("](../../../etc/hosts.md)");
+		expect(prompt).not.toContain(absolute("agent/missing.md"));
+	});
+
+	it("does not rewrite external links, anchors, or examples inside code", () => {
+		writePluginFile("agent/operating-contract.md", "# 共享操作合同");
+		writePluginFile(
+			"agent/agents/lead.md",
+			[
+				"外部 [手册](https://example.com/guide.md) 与 [锚点](#setup) 照旧。",
+				"",
+				"```md",
+				"[示例](../operating-contract.md)",
+				"```",
+				"",
+				"行内 `[示例](../operating-contract.md)` 也照旧。",
+			].join("\n"),
+		);
+
+		const { agents } = buildPluginAgentPresets({ plugins: [leader()], logger: logger() });
+
+		const prompt = agents[0]?.blueprint.systemPrompt ?? "";
+		expect(prompt).toContain("](https://example.com/guide.md)");
+		expect(prompt).toContain("](#setup)");
+		expect(prompt).toContain("```md\n[示例](../operating-contract.md)\n```");
+		expect(prompt).toContain("`[示例](../operating-contract.md)`");
+	});
+
+	it("rewrites links in the team workflow and in a member brief", () => {
+		writePluginFile("agent/operating-contract.md", "# 共享操作合同");
+		writePluginFile("agent/agents/lead.md", "主控。");
+		writePluginFile("agent/agents/dev.md", "开发。");
+		writePluginFile("agent/workflows/studio.md", "按[共享操作合同](../operating-contract.md)推进。");
+		writePluginFile("agent/brief.md", "成员见[共享操作合同](operating-contract.md)。");
+
+		const { teams } = buildPluginAgentPresets({
+			plugins: [
+				installed({
+					agents: [
+						{ id: "lead", name: "主控", systemPromptPath: "agent/agents/lead.md" },
+						{ id: "dev", name: "开发", systemPromptPath: "agent/agents/dev.md" },
+					],
+					teams: [
+						{
+							id: "studio",
+							name: "表单工坊",
+							workflowPath: "agent/workflows/studio.md",
+							members: [
+								{ agent: "lead", responsibility: "调度。" },
+								{ agent: "dev", responsibility: "实现。", instructionsPath: "agent/brief.md" },
+							],
+						},
+					],
+				} as NonNullable<InstalledPlugin["agent"]>),
+			],
+			logger: logger(),
+		});
+
+		expect(teams[0]?.workflow).toContain(`](${absolute("agent/operating-contract.md")})`);
+		// 队长拿到的是 workflow、成员拿到的是任务书，两条注入路径都得改写。
+		expect(teams[0]?.members[1]?.instructions).toContain(`](${absolute("agent/operating-contract.md")})`);
+	});
+
+	it("keeps the text as written when the plugin has no root to resolve against", () => {
+		const { agents } = buildPluginAgentPresets({
+			plugins: [
+				installed(
+					{ agents: [{ id: "lead", name: "主控", systemPromptPath: "agent/agents/lead.md" }] },
+					{ rootPath: "" },
+				),
+			],
+			logger: logger(),
+			readResource: () => "先读[共享操作合同](../operating-contract.md)。",
+		});
+
+		expect(agents[0]?.blueprint.systemPrompt).toBe("先读[共享操作合同](../operating-contract.md)。");
+	});
+
+	// 实机故障的那一支团队：队长靠 `../operating-contract.md` 找合同，宿主以前原样留给它。
+	it("gives the shipped eform-craft leader a readable path to its operating contract", () => {
+		const pluginRoot = join(process.cwd(), "..", "..", "packages", "plugins", "presets", "eform-craft");
+		const manifest = JSON.parse(readFileSync(join(pluginRoot, "plugin.json"), "utf-8")) as {
+			id: string;
+			agent: NonNullable<InstalledPlugin["agent"]>;
+		};
+		const contract = join(pluginRoot, "agent", "operating-contract.md").replace(/\\/g, "/");
+
+		const { agents, teams } = buildPluginAgentPresets({
+			plugins: [
+				{
+					id: manifest.id,
+					enabled: true,
+					defaultLocale: "zh",
+					locales: {},
+					rootPath: pluginRoot,
+					agent: manifest.agent,
+				},
+			] as unknown as InstalledPlugin[],
+			logger: logger(),
+		});
+
+		const leader = agents.find((agent) => agent.agentId === "eform");
+		expect(leader?.blueprint.systemPrompt).toContain(`](${contract})`);
+		expect(leader?.blueprint.systemPrompt).not.toContain("](../operating-contract.md)");
+		// 队长的任务书走 workflow，成员的走 instructions，两条路都到得了合同。
+		expect(teams[0]?.workflow).not.toContain("](../operating-contract.md)");
+		for (const member of teams[0]?.members ?? []) {
+			expect(member.instructions ?? "").not.toContain("](../operating-contract.md)");
+		}
 	});
 });

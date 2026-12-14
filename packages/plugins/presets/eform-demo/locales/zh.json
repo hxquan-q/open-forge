@@ -12,5 +12,5 @@
 	"agent.tester.name": "测试",
 	"agent.tester.description": "仅按需验证受影响的既有行为，不做交互测试。",
 	"agent.deployer.name": "部署",
-	"agent.deployer.description": "按授权集成私有分支，只构建前端包（不打 jar、不重启服务），交付 AIMES 测试环境部署信息卡。"
+	"agent.deployer.description": "按授权集成私有分支，只构建前端包（不打 jar、不重启服务），注册 AIMES 测试环境菜单并交付部署信息卡。"
 }

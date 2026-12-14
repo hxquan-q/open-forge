@@ -1,6 +1,6 @@
 // Modified by The Open Forge contributors.
 import { existsSync, readFileSync } from "node:fs";
-import { extname, resolve } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import type { AgentBlueprint, AgentProfileLifecycle, AgentResourceMode } from "@vetta/agent-team";
 import { EMPTY_AGENT_ABILITIES, pluginBlueprintId } from "@vetta/agent-team";
 import type { InstalledPlugin } from "../../preload/api-types/plugins.js";
@@ -218,6 +218,7 @@ function buildAgentPreset(
 	if (!systemPrompt || systemPrompt.trim().length === 0) {
 		throw new Error("agent declares neither systemPrompt nor a readable systemPromptPath");
 	}
+	const promptText = applyPluginResourceLinks(systemPrompt, plugin, declared.systemPromptPath);
 
 	const defaultLocale = plugin.defaultLocale ?? "zh";
 	const rawName = declared.name;
@@ -232,7 +233,7 @@ function buildAgentPreset(
 		// 原样保留 `%key%`：渲染进程拿插件 locales 现场解析，切语言才能立刻跟上。
 		name: rawName,
 		description: rawDescription,
-		systemPrompt: systemPrompt.trimEnd(),
+		systemPrompt: promptText.trimEnd(),
 		defaultAbilities:
 			declared.abilities === "own"
 				? { ...EMPTY_AGENT_ABILITIES, selectionMode: "custom", plugins: [plugin.id] }
@@ -310,7 +311,10 @@ function buildTeamPreset(
 	index: AgentPresetIndex,
 	input: BuildPluginAgentPresetsInput,
 ): PluginTeamPreset {
-	const workflow = declared.workflowPath ? readTextResource(plugin, declared.workflowPath, input) : declared.workflow;
+	const workflowText = declared.workflowPath
+		? readTextResource(plugin, declared.workflowPath, input)
+		: declared.workflow;
+	const workflow = workflowText ? applyPluginResourceLinks(workflowText, plugin, declared.workflowPath) : workflowText;
 	const defaultLocale = plugin.defaultLocale ?? "zh";
 	const members: PluginTeamPresetMember[] = [];
 	const slotKeys = new Set<string>();
@@ -331,12 +335,13 @@ function buildTeamPreset(
 			continue;
 		}
 		// 任务书从消费方的包里读：写它的人是声明这支团队的插件，不是被引用的那一方。
-		const instructions = member.instructionsPath
+		const briefText = member.instructionsPath
 			? readTextResource(plugin, member.instructionsPath, input)
 			: member.instructions;
-		if (member.instructionsPath && !instructions) {
+		if (member.instructionsPath && !briefText) {
 			throw new Error(`team member brief is missing: ${member.instructionsPath}`);
 		}
+		const instructions = briefText ? applyPluginResourceLinks(briefText, plugin, member.instructionsPath) : briefText;
 		members.push({
 			slotKey,
 			blueprintId: pluginBlueprintId(resolved.pluginId, resolved.agentId),
@@ -403,4 +408,120 @@ function safeResolve(plugin: InstalledPlugin, relativePath: string): string | un
 	const target = resolve(root, relativePath);
 	if (target !== root && !target.startsWith(`${root}/`) && !target.startsWith(`${root}\\`)) return undefined;
 	return target;
+}
+
+/** 提示词里的 markdown 行内链接：`[文字](目标)`，目标可带标题。 */
+const MARKDOWN_LINK_TARGET = /\]\(([^()\s]+)(\s+"[^"]*")?\)/g;
+
+/** 围栏代码块的开合标记（``` 与 ~~~ 各自成对）。 */
+const FENCE_MARKER = /^\s*(`{3,}|~{3,})/;
+
+/**
+ * 把插件正文里指向本插件文件的相对链接改写成绝对路径，并在末尾带上资源根提示。
+ *
+ * 插件目录通常在用户工作区之外（系统插件在 App 资源目录、已安装插件在带版本号的目录），
+ * 智能体拿到的只是一段纯文本：`](../operating-contract.md)` 在它那里没有解析基准，结果就是
+ * 按文件名去自己的用户目录里全盘搜索，注定搜不到。装配时用插件自己的 `rootPath` 补全，是唯一
+ * 能把「文件在哪」这个事实交给它的地方，也不必把正文再抄一份进提示词——那会造出第二个事实源。
+ *
+ * 解析基准按 markdown 语义取「这段文本所在文件的目录」，所以只处理有源文件的正文：内联字面量
+ * 没有源文件，也就没有可信的基准，既不改写也不加资源根说明。目标越界、不存在、外部链接、锚点，
+ * 以及代码里的示例一律保持原文：指向不存在文件的绝对路径比原相对链接更糟，它会把智能体引向一次
+ * 必然失败的读取。
+ */
+function applyPluginResourceLinks(text: string, plugin: InstalledPlugin, sourcePath: string | undefined): string {
+	if (!plugin.rootPath || !sourcePath) return text;
+	// 源文件读不出来（测试替身、文件已被删）同样没有可信的基准目录，保持原文。
+	const source = safeResolve(plugin, sourcePath);
+	if (!source || !existsSync(source)) return text;
+	const baseDir = dirname(sourcePath);
+	const rewritten = rewritePluginLinks(text, (target) => resolvePluginLinkTarget(plugin, baseDir, target));
+	return `${rewritten.trimEnd()}\n\n${pluginResourceNote(plugin, rewritten !== text)}`;
+}
+
+/** 逐行改写：围栏代码块与行内代码里的示例不动。 */
+function rewritePluginLinks(text: string, resolveTarget: (target: string) => string | undefined): string {
+	let fence: string | undefined;
+	const rewritten = text.split("\n").map((line) => {
+		const marker = FENCE_MARKER.exec(line)?.[1];
+		if (marker) {
+			// 只有同一种字符才合得上，``` 块里写 ~~~ 这类示例不会被误判成闭合。
+			if (fence === undefined) fence = marker[0];
+			else if (marker[0] === fence) fence = undefined;
+			return line;
+		}
+		if (fence !== undefined) return line;
+		// 行内代码段原样保留，只有代码之外的片段参与改写。
+		return line
+			.split(/(`+[^`]*`+)/)
+			.map((segment, index) => (index % 2 === 1 ? segment : rewriteLinksIn(segment, resolveTarget)))
+			.join("");
+	});
+	return rewritten.join("\n");
+}
+
+function rewriteLinksIn(segment: string, resolveTarget: (target: string) => string | undefined): string {
+	return segment.replace(MARKDOWN_LINK_TARGET, (match, target: string, title: string | undefined) => {
+		const resolved = resolveTarget(target);
+		return resolved ? `](${formatLinkTarget(resolved)}${title ?? ""})` : match;
+	});
+}
+
+/**
+ * 把链接目标解析成插件内的绝对路径；不该改写的目标返回 undefined。
+ *
+ * 基准只能是 `rootPath`：打包版与 dev 下的插件目录都不是进程 cwd 的一部分。
+ */
+function resolvePluginLinkTarget(plugin: InstalledPlugin, baseDir: string, target: string): string | undefined {
+	if (!isPluginRelativeTarget(target)) return undefined;
+	const hashIndex = target.indexOf("#");
+	const filePart = hashIndex >= 0 ? target.slice(0, hashIndex) : target;
+	const fragment = hashIndex >= 0 ? target.slice(hashIndex) : "";
+	const resolved = safeResolve(plugin, join(baseDir, decodeLinkPath(filePart)));
+	if (!resolved || !existsSync(resolved)) return undefined;
+	return `${toPosixPath(resolved)}${fragment}`;
+}
+
+/** 外部链接、协议地址、锚点与绝对路径都不是插件内相对链接。 */
+function isPluginRelativeTarget(target: string): boolean {
+	if (!target || target.startsWith("#")) return false;
+	if (target.startsWith("/") || target.startsWith("\\")) return false;
+	// `https:`、`file:`、`data:`，以及 Windows 的 `C:` 都带协议式前缀。
+	return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target);
+}
+
+/** markdown 里的 `%20` 是编码，落到磁盘路径要还原；编码坏了就按原样用。 */
+function decodeLinkPath(path: string): string {
+	try {
+		return decodeURIComponent(path);
+	} catch {
+		return path;
+	}
+}
+
+/**
+ * 链接目标的落地写法：含空格或括号的路径必须用尖括号包起来，否则 markdown 会在空格处截断。
+ * 插件根可能落在 `Program Files` 这类目录下，这条不是理论问题。
+ */
+function formatLinkTarget(path: string): string {
+	if (!/[\s()<>]/.test(path)) return path;
+	return `<${path.replace(/</g, "%3C").replace(/>/g, "%3E")}>`;
+}
+
+function toPosixPath(path: string): string {
+	return path.replace(/\\/g, "/");
+}
+
+/**
+ * 提示词末尾的资源根说明。
+ *
+ * 没有它，智能体即使拿到了绝对路径，也会先在用户目录里按文件名搜一遍——实机就是这么发生的。
+ * 「已改写」这句只在真的改过时才出现，否则等于告诉它一句不成立的事实。
+ */
+function pluginResourceNote(plugin: InstalledPlugin, rewritten: boolean): string {
+	const root = toPosixPath(plugin.rootPath);
+	const guidance = "需要读取插件内的文档时直接用 Read 读该根下的文件，不要按文件名在用户目录或工作区里全盘搜索。";
+	return rewritten
+		? `本插件资源根：${root}。本提示中指向插件内文件、且能解析到的相对链接已改写为绝对路径；${guidance}`
+		: `本插件资源根：${root}。${guidance}`;
 }

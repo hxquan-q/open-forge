@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { spawn } from "node:child_process";
 import type { CommandProcessPort, DesktopCommandResult } from "@vetta/runtime-tools";
 import { killNodeProcessTree } from "./process-tree.js";
@@ -11,15 +12,23 @@ export class NodeCommandProcessAbortedError extends Error {
 	}
 }
 
+type NodeCommandProcessOptions = Parameters<CommandProcessPort["run"]>[2] & {
+	readonly detached?: boolean;
+};
+
+export interface NodeCommandProcessPort extends CommandProcessPort {
+	run(executable: string, args: readonly string[], options: NodeCommandProcessOptions): Promise<DesktopCommandResult>;
+}
+
 /** Creates a cancellable Node child-process implementation of CommandProcessPort. */
-export function createNodeCommandProcessHost(): CommandProcessPort {
+export function createNodeCommandProcessHost(): NodeCommandProcessPort {
 	return { run: (executable, args, options) => runCommandProcess(executable, args, options) };
 }
 
 function runCommandProcess(
 	executable: string,
 	args: readonly string[],
-	options: Parameters<CommandProcessPort["run"]>[2],
+	options: NodeCommandProcessOptions,
 ): Promise<DesktopCommandResult> {
 	return new Promise((resolve, reject) => {
 		if (options.signal?.aborted) {
@@ -27,7 +36,7 @@ function runCommandProcess(
 			return;
 		}
 		const child = spawn(executable, [...args], {
-			detached: true,
+			detached: options.detached ?? true,
 			stdio: ["ignore", "pipe", "pipe"],
 			windowsHide: true,
 			env: process.env,

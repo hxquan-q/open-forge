@@ -366,6 +366,10 @@ function presetTeamMembers(
  *
  * 队长带的是团队级的流水线任务书（`workflow`），其余成员各带自己的 `instructions`——清单校验
  * 已经拦过「队长又写自己的任务书」，所以这里两者不会同时出现。
+ *
+ * 这两份文本在装配时已把插件内相对链接改写成绝对路径（见 plugin-agent-presets）。绝对路径随插件
+ * 目录走：已安装插件在 `versions/<版本>` 下，升级即换目录。所以每次都从当前预设重算、由
+ * {@link sameTeam} 比对后整份覆盖，不能改成沿用旧值——否则升级后会留下一批指向旧目录的死路径。
  */
 function memberAssignment(
 	preset: PluginTeamPreset,
