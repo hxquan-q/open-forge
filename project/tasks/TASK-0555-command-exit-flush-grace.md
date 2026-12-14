@@ -1,7 +1,7 @@
 ---
 id: TASK-0555
 type: task
-status: verifying
+status: done
 priority: P1
 owner: root
 source: ci-failure
@@ -22,9 +22,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -41,3 +41,8 @@ updated: 2026-11-30
 - 实际修改：foreground/background/Bash exit flush fallback 从 100ms 调至 1s，并保留 daemon 有界返回。
 - 验证：runtime-node 定向 11/11；`test:impact` 31 files/255 tests；`bun run check` 通过。
 - 未运行与风险：Linux 高负载场景由 CI 复核；1s 仍是确定性 bounded fallback，不等待 daemon 无限退出。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、impact 与完整 `bun run check` 通过证据已在交付记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

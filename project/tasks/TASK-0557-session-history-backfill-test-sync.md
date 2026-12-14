@@ -1,7 +1,7 @@
 ---
 id: TASK-0557
 type: task
-status: verifying
+status: done
 priority: P2
 owner: root
 source: ci-failure
@@ -24,9 +24,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391]
-integration_status: pending
+integration_status: integrated
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -46,3 +46,8 @@ updated: 2026-11-30
 - 实际修改：`runtime fallback` 用例不再依赖一次 microtask 加零毫秒 timer 的偶然顺序，改为 `vi.waitFor` 等 canonical 历史真实落入 store；新增 BUG-0209、索引与发布说明 fragment。
 - 验证：定向 session-switch 测试连续 3 轮 9/9 通过，两处脆弱定时等待改后单轮 9/9 通过；`test:impact` desktop direct 9/9 通过；`bun run check` 通过；`bun run check:quick` 通过。
 - 未运行与风险：未运行真实 Desktop/UI；本切片只验证测试同步方式，不改变生产历史回填性能或顺序。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试与 impact 证据已在交付记录中齐备，但原记录未记载完整 `bun run check`；该缺口由 2026-12-14 用户手跑的全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan`（全包通过）覆盖。验证边界仅为范围外已知限制，据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

@@ -1,7 +1,7 @@
 ---
 id: BUG-0220
 type: bug
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop
 requirement:
@@ -12,7 +12,7 @@ related_plan: []
 related_tasks: [TASK-0586]
 related_issues: []
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -64,3 +64,8 @@ updated: 2026-12-01
 - 测试：新增 `MemoryPageView.test.tsx`；旧实现缺少 `flex-1` 时失败，修复后通过。
 - 检查：`bun run test:impact -- packages/theme-ui/src/scheduler/MemoryPageView.tsx packages/theme-ui/src/scheduler/MemoryPageView.test.tsx` 通过；Fresh `verify:ui:pw run-code --filename=/tmp/ui-memory-verify.js` 通过（Explicit only/Off 可点，`aria-pressed` 切换，无 page/console errors）；`bun run check` 与 `bun run test:unit`（6928 passed / 8 skipped）通过。
 - 未运行及原因：未运行 packaged 产物实机验证；本次为 Renderer 布局类名修复，已由 dev Fresh UI 与组件合同覆盖。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试、impact、完整 `bun run check` 及 Fresh `verify:ui` 复验通过证据已在修复记录中齐备，据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

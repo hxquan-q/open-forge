@@ -1,7 +1,7 @@
 ---
 id: TASK-0589
 type: task
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement: []
@@ -39,9 +39,9 @@ exclusive_paths:
   - packages/runtime-node/test/memory/worker-lifecycle.test.ts
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -63,3 +63,8 @@ updated: 2026-12-01
 - 验证：`memory-control-service.test.ts` 11/11 通过；`worker-lifecycle.test.ts` 5/5 通过；`bun run test:impact -- <4 files>` desktop direct/related 11/11、runtime-node direct 5/5、related 64/64；`check:quick` 通过（仅 v0.1.5 release-notes 既有建议）；`check-project-indexes` 通过；`bun run check` 通过。
 - 未运行及原因：Fresh `verify:ui` `/memory` 首屏未在本轮重跑；同一路径已由真实存储并发回归覆盖，UI 仅展示列表错误态，主进程修复不改变 IPC/渲染合同。
 - 风险：`acquireMemoryStoreLease` 是进程内共享池，in-flight 去重只影响同一 databasePath 的首次并发 open；跨进程仍由 SQLite WAL + busy_timeout 承担（既有注释）。lease owner 语义不变。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试与 impact 证据已在交付记录中齐备，但原记录未记载完整 `bun run check`；该缺口由 2026-12-14 用户手跑的全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan`（全包通过）覆盖。验证边界仅为范围外已知限制，据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

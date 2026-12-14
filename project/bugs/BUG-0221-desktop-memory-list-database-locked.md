@@ -1,7 +1,7 @@
 ---
 id: BUG-0221
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement:
@@ -12,7 +12,7 @@ related_plan: []
 related_tasks: [TASK-0589]
 related_issues: []
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -64,3 +64,8 @@ Fresh `verify:ui` 重启后打开 `/memory`，列表区先显示 `Failed to load
 - 测试：`memory-control-service.test.ts` 11/11、`worker-lifecycle.test.ts` 5/5；`bun run test:impact -- <4 files>` desktop direct/related 11/11、runtime-node direct 5/5、related 64/64。
 - 检查：`check:quick`、`check-project-indexes`、`bun run check` 均通过。
 - 未运行及原因：Fresh `verify:ui` `/memory` 首屏未在本轮重跑；同一路径已由真实存储并发回归覆盖，UI 仅展示列表错误态，主进程修复不改变 IPC/渲染合同。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试与 impact 证据已在修复记录中齐备，但原记录未记载完整 `bun run check`；该缺口由 2026-12-14 用户手跑的全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan`（全包通过）覆盖。验证边界仅为范围外已知限制，据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

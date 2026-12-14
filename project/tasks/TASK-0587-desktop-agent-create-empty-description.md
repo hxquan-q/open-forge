@@ -1,7 +1,7 @@
 ---
 id: TASK-0587
 type: task
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop
 requirement: []
@@ -38,9 +38,9 @@ exclusive_paths:
   - .github/release-notes/fragments/v0.1.6/
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -64,3 +64,8 @@ updated: 2026-12-01
 - 编号与索引验证：`node scripts/quality/check-project-indexes.mjs`、`check:quick` 与 pre-commit guards 通过。TASK-0585 已被 `xquan` 的 packaged-host-port-e2e 占用，TASK-0586 由在途记忆布局修复占用；按下一四位编号，本智能体修复顺延为 TASK-0587，缺陷记录保持 BUG-0219。PR #81 已关闭（`xquan` 已自行将记忆打包任务顺延为 TASK-0580）。
 - 未运行与风险：未做 packaged 产物验证；风险低，改动仅限创建回退与卡片兜底文案。
 - 发布：未授权。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、impact、完整 `bun run check` 及 Fresh `verify:ui` 复验通过证据已在交付记录中齐备，据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

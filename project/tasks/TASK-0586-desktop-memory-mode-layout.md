@@ -1,7 +1,7 @@
 ---
 id: TASK-0586
 type: task
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop
 requirement: []
@@ -40,9 +40,9 @@ exclusive_paths:
   - packages/theme-ui/src/scheduler/MemoryPageView.test.tsx
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -64,3 +64,8 @@ updated: 2026-12-01
 - 评审与集成：已按 ui-review 复核任务路径（模式切换是页头主任务，控件必须可达）；自审通过，CI/Review 以 PR 为准。
 - 编号与索引验证：`TASK-0586`/`BUG-0220` 接续 origin/xquan 最高 TASK-0584/BUG-0218（TASK-0585/BUG-0219 已由 PR #83 占用但未合入）；`node scripts/quality/check-project-indexes.mjs` 与 `bun run check:quick -- <本次文件>` 通过。
 - 未运行与风险：未跑 packaged/Electron 全量重建；风险低，仅根节点 flex 合同变化。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、impact、完整 `bun run check` 及 Fresh `verify:ui` 复验通过证据已在交付记录中齐备，据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

@@ -1,13 +1,13 @@
 ---
 id: BUG-0207
 type: bug
-status: verifying
+status: done
 priority: P1
 owner: root
 source: ci-failure
 related_tasks: [TASK-0555]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -25,3 +25,8 @@ updated: 2026-11-30
 
 - 修复：foreground/background/Bash exit flush fallback 从 100ms 调至 1s，保留 daemon 有界返回。
 - 验证：runtime-node 定向 11/11；`test:impact` 31 files/255 tests；`bun run check` 通过。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试、impact 与完整 `bun run check` 通过证据已在修复记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

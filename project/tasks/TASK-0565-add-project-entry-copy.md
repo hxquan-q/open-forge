@@ -1,7 +1,7 @@
 ---
 id: TASK-0565
 type: task
-status: verifying
+status: done
 priority: P3
 owner: apps/desktop
 source: upstream-uiux; BUG-0214
@@ -27,9 +27,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391, TASK-0548, TASK-0556, TASK-0557, TASK-0558, TASK-0559, TASK-0561, TASK-0563 ]
-integration_status: pending
+integration_status: integrated
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -51,3 +51,8 @@ updated: 2026-11-30
 - 评审与集成：已自审 diff，未改菜单结构和创建流程；待 PR/CI 复核。集成顺序：本任务基于 TASK-0563 后的 xquan；与其他仅任务/缺陷焦点表重叠的登记任务按先到先合，焦点表冲突按双方行并集保留，不覆盖彼此记录。
 - 未运行与风险：未运行实机 `verify:ui:*`。
 - 发布：未授权发布；用户可见文案变化写入 v0.1.6 fragment，待下一开发版本汇编。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、impact 与完整 `bun run check` 通过证据已在交付记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

@@ -1,13 +1,13 @@
 ---
 id: BUG-0215
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: ssh-transport
 source: ci-evidence
 related_tasks: [TASK-0566]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -31,3 +31,8 @@ updated: 2026-11-30
 ## 回归测试
 
 - 同一用例在 `runner.run` 的同步 deadline 计算窗口固定 `Date.now`，继续精确断言 240000；恢复时钟后完成握手。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 属测试确定性/基础设施修复，改前失败基线、改后回归（测试本身及影响面）已在修复记录中齐备，不含生产行为变化，据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

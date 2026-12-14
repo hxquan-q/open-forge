@@ -71,49 +71,49 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0597` | `verifying` | — | [Terminal 交互 shell PTY 基准](TASK-0597-terminal-interactive-pty-bench.md)：覆盖真实 shell 命令写入、token 输出与退出边界。 |
 | `TASK-0596` | `done` | — | [Terminal fanout/真实 PTY 基准趋势比较](TASK-0596-terminal-session-trend.md)：同机同夹具比较输出合批与真实 PTY 洪水报告并产出 verdict。 |
 | `TASK-0595` | `done` | — | [Terminal 真实 PTY 输出洪水基准](TASK-0595-terminal-pty-flood-bench.md)：覆盖真实终端分块到主进程合批的字节完整性与事件循环延迟。 |
-| `TASK-0594` | `verifying` | — | [Terminal 输出事件合批 fanout 基准](TASK-0594-terminal-fanout-bench.md)：量化输出洪水下 data 事件压缩、字节完整性与退出 flush。 |
-| `TASK-0593` | `verifying` | — | [Terminal 输出事件合批性能优化](TASK-0593-terminal-output-batching.md)：合并高频小块输出，降低 renderer IPC 事件风暴。 |
-| `TASK-0592` | `verifying` | — | [Desktop 记忆模式保存失败反馈修复](TASK-0592-desktop-memory-mode-save-feedback.md)：模式切换保留已配置预算，保存失败/自动缺模型显示可见错误。 |
+| `TASK-0594` | `done` | — | [Terminal 输出事件合批 fanout 基准](TASK-0594-terminal-fanout-bench.md)：量化输出洪水下 data 事件压缩、字节完整性与退出 flush。 |
+| `TASK-0593` | `done` | — | [Terminal 输出事件合批性能优化](TASK-0593-terminal-output-batching.md)：合并高频小块输出，降低 renderer IPC 事件风暴。 |
+| `TASK-0592` | `done` | — | [Desktop 记忆模式保存失败反馈修复](TASK-0592-desktop-memory-mode-save-feedback.md)：模式切换保留已配置预算，保存失败/自动缺模型显示可见错误。 |
 | `TASK-0591` | `verifying` | — | [Terminal 输出洪水基准趋势比较](TASK-0591-terminal-output-trend.md)：校验同机同夹具并输出 flood/replay 性能 verdict。 |
 | `TASK-0590` | `verifying` | — | [Terminal 输出洪水尾部缓冲性能优化](TASK-0590-terminal-output-ring-buffer.md)：建立输出 flood 基准并把尾部缓冲溢出改成摊销常量时间。 |
-| `TASK-0589` | `verifying` | — | [Desktop 记忆控制面并发打开数据库锁修复](TASK-0589-desktop-memory-control-concurrent-open.md)：记忆控制面复用进程内 store lease，避免首次/并发列表触发 database is locked。 |
+| `TASK-0589` | `done` | — | [Desktop 记忆控制面并发打开数据库锁修复](TASK-0589-desktop-memory-control-concurrent-open.md)：记忆控制面复用进程内 store lease，避免首次/并发列表触发 database is locked。 |
 | `TASK-0588` | `verifying` | — | [Packaged Desktop 首条开发任务落地 E2E 覆盖](TASK-0588-packaged-first-task-e2e.md)：本地确定性模型下验证首条 prompt 到响应/文件落地。 |
-| `TASK-0587` | `verifying` | — | [Desktop 创建智能体空简介回归修复](TASK-0587-desktop-agent-create-empty-description.md)：修复空白创建覆盖默认简介并让卡片不再误报配置缺失。 |
-| `TASK-0586` | `verifying` | — | [Desktop 记忆模式控件不可点击布局修复](TASK-0586-desktop-memory-mode-layout.md)：让记忆页根节点占满内容区，恢复模式切换点击。 |
-| `TASK-0585` | `verifying` | — | [Packaged Desktop Host MessagePort E2E 覆盖](TASK-0585-packaged-host-port-e2e.md)：真实 packaged renderer 验证 Host 端口握手到达协议层。 |
+| `TASK-0587` | `done` | — | [Desktop 创建智能体空简介回归修复](TASK-0587-desktop-agent-create-empty-description.md)：修复空白创建覆盖默认简介并让卡片不再误报配置缺失。 |
+| `TASK-0586` | `done` | — | [Desktop 记忆模式控件不可点击布局修复](TASK-0586-desktop-memory-mode-layout.md)：让记忆页根节点占满内容区，恢复模式切换点击。 |
+| `TASK-0585` | `done` | — | [Packaged Desktop Host MessagePort E2E 覆盖](TASK-0585-packaged-host-port-e2e.md)：真实 packaged renderer 验证 Host 端口握手到达协议层。 |
 | `TASK-0584` | `in_progress` | — | [Desktop 启动 safeStorage 阻塞修复](TASK-0584-startup-safe-storage-block.md)：空模型配置不再无谓触发 macOS 钥匙串授权。 |
 | `TASK-0583` | `verifying` | — | [Desktop baseline 隐藏窗口绘制信号识别](TASK-0583-desktop-baseline-hidden-paint.md)：识别 hidden-skipped renderer 日志，恢复准确启动测量。 |
 | `TASK-0582` | `verifying` | — | [Desktop 启动与内存趋势比较](TASK-0582-desktop-resource-trend.md)：比较同机同负载启动耗时与内存 p50 并输出机器可读 verdict。 |
 | `TASK-0581` | `verifying` | — | [Desktop 扫描冷热趋势比较](TASK-0581-desktop-scan-trend.md)：比较同负载 warm 扫描样本并输出机器可读 verdict。 |
 | `TASK-0580` | `verifying` | — | [Desktop 记忆/打包评审修补](TASK-0580-desktop-memory-packaging-review-followups.md)：修复记忆注册表启动阻断、SQLite prebuild 异平台裁剪与 packaged 记忆库运行验证。 |
 | `TASK-0575` | `verifying` | — | [Desktop 日常使用 QA 修复切片](TASK-0575-desktop-daily-use-qa-fixes.md)：修复 Fresh 走查发现的记忆 SQLite 驱动解析/目录自愈、dev 版本号回退、模型设置保存失败反馈与评审修补问题。 |
-| `TASK-0564` | `verifying` | — | [vetta-ui-design macOS 临时目录 realpath 修复](TASK-0564-vetta-design-macos-temp-realpath.md)：统一 Vite 测试 fixture 路径表示，解除 macOS CI 误红。 |
-| `TASK-0566` | `verifying` | — | [SSH deadline 测试确定性修复](TASK-0566-ssh-deadline-test-deterministic.md)：固定同步 deadline 计算窗口时钟，消除 macOS CI 1ms 误红。 |
-| `TASK-0567` | `verifying` | — | [自主发布 harness Git 配置隔离](TASK-0567-agent-release-test-gitconfig-isolation.md)：消除宿主机 URL rewrite 对发布器测试的污染。 |
+| `TASK-0564` | `done` | — | [vetta-ui-design macOS 临时目录 realpath 修复](TASK-0564-vetta-design-macos-temp-realpath.md)：统一 Vite 测试 fixture 路径表示，解除 macOS CI 误红。 |
+| `TASK-0566` | `done` | — | [SSH deadline 测试确定性修复](TASK-0566-ssh-deadline-test-deterministic.md)：固定同步 deadline 计算窗口时钟，消除 macOS CI 1ms 误红。 |
+| `TASK-0567` | `done` | — | [自主发布 harness Git 配置隔离](TASK-0567-agent-release-test-gitconfig-isolation.md)：消除宿主机 URL rewrite 对发布器测试的污染。 |
 | `TASK-0568` | `verifying` | — | [会话历史增量读取性能基准](TASK-0568-session-history-benchmark.md)：量化长会话列表、整读、缓存与追加读取。 |
 | `TASK-0569` | `verifying` | — | [打包 Desktop Host 端口修复](TASK-0569-desktop-host-port-dom-adapter.md)：修复实机新会话 Host 端口与空会话目录失败。 |
 | `TASK-0570` | `verifying` | — | [添加项目菜单项文案回归覆盖](TASK-0570-add-project-menu-regression.md)：防止菜单内“新建项目”入口丢失。 |
 | `TASK-0571` | `verifying` | — | [Markdown 渲染基准浏览器回退](TASK-0571-markdown-bench-browser-fallback.md)：缺少捆绑 Chromium 时自动使用系统 Chrome。 |
-| `TASK-0572` | `verifying` | — | [Markdown 基准浏览器回退评审修补](TASK-0572-markdown-bench-browser-review.md)：聚合缺失诊断并保持显式通道语义。 |
+| `TASK-0572` | `done` | — | [Markdown 基准浏览器回退评审修补](TASK-0572-markdown-bench-browser-review.md)：聚合缺失诊断并保持显式通道语义。 |
 | `TASK-0573` | `verifying` | — | [Markdown 基准正确性 Oracle](TASK-0573-markdown-bench-oracle.md)：性能结果必须与一次性渲染 oracle 同报。 |
 | `TASK-0574` | `verifying` | — | [扫描基线冷热拆分](TASK-0574-scan-cold-hot-baseline.md)：区分首轮冷缓存与后续热缓存性能样本。 |
 | `TASK-0577` | `verifying` | — | [侧栏拖拽手柄双击恢复默认宽度](TASK-0577-resize-handle-reset.md)：提供低学习成本的面板宽度恢复路径。 |
 | `TASK-0578` | `verifying` | — | [会话历史基准趋势比较](TASK-0578-session-history-trend.md)：用基线对比输出机器可读改进/回归 verdict。 |
 | `TASK-0579` | `verifying` | — | [Markdown 渲染基准趋势比较](TASK-0579-markdown-render-trend.md)：用同场景基线对比输出机器可读改进/回归 verdict。 |
-| `TASK-0565` | `verifying` | — | [项目侧栏添加入口文案修正](TASK-0565-add-project-entry-copy.md)：入口按钮改为“添加项目”，菜单内“新建项目”保持不动。 |
+| `TASK-0565` | `done` | — | [项目侧栏添加入口文案修正](TASK-0565-add-project-entry-copy.md)：入口按钮改为“添加项目”，菜单内“新建项目”保持不动。 |
 | `TASK-0563` | `verifying` | — | [Release 沙盒豁免变量收口](TASK-0563-release-sandbox-warning.md)：移除过期一次性豁免对正式发布的降级和误导文案。 |
 | `TASK-0562` | `verifying` | — | [Release 文档硬化](TASK-0562-release-doc-hardening.md)：修正发布凭据边界、动态平台数量与任务登记。 |
 | `TASK-0561` | `verifying` | — | [Release 评审合同修补](TASK-0561-release-review-contract-repair.md)：修正任务登记、runbook 与部分凭据缺失覆盖。 |
 | `TASK-0560` | `verifying` | — | [Release 平台范围文档与测试补强](TASK-0560-release-docs-test-followup.md)：修正三平台文档承诺并覆盖无 macOS 凭据矩阵。 |
 | `TASK-0548` | `verifying` | — | [批量队列状态面板本地化、单遍统计与视觉 token 收口](TASK-0548-batch-queue-status-polish.md)：英文界面去硬编码中文，计数单遍聚合，失败/等待状态改语义 token。 |
-| `TASK-0556` | `verifying` | — | [命令退出 flush 事件循环让渡修复](TASK-0556-exit-flush-eventloop-yield.md)：保留退出边界输出，并在后台任务完成前等待输出文件 flush 闭合。 |
+| `TASK-0556` | `done` | — | [命令退出 flush 事件循环让渡修复](TASK-0556-exit-flush-eventloop-yield.md)：保留退出边界输出，并在后台任务完成前等待输出文件 flush 闭合。 |
 | `TASK-0559` | `verifying` | — | [Desktop release 平台范围收口](TASK-0559-release-platform-scope.md)：默认只发布 Windows/macOS，Linux 改为手动显式 opt-in。 |
-| `TASK-0558` | `verifying` | — | [Windows affected tests 超时预算修复](TASK-0558-windows-affected-test-timeout.md)：Windows matrix job 使用独立 90 分钟预算，避免完整桌面影响面被 45 分钟误杀。 |
-| `TASK-0557` | `verifying` | — | [会话历史回填测试同步修复](TASK-0557-session-history-backfill-test-sync.md)：用显式轮询等待 canonical 历史落 store，消除微任务/计时器顺序偶红。 |
+| `TASK-0558` | `done` | — | [Windows affected tests 超时预算修复](TASK-0558-windows-affected-test-timeout.md)：Windows matrix job 使用独立 90 分钟预算，避免完整桌面影响面被 45 分钟误杀。 |
+| `TASK-0557` | `done` | — | [会话历史回填测试同步修复](TASK-0557-session-history-backfill-test-sync.md)：用显式轮询等待 canonical 历史落 store，消除微任务/计时器顺序偶红。 |
 | `TASK-0553` | `verifying` | — | [McpAppSurface ready 测试竞态修复](TASK-0553-mcp-app-ready-test-flake.md)：先同步 listener 就绪再验证 origin 拒绝，消除 effect 挂载偶红。 |
 | `TASK-0551` | `verifying` | — | [本地观测 append 热路径优化](TASK-0551-observability-append-performance.md)：移除稳态全量扫描/排序，保留精确容量淘汰语义。 |
 | `TASK-0549` | `verifying` | — | [Bash 终端卡片后台任务状态本地化收口](TASK-0549-bash-terminal-i18n-polish.md)：英文界面去硬编码中文，保留现有终端卡片语义。 |
-| `TASK-0555` | `verifying` | — | [命令退出 flush 宽限期修正](TASK-0555-command-exit-flush-grace.md)：扩大 close 宽限预算，兼顾高负载 CI 输出保留与 daemon 有界返回。 |
+| `TASK-0555` | `done` | — | [命令退出 flush 宽限期修正](TASK-0555-command-exit-flush-grace.md)：扩大 close 宽限预算，兼顾高负载 CI 输出保留与 daemon 有界返回。 |
 | `TASK-0554` | `verifying` | — | [远程命令测试超时预算修复](TASK-0554-remote-command-test-timeout.md)：测试超时与 20 秒命令预算对齐，消除 macOS CI 高负载误红。 |
 | `TASK-0552` | `verifying` | — | [命令工具退出边界输出保留修复](TASK-0552-command-output-flush.md)：修复 exit/close 竞态导致短输出丢失，保持 daemon 管道有界返回。 |
 | `TASK-0550` | `verifying` | — | [macOS installed-package-root 路径比较](TASK-0550-macos-installed-package-root-test.md)：测试按 realpath 比较同一路径，消除 macOS `/var` 符号链接误红。 |
