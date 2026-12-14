@@ -44,6 +44,6 @@ Select an output chunk that actually contains the fixture's exposed `capturedUse
 - Product impact remains unconfirmed; this failure was in test artifact selection, not evidence of a shipped React runtime defect.
 
 ## 2026-12-14 收尾
-- 静态审视：本 Bug 的回归用例、impact 与 `check` 证据已在修复记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 静态审视：本 Bug 的定向测试、impact 与完整 `bun run check` 通过证据已在修复记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
 - 状态：verifying → done，updated → 2026-12-14。发布说明归入未发布 v0.1.6；未改已发布正文、未升版本。
 - 未据此宣称真实模型/实机验收已完成；未推送、未发布。

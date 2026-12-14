@@ -59,6 +59,6 @@ updated: 2026-12-14
 - 遗留：~9 处雷同私有 `errorMessage` helpers 归并、renderer console 侧同类 `[object Object]`——独立 refactor/后续项，已记入 BUG-0092 验证边界。
 
 ## 2026-12-14 收尾
-- 静态审视：本 Task 的定向测试、impact 与 `check` 证据已在交付记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 静态审视：本 Task 的定向测试与 impact 证据已在交付记录中齐备；原交付记录明确记载当年未运行完整 `bun run check`（当时有与本批无关的 guard 残留），此缺口由 2026-12-14 用户手跑的全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan`（全包通过）覆盖。验证边界仅为范围外已知限制（非待人工验收），据此收尾。
 - 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明归入未发布 v0.1.6；未改已发布正文、未升版本。
 - 未据此宣称真实模型/实机验收已完成；未推送、未发布。

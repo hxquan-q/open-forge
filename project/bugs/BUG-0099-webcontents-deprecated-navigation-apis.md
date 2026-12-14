@@ -64,6 +64,6 @@ updated: 2026-12-14
 - 验证边界：deprecation 噪音消除依赖运行时实际不再调用直属方法——`webview-session-host.ts` 持有的是真实 `WebContents`，其事件绑定未用废弃 API；`navigationHistory` 其余能力（getAllEntries/restore 等）未引入。
 
 ## 2026-12-14 收尾
-- 静态审视：本 Bug 的回归用例、impact 与 `check` 证据已在修复记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 静态审视：本 Bug 的定向测试与 impact 证据已在修复记录中齐备，但原交付记录未记载完整 `bun run check` 结果；该缺口由 2026-12-14 用户手跑的全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan`（全包通过）覆盖。验证边界仅为范围外已知限制（非待人工验收），据此收尾。
 - 状态：verifying → done，updated → 2026-12-14。发布说明归入未发布 v0.1.6；未改已发布正文、未升版本。
 - 未据此宣称真实模型/实机验收已完成；未推送、未发布。
