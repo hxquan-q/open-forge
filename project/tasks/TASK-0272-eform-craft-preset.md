@@ -1,7 +1,7 @@
 ---
 id: TASK-0272
 type: task
-status: verifying
+status: done
 priority: P1
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0014
@@ -23,7 +23,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-10-09
-updated: 2026-10-09
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -132,3 +132,13 @@ updated: 2026-10-09
   - `test/manifest.test.ts`：合同锚点新增页面定位断言——`实际表单页面` 与 `不是潦草原型` 必须在场、`视觉可糙` 必须不在场（防定位回退）。
 - 验证：包内合同测试 6/6 通过（含新锚点）；`check:quick -- <4 文件>` 全绿；`build:presets` 重新产出 vettapkg 并刷新 staging。
 - 未变：识别合同、四件套结构、确认门协议、权限面、manifest 零改动——本次仅页面定位措辞与防回退锚点。
+
+## 2026-12-14 收尾
+
+用户 2026-12-14 反馈 eform 系列已在真实会话中实跑通过（原话：「0272 那一连串也可以了，有实跑过」）。本 Task 交付的是纯提示词预置 `eform-craft`，原记录「人工功能验收：不适用」指的是启用面由 `build:presets` staging 验证、@eform 行为面另立任务；这次实跑正是对该行为面的真实走查：技能识别合同、四件套产物规范、确认门与修改循环在真实模型下走通。
+
+记录边界：本次以「系列整体实跑通过」为验收依据，未逐条重跑本 Task 验收面上的每个分支场景；随包文本合同只能证明指令在场且自洽，模型是否遵循由这次实跑背书。
+
+状态变更：`verifying → done`。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

@@ -1,7 +1,7 @@
 ---
 id: TASK-0632
 type: task
-status: verifying
+status: done
 priority: P2
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0032
@@ -22,7 +22,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -56,3 +56,13 @@ updated: 2026-12-09
 
 - 2026-12-09：用户实机测试发现主控越权改用既有检出顶替空目录项目根，并指认 demo 处理方式可作蓝本；授权按 demo 模式移植为正式冷启动合同，本轮完成红→绿→制品核对与记录。
 - 2026-12-09 复核修正：用户指出「克隆交责任成员」在五角色中没有落点，决策改为主控在获准后亲自执行克隆/拉取、只限环境勘察与准备，需求/开发/测试/部署仍归成员（除成员明确请求）；执行主体与边界以 [TASK-0633](TASK-0633-eform-main-agent-source-prep-boundary.md) 为准，本记录的「责任成员」表述不再生效。
+
+## 2026-12-14 收尾
+
+验收面：以空目录为项目根发起已授权表单任务时，主控先给出含克隆选项的询问，而不是改用其他路径的相同检出顶替声明项目根。这次实跑据此关闭。
+
+记录边界：本次以「系列整体实跑通过」为验收依据，未逐条重跑本 Task 验收面上的每个分支场景；随包文本合同只能证明指令在场且自洽，模型是否遵循由这次实跑背书。
+
+状态变更：`verifying → done`。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

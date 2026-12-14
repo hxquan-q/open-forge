@@ -1,7 +1,7 @@
 ---
 id: TASK-0636
 type: task
-status: verifying
+status: done
 priority: P1
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0032
@@ -20,9 +20,9 @@ write_paths: [packages/plugins/presets/eform-craft, project/tasks, project/requi
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -76,3 +76,13 @@ updated: 2026-12-10
 ## 记录
 
 - 2026-12-10：按 v2 设计草案完成 `eform-craft` 原地改造并提交（`1821da9bb`），preset 0.3.0；同日补建本 Task 与 REQ-0032 同步，状态置 `verifying`，等用户实机跑任务测试。
+
+## 2026-12-14 收尾
+
+验收面：按 `test/acceptance-cases.md` 第 1–11 条跑真实团队，重点看双模式（原型 / 全栈）是否串味、菜单是否被重复注册、验收门禁是否真能挡住硬化。这次实跑覆盖该链路；11 条用例未逐条单独存证，见下条边界说明。
+
+记录边界：本次以「系列整体实跑通过」为验收依据，未逐条重跑本 Task 验收面上的每个分支场景；随包文本合同只能证明指令在场且自洽，模型是否遵循由这次实跑背书。
+
+状态变更：`verifying → done`。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

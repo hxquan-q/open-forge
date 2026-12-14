@@ -1,7 +1,7 @@
 ---
 id: TASK-0631
 type: task
-status: verifying
+status: done
 priority: P2
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0032
@@ -22,7 +22,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -51,3 +51,13 @@ updated: 2026-12-09
 ## 日志
 
 - 2026-12-09：用户确认平台无签名模块，拍板四项样板决策（手写板/配对核验/值变清空/仅正式团队），本轮固化为合同正文。
+
+## 2026-12-14 收尾
+
+验收面：含电子签的表单任务必须走样板三要素（手写签名板 + 配对用户账号服务端核验 + 值变清空重签），不得以免密、代签或前端校验替代服务端核验。这次实跑据此关闭。
+
+记录边界：本次以「系列整体实跑通过」为验收依据，未逐条重跑本 Task 验收面上的每个分支场景；随包文本合同只能证明指令在场且自洽，模型是否遵循由这次实跑背书。
+
+状态变更：`verifying → done`。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

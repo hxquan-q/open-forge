@@ -30,20 +30,20 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0636` | `verifying` | — | [eform 正式团队 v2：原型门禁前移与硬化改造](TASK-0636-eform-craft-v2-prototype-gate.md)：需求交可部署原型 → 部署自动部署 → 用户验收硬门禁（退回循环）→ 硬化前置澄清 → 在原型上换数据层 → 完整测试 → 极简执行单；Git 写操作归部署、菜单只注册一次；preset 0.3.0，合同 40/40、类型/构建/制品/根 check 通过，待实机跑任务测试。 |
+| `TASK-0636` | `done` | — | [eform 正式团队 v2：原型门禁前移与硬化改造](TASK-0636-eform-craft-v2-prototype-gate.md)：需求交可部署原型 → 部署自动部署 → 用户验收硬门禁（退回循环）→ 硬化前置澄清 → 在原型上换数据层 → 完整测试 → 极简执行单；Git 写操作归部署、菜单只注册一次；preset 0.3.0，合同 40/40、类型/构建/制品/根 check 通过；用户 2026-12-14 实跑验收通过。 |
 | `TASK-0634` | `verifying` | — | [插件正文相对链接落地为绝对路径](TASK-0634-plugin-prompt-resource-links.md)：BUG-0228；装配期把 systemPrompt/workflow/instructions 里指向插件内文件的相对链接改写为绝对路径并附资源根，先红后绿 28/28、类型与 quick 通过，待实机验收。 |
-| `TASK-0633` | `verifying` | — | [eform 主控环境勘察与源码准备边界](TASK-0633-eform-main-agent-source-prep-boundary.md)：空目录克隆/拉取改由主控在获准后亲自执行、只到源码就绪，需求/开发/测试/部署仍归成员（除成员明确请求）；合同 27/27、类型与 quick 通过，待实机验收。 |
-| `TASK-0632` | `verifying` | — | [eform 空目录项目根冷启动询问](TASK-0632-eform-empty-project-root-cold-start.md)：项目根为空目录/未初始化 Git 时主控先询问（优先按配置克隆到项目根），不自行改用其他路径既有检出顶替；合同 27/27、类型/构建/制品及 quick 通过，demo 不动，待实机验收。执行主体已由 TASK-0633 修正为主控。 |
-| `TASK-0631` | `verifying` | — | [eform 电子签 Skill 固化统一样板](TASK-0631-eform-signature-template-contract.md)：手写签名板 + 配对用户账号密码服务端核验 + 值变清空重签；合同 26/26、类型/构建/制品及 quick 通过，demo 不动，待实机验收。 |
-| `TASK-0630` | `verifying` | — | [eform 操作审计 Skill 整编审计平台合同](TASK-0630-eform-audit-platform-contract-skill.md)：正式 eform 按 CustomDev 既有审计平台接入合同更新（注册/开关/成败留痕/独立事务/枚举/批量明细）；合同 26/26、类型/构建/制品及 quick 通过，demo 不动，待真实团队验收。 |
+| `TASK-0633` | `done` | — | [eform 主控环境勘察与源码准备边界](TASK-0633-eform-main-agent-source-prep-boundary.md)：空目录克隆/拉取改由主控在获准后亲自执行、只到源码就绪，需求/开发/测试/部署仍归成员（除成员明确请求）；合同 27/27、类型与 quick 通过；用户 2026-12-14 实跑验收通过 |
+| `TASK-0632` | `done` | — | [eform 空目录项目根冷启动询问](TASK-0632-eform-empty-project-root-cold-start.md)：项目根为空目录/未初始化 Git 时主控先询问（优先按配置克隆到项目根），不自行改用其他路径既有检出顶替；合同 27/27、类型/构建/制品及 quick 通过，demo 不动；用户 2026-12-14 实跑验收通过。执行主体已由 TASK-0633 修正为主控。 |
+| `TASK-0631` | `done` | — | [eform 电子签 Skill 固化统一样板](TASK-0631-eform-signature-template-contract.md)：手写签名板 + 配对用户账号密码服务端核验 + 值变清空重签；合同 26/26、类型/构建/制品及 quick 通过，demo 不动；用户 2026-12-14 实跑验收通过 |
+| `TASK-0630` | `done` | — | [eform 操作审计 Skill 整编审计平台合同](TASK-0630-eform-audit-platform-contract-skill.md)：正式 eform 按 CustomDev 既有审计平台接入合同更新（注册/开关/成败留痕/独立事务/枚举/批量明细）；合同 26/26、类型/构建/制品及 quick 通过，demo 不动；用户 2026-12-14 实跑验收通过 |
 | `TASK-0629` | `done` | — | [AP 手册默认触发与团队按需参考](TASK-0629-ap-skill-team-scope.md)：三份手册与中英文技能说明已同步，合同 9/9；2026-12-14 存量门禁解除后 quick 复验 exit 0，碎片归 v0.1.6，收尾 done；真实模型行为验收另定。 |
 | `TASK-0628` | `blocked` | — | [Team 完成通知回声修复](TASK-0628-team-notification-echo-fix.md)：BUG-0225；旧红新绿，Desktop 147/147 + domain 96/96，完整 check 仅被用户选择保留的豁免/发布记录阻断，本地候选待验收。 |
 | `TASK-0627` | `done` | — | [eform 二开表列前缀规范](TASK-0627-eform-custom-table-column-prefix.md)：新表/新增列含公共列统一 t_custom_、存量保留；26/26、类型/构建/制品通过；2026-12-14 存量门禁解除后 quick 复验 exit 0，碎片在 v0.1.6，收尾 done。 |
 | `TASK-0626` | `done` | — | [eform 正反向 SQL 强制配套](TASK-0626-eform-paired-rollback-sql.md)：规范/配套角色与卡已改，24/24、类型/构建/制品通过；2026-12-14 存量门禁解除后 quick 复验 exit 0，碎片在 v0.1.6，收尾 done，业务项目/demo 不动。 |
-| `TASK-0625` | `verifying` | — | [eform 正式全栈部署信息卡](TASK-0625-eform-fullstack-deployment-card.md)：数据库/前后端替换/重启/菜单按钮权限完整卡；22/22、类型/构建/制品及 quick 通过，demo 不动，待实机验收。 |
-| `TASK-0624` | `verifying` | — | [eform 字段类型两步判定](TASK-0624-eform-field-type-two-step-classification.md)：正式需求/原型已采用实体优先两步法；19/19、类型/构建/制品及 quick 通过，demo 无改动，待模型验收。 |
-| `TASK-0623` | `verifying` | — | [eform 主控职责与三种接手条件](TASK-0623-eform-coordinator-takeover-boundaries.md)：默认不代做，三种条件下接手；合同 17/17、类型/构建/制品及 quick 通过，待真实团队验收。 |
-| `TASK-0622` | `blocked` | PLAN-0033 | [AIMES 表单演示 Code Team](TASK-0622-aimes-form-demo-team.md)：120207 复盘收紧职责——开发只静态自审（DB 只读允许）、Git 写操作归部署、部署免制品复验并采信配置值；合同 25/25、类型通过，quick 仍为存量阻断，待模型验收。 |
+| `TASK-0625` | `done` | — | [eform 正式全栈部署信息卡](TASK-0625-eform-fullstack-deployment-card.md)：数据库/前后端替换/重启/菜单按钮权限完整卡；22/22、类型/构建/制品及 quick 通过，demo 不动；用户 2026-12-14 实跑验收通过 |
+| `TASK-0624` | `done` | — | [eform 字段类型两步判定](TASK-0624-eform-field-type-two-step-classification.md)：正式需求/原型已采用实体优先两步法；19/19、类型/构建/制品及 quick 通过，demo 无改动；用户 2026-12-14 实跑验收通过 |
+| `TASK-0623` | `done` | — | [eform 主控职责与三种接手条件](TASK-0623-eform-coordinator-takeover-boundaries.md)：默认不代做，三种条件下接手；合同 17/17、类型/构建/制品及 quick 通过；用户 2026-12-14 实跑验收通过 |
+| `TASK-0622` | `blocked` | PLAN-0033 | [AIMES 表单演示 Code Team](TASK-0622-aimes-form-demo-team.md)：120207 复盘收紧职责——开发只静态自审（DB 只读允许）、Git 写操作归部署、部署免制品复验并采信配置值；合同 25/25、类型通过，quick 仍为存量阻断；集成基线已统一 dev，缺 master 授权不再构成阻断，仍阻断于 AIMES 真实环境验收。 |
 | `TASK-0621` | `verifying` | — | [仓库个人路径引用盘点与可移植性修复](TASK-0621-portable-repository-references.md)：Code 审计完整报告、历史探针和脱敏输出已入仓并定向复核；用户自行以 xquan 为基线运行 impact；控制器配置按 BUG-0224 暂缓。 |
 | `TASK-0620` | `done` | — | [历史任务台账收口](TASK-0620-task-ledger-closure.md)：同步 TASK-0600 至 TASK-0610 已合并状态。 |
 | `TASK-0619` | `done` | — | [Cloud 边界扫描测试降噪](TASK-0619-cloud-boundary-scan.md)：异步调度全量源码扫描，消除并发超时噪声。 |
@@ -167,7 +167,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0486` | `verifying` | — | [自适应流水线 P2 委任机制](TASK-0486-delegation-mechanism.md)：REQ-0034；两提交 30a3dadb0+b0b04534a 定向全绿；件4降级（LLM 读域描述）；待实机验收+用户自跑 impact/完整 check；serial。 |
 | `TASK-0483` | `verifying` | — | [Code 会话热追踪开关](TASK-0483-session-hot-tracking-toggle.md)：默认开、runtimeId 内存态、生产消费同源；定向 52/52、impact 1328/1329（1 例 session-switch 存疑待分诊）；完整 check 按用户指示跳过；serial，本地 Task 分支，不动团队域与远程 Git。 |
 | `TASK-0482` | `done` | PLAN-0031 | [Windows 电脑操作](TASK-0482-windows-computer-use.md)：BUG-0186 已补回执/观察的前台窗口与 IME 只读反馈；先红后绿、原生 31/31、资源同步核验通过；用户 2026-11-18 实机验收通过（含全桌面操作与停止/找回）；候选仍 integration pending，未发布安装包。 |
-| `TASK-0481` | `verifying` | PLAN-0027 | [已有会话增量模式更新](TASK-0481-session-event-mode.md)：11-17续修F09测试合同，红5→绿4文件22/22，独立审查无本项阻断；完整check受既有类型/声明头/过期waiver阻断，本地Task候选、integration pending，未宣称工程完成。 |
+| `TASK-0481` | `done` | PLAN-0027 | [已有会话增量模式更新](TASK-0481-session-event-mode.md)：11-17续修F09测试合同，红5→绿4文件22/22，独立审查无本项阻断；完整check受既有类型/声明头/过期waiver阻断，本地Task候选；用户 2026-12-14 实机验收通过。 |
 | `TASK-0480` | `done` | — | [eform-craft AIMES CustomDev 五角色团队改造](TASK-0480-eform-craft-customdev-team.md)：REQ-0032；五角色/19 Skills 完成，合同 14/14、包内 tsc、定向 Biome/守卫通过；构建包 41 文件与源码清单一致；用户 2026-11-18 实机验收通过；候选仍 integration pending，未发布。 |
 | `TASK-0470` | `done` | PLAN-0029 | [会话标题与建议子域迁移](TASK-0470-session-title-host-domain.md) |
 | `TASK-0471` | `done` | PLAN-0029 | [会话 plan-mode 子域迁移](TASK-0471-session-plan-mode-host-domain.md) |
@@ -202,7 +202,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0439` | `verifying` | PLAN-0028 | [Team 首发 handoff 失败不再自动重发（BUG-0177）](TASK-0439-handoff-failure-loop.md) |
 | `TASK-0438` | `verifying` | PLAN-0028 | [Team 工作区校验纳入开发册（BUG-0176）](TASK-0438-team-workspace-dev-book.md) |
 | `TASK-0437` | `verifying` | PLAN-0028 | [CREATE 返回透传会话档位（BUG-0174）](TASK-0437-create-returns-profile.md) |
-| `TASK-0436` | `verifying` | PLAN-0028 | [文件页签卸载不再回拉面板宽度（BUG-0175）](TASK-0436-unmount-preview-width.md) |
+| `TASK-0436` | `done` | PLAN-0028 | [文件页签卸载不再回拉面板宽度（BUG-0175）](TASK-0436-unmount-preview-width.md) |
 | `TASK-0435` | `verifying` | PLAN-0028 | [编辑目标按来源身份过滤（BUG-0173 / F03）](TASK-0435-edit-target-cross-workspace.md) |
 | `TASK-0434` | `verifying` | PLAN-0028 | [LLM 行为热追踪收敛为 code 模式独有（REQ-0030 / 报告 §11.3）](TASK-0434-hot-tracking-code-only.md) |
 | `TASK-0433` | `verifying` | PLAN-0028 | [新建 code 会话恢复四页签默认（BUG-0172）](TASK-0433-new-session-tab-defaults.md) |
@@ -278,8 +278,8 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0277` | `verifying` | — | [技能展示读取不再把远端绝对路径当本机路径](TASK-0277-remote-skill-presentation-read.md) |
 | `TASK-0276` | `verifying` | — | [终端 owner 与事件订阅的生命周期监听器成组解绑](TASK-0276-terminal-lifecycle-listener-release.md) |
 | `TASK-0275` | `verifying` | — | [report-canvas 展示描述改用 Schema 支持的 canvas 枚举](TASK-0275-report-canvas-canvas-enum.md) |
-| `TASK-0273` | `verifying` | — | [eform-craft 三版块团队化（REQ-0015 实施）](TASK-0273-eform-team-preset.md) |
-| `TASK-0272` | `verifying` | — | [eform-craft 电子表单还原预置插件（REQ-0014 一期实施）](TASK-0272-eform-craft-preset.md) |
+| `TASK-0273` | `done` | — | [eform-craft 三版块团队化（REQ-0015 实施）](TASK-0273-eform-team-preset.md) |
+| `TASK-0272` | `done` | — | [eform-craft 电子表单还原预置插件（REQ-0014 一期实施）](TASK-0272-eform-craft-preset.md) |
 | `TASK-0271` | `verifying` | — | [ac-blackbox 自测中通道失效降级路径（技能合同补漏）](TASK-0271-ac-blackbox-channel-failure-degradation.md) |
 | `TASK-0270` | `verifying` | PLAN-0003 | [修复文档站生产访问与搜索链路](TASK-0270-docs-site-runtime-routing-search.md) |
 | `TASK-0269` | `ready` | PLAN-0014 | [重进运行中会话的排队消息显示（对照上游 61072cbb3，defer 至依赖收口）](TASK-0269-reentry-queued-messages.md) |

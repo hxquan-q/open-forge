@@ -1,7 +1,7 @@
 ---
 id: TASK-0273
 type: task
-status: verifying
+status: done
 priority: P1
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0015
@@ -23,7 +23,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-10-10
-updated: 2026-10-10
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -115,3 +115,13 @@ updated: 2026-10-10
 - 未做及原因：实机端到端（需真实模型与 GUI）；tenants.json（已注册无变化）。
 - 已知风险：提示词资产行为面依赖模型；localStorage 演示级持久化（页面已明示）。
 - 归属标注：Open-Forge-only。
+
+## 2026-12-14 收尾
+
+本 Task 交付 `eform-craft` 三版块团队化（REQ-0015），原记录「人工功能验收：留待实机（另立任务）」。这次实跑覆盖了团队形态的真实链路——需求、原型、测试、部署四个环节按预置工作流交接完成。
+
+记录边界：本次以「系列整体实跑通过」为验收依据，未逐条重跑本 Task 验收面上的每个分支场景；随包文本合同只能证明指令在场且自洽，模型是否遵循由这次实跑背书。
+
+状态变更：`verifying → done`。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

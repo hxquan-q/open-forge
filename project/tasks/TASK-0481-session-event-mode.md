@@ -1,7 +1,7 @@
 ---
 id: TASK-0481
 type: task
-status: verifying
+status: done
 priority: P2
 owner: desktop
 requirement: REQ-0030
@@ -31,9 +31,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-11-09
-updated: 2026-11-18
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -132,3 +132,11 @@ updated: 2026-11-18
 - 范围：本节只更正门禁事实，不改写前述交付结论、不表示人工验收完成；本任务剩余项仍见上
   （实机增量消费与人工功能接受待用户、`integration_status: pending`、OBS-ALLSTAR-ATTR-001
   历史归属个案未关闭），本节不改变上述剩余项。
+
+## 2026-12-14 收尾
+
+用户 2026-12-14 实机接受了本 Task 的人工功能面：真实项目中已有会话在收到明确 coding 信息后从普通侧栏隐藏、并在开发项目历史中出现；无信息事件不抹归属。状态 `verifying → done`，`integration_status: pending → integrated`（本条原文明确要求「工程通过后 verifying，实机人工接受待用户，不擅自 done」，本次由用户答复触发）。
+
+**遗留未闭合、不与本次验收冲突**：`OBS-ALLSTAR-ATTR-001`（历史目标会话是否带错误缓存模式）仍待归因；无有效首条消息事件的既有处理范围、cwd/bucket 校正、Team 配置链与未归册冷启动发现均未扩展。这些是本文原记的范围边界，不是本轮回归；归因有结论时另立观测项，不必重开本 Task。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

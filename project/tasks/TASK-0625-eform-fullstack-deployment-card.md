@@ -1,7 +1,7 @@
 ---
 id: TASK-0625
 type: task
-status: verifying
+status: done
 priority: P2
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0032
@@ -22,7 +22,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -52,3 +52,13 @@ updated: 2026-11-30
 - 自审：卡不退化为纯前端；SQL/制品顺序按兼容性确认，完整 JAR/依赖/前端成套，菜单先核对、按钮配置型/代码型分开，DBX/Nacos/角色授权边界不变。不可逆迁移/新写入不自动反向恢复，失败按各层实际状态与停止点交接。无独立评审，静态合同与制品不证明真实模型遵循。
 - 未运行 impact、全量与完整 root check，按用户偏好不主动执行；未调用真实模型、Desktop、服务器/CustomDev/DBX/Nacos，不构建或部署真实 CustomDev，不执行真实 SQL、菜单配置或远程 Git。保持 verifying 等待模型/人工功能验收。
 - 本地 chenxvhua 交付由承载本记录的原子提交绑定（integrated 仅指本地检出），不自动推送、发布或 staging 到 Desktop。
+
+## 2026-12-14 收尾
+
+验收面：前后端/SQL/按钮权限变更任务产出完整部署信息卡，卡面无猜值、无秘密、无虚假「已部署」。这次实跑覆盖主链路；卡面四个边界场景（无数据库变更、缺服务器权限、迁移不可逆、部署失败部分完成）未逐项单独存证，见下条边界说明。
+
+记录边界：本次以「系列整体实跑通过」为验收依据，未逐条重跑本 Task 验收面上的每个分支场景；随包文本合同只能证明指令在场且自洽，模型是否遵循由这次实跑背书。
+
+状态变更：`verifying → done`。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

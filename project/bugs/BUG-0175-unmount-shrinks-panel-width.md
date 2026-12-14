@@ -1,7 +1,7 @@
 ---
 id: BUG-0175
 type: bug
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop
 requirement: REQ-0030
@@ -12,7 +12,7 @@ related_plan: [PLAN-0028]
 related_tasks: [TASK-0436, TASK-0432]
 related_issues: []
 created: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -50,3 +50,11 @@ close writer 源码（`restore === null` → `ACTIVITY_PANEL_DEFAULT_WIDTH`）+ 
 - 测试：卸载不缩宽红 1→绿；主动关闭回拉看守用例过；模型 2/2 + 相邻 file-edits 6/6。
 - 检查：`check:quick` 通过（ratchet new=0，两文件补 fork 头）。
 - 未运行及原因：实机复验待用户（新建→发首条消息→宽度应保持对半分）。
+
+## 2026-12-14 收尾
+
+用户 2026-12-14 实机复验通过（新建 code 会话 → 发首条消息 → 右栏宽度保持对半分，不再回拉到 360），状态 `verifying → done`。
+
+修复面不变：卸载清理走 `clearInlineFilePreviewContextAtom`（只清上下文与 restore 记录、不动宽度），用户主动关闭预览（含 chat/sessionViewer 的 togglePanel 路径）仍走完整 close 含回拉；两种语义的拆分未被这次验收推翻。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

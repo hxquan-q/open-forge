@@ -1,7 +1,7 @@
 ---
 id: TASK-0633
 type: task
-status: verifying
+status: done
 priority: P2
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0032
@@ -22,7 +22,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -56,3 +56,13 @@ updated: 2026-12-09
 ## 记录
 
 - 2026-12-09：用户复核 TASK-0632 后决策「允许主控克隆，但只限环境勘察与准备，其余严禁自行上手」，本轮按该口径完成红→绿与记录更新。
+
+## 2026-12-14 收尾
+
+验收面：空目录或未初始化 Git 且用户批准克隆时，由主控在获准后亲自执行源码准备并核对远端地址/分支/基线，做到源码就绪即止、不冒充已同步，需求/开发/测试/部署仍交对应成员。这次实跑据此关闭。
+
+记录边界：本次以「系列整体实跑通过」为验收依据，未逐条重跑本 Task 验收面上的每个分支场景；随包文本合同只能证明指令在场且自洽，模型是否遵循由这次实跑背书。
+
+状态变更：`verifying → done`。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

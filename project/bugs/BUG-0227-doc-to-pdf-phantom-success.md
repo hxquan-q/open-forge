@@ -1,7 +1,7 @@
 ---
 id: BUG-0227
 type: bug
-status: verifying
+status: done
 priority: P1
 owner: packages/runtime-node
 source: user-request
@@ -10,7 +10,7 @@ related_plan: []
 related_tasks: []
 related_issues: []
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -76,3 +76,11 @@ updated: 2026-12-04
 - 测试：见回归测试。
 - 检查：定向 vitest + `bun run check:quick`（改动文件）。
 - 未运行及原因：impact/全量测试与完整 `bun run check` 按仓库规则未主动执行，由用户决定；真实 Word COM 环境的行为验证未自动化（需实机 Office，缺陷报告验收标准由用户按报告执行）。
+
+## 2026-12-14 收尾
+
+用户 2026-12-14 反馈该缺陷已在实跑中确认修复（doc→pdf 真实转换，返回成功即产物确实落盘），状态 `verifying → done`。
+
+修复面（`doc-to-pdf-operations.ts`）不变：Windows `SaveAs2` 分支在退出码 0 之后仍校验产物存在且非空，缺失时 rejects 并在消息中带输出路径；同批补的 `-NoProfile -NonInteractive` 与「失败后清理自拉起 WINWORD、用户 Word 在场则不清理」正是本文记录的两处连带隐患。回归用例 `doc-to-pdf-operations.test.ts` 覆盖「成功未落盘必须失败」「零字节拒绝」「目录缺失诊断」「参数与清理」四条。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

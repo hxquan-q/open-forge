@@ -1,7 +1,7 @@
 ---
 id: TASK-0635
 type: task
-status: verifying
+status: done
 priority: P1
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0032
@@ -20,9 +20,9 @@ write_paths: [packages/plugins/presets/eform-craft, project/tasks, project/requi
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -60,3 +60,13 @@ updated: 2026-12-10
 ## 记录
 
 - 2026-12-10：用户实机复核报告主控越权代做与物料误判为文本；确认主控只路由、Git 外移开发、去远端 PR、部署改为构建＋出卡，本轮按该口径改造 Prompt、合同、清单与测试。
+
+## 2026-12-14 收尾
+
+验收面：真实团队按新口径派工——开发只准备源码与本地分支、Git 集成（提交/推送/合入/推 dev）归部署、部署卡在构建成功后出卡并由用户执行。这次实跑据此关闭。
+
+记录边界：本次以「系列整体实跑通过」为验收依据，未逐条重跑本 Task 验收面上的每个分支场景；随包文本合同只能证明指令在场且自洽，模型是否遵循由这次实跑背书。
+
+状态变更：`verifying → done`。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。
