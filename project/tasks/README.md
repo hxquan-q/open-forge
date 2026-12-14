@@ -36,10 +36,10 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0632` | `verifying` | — | [eform 空目录项目根冷启动询问](TASK-0632-eform-empty-project-root-cold-start.md)：项目根为空目录/未初始化 Git 时主控先询问（优先按配置克隆到项目根），不自行改用其他路径既有检出顶替；合同 27/27、类型/构建/制品及 quick 通过，demo 不动，待实机验收。执行主体已由 TASK-0633 修正为主控。 |
 | `TASK-0631` | `verifying` | — | [eform 电子签 Skill 固化统一样板](TASK-0631-eform-signature-template-contract.md)：手写签名板 + 配对用户账号密码服务端核验 + 值变清空重签；合同 26/26、类型/构建/制品及 quick 通过，demo 不动，待实机验收。 |
 | `TASK-0630` | `verifying` | — | [eform 操作审计 Skill 整编审计平台合同](TASK-0630-eform-audit-platform-contract-skill.md)：正式 eform 按 CustomDev 既有审计平台接入合同更新（注册/开关/成败留痕/独立事务/枚举/批量明细）；合同 26/26、类型/构建/制品及 quick 通过，demo 不动，待真实团队验收。 |
-| `TASK-0629` | `blocked` | — | [AP 手册默认触发与团队按需参考](TASK-0629-ap-skill-team-scope.md)：三份手册与中英文技能说明已同步，合同 9/9；quick 待存量豁免/发布状态清理，真实模型行为待验收。 |
+| `TASK-0629` | `done` | — | [AP 手册默认触发与团队按需参考](TASK-0629-ap-skill-team-scope.md)：三份手册与中英文技能说明已同步，合同 9/9；2026-12-14 存量门禁解除后 quick 复验 exit 0，碎片归 v0.1.6，收尾 done；真实模型行为验收另定。 |
 | `TASK-0628` | `blocked` | — | [Team 完成通知回声修复](TASK-0628-team-notification-echo-fix.md)：BUG-0225；旧红新绿，Desktop 147/147 + domain 96/96，完整 check 仅被用户选择保留的豁免/发布记录阻断，本地候选待验收。 |
-| `TASK-0627` | `blocked` | — | [eform 二开表列前缀规范](TASK-0627-eform-custom-table-column-prefix.md)：新表/新增列含公共列统一 t_custom_、存量保留；26/26、类型/构建/制品通过，quick 被存量 WAIVER-0008 到期阻断，用户授权本地存档，待门禁复验。 |
-| `TASK-0626` | `blocked` | — | [eform 正反向 SQL 强制配套](TASK-0626-eform-paired-rollback-sql.md)：规范/配套角色与卡已改，24/24、类型/构建/制品通过；quick 被存量 WAIVER-0008 到期阻断，用户授权本地存档，业务项目/demo 不动。 |
+| `TASK-0627` | `done` | — | [eform 二开表列前缀规范](TASK-0627-eform-custom-table-column-prefix.md)：新表/新增列含公共列统一 t_custom_、存量保留；26/26、类型/构建/制品通过；2026-12-14 存量门禁解除后 quick 复验 exit 0，碎片在 v0.1.6，收尾 done。 |
+| `TASK-0626` | `done` | — | [eform 正反向 SQL 强制配套](TASK-0626-eform-paired-rollback-sql.md)：规范/配套角色与卡已改，24/24、类型/构建/制品通过；2026-12-14 存量门禁解除后 quick 复验 exit 0，碎片在 v0.1.6，收尾 done，业务项目/demo 不动。 |
 | `TASK-0625` | `verifying` | — | [eform 正式全栈部署信息卡](TASK-0625-eform-fullstack-deployment-card.md)：数据库/前后端替换/重启/菜单按钮权限完整卡；22/22、类型/构建/制品及 quick 通过，demo 不动，待实机验收。 |
 | `TASK-0624` | `verifying` | — | [eform 字段类型两步判定](TASK-0624-eform-field-type-two-step-classification.md)：正式需求/原型已采用实体优先两步法；19/19、类型/构建/制品及 quick 通过，demo 无改动，待模型验收。 |
 | `TASK-0623` | `verifying` | — | [eform 主控职责与三种接手条件](TASK-0623-eform-coordinator-takeover-boundaries.md)：默认不代做，三种条件下接手；合同 17/17、类型/构建/制品及 quick 通过，待真实团队验收。 |
