@@ -61,3 +61,9 @@ updated: 2026-12-14
 状态变更：`verifying → done`。
 
 本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。
+
+### 实跑证据（`D://Coding//WorkSpace//Practice//xiaoai//121003`，2026-12-10 ~ 12-11）
+
+该目录下 18 段会话覆盖 v2 正式团队从阶段 0 到阶段 8 的完整链路，三张表单（清场原始记录表 / IQC 来料检验报告 18542 AC 马达 / CT 检验记录 检1110）分别走完「需求 → 原型 → 原型部署 → 用户验收 → 硬化 → 完整路线测试 → 修复复验 → 全栈构建与执行单」。提交序列（项目仓）：`c3fd339` 清场原型 → `ea94f25` 清场硬化 → `5c1a064` 文档口径 → `fc20e45` IQC 原型 → `4f5c175` IQC 硬化（46 文件）→ `c6cee23` CT 原型；dev 合入 `04ed395` / `db09ff9` / `cc88441`。
+
+`4f5c175` 含 MRB 五部门电子签（`signatureId`/`signatureImage`/`signedBy`/`signedAt`/`verify`/`signVersion`），8 张表中含 MRB 签名行；签署密码走 `t_sys_user.password` BCrypt 服务端校验（用户显式授权、不存不记日志）；R10–R15 复验无回归，签署与清签并入审计「修改」。

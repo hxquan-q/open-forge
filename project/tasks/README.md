@@ -31,7 +31,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
 | `TASK-0636` | `done` | — | [eform 正式团队 v2：原型门禁前移与硬化改造](TASK-0636-eform-craft-v2-prototype-gate.md)：需求交可部署原型 → 部署自动部署 → 用户验收硬门禁（退回循环）→ 硬化前置澄清 → 在原型上换数据层 → 完整测试 → 极简执行单；Git 写操作归部署、菜单只注册一次；preset 0.3.0，合同 40/40、类型/构建/制品/根 check 通过；用户 2026-12-14 实跑验收通过。 |
-| `TASK-0634` | `verifying` | — | [插件正文相对链接落地为绝对路径](TASK-0634-plugin-prompt-resource-links.md)：BUG-0228；装配期把 systemPrompt/workflow/instructions 里指向插件内文件的相对链接改写为绝对路径并附资源根，先红后绿 28/28、类型与 quick 通过，待实机验收。 |
+| `TASK-0634` | `done` | — | [插件正文相对链接落地为绝对路径](TASK-0634-plugin-prompt-resource-links.md)：BUG-0228；先红后绿 28/28、类型与 quick 通过；121003 实跑中两段团队主控用绝对路径直接 Read 到 `operating-contract.md`，18 段会话无全盘搜索，验收通过。 |
 | `TASK-0633` | `done` | — | [eform 主控环境勘察与源码准备边界](TASK-0633-eform-main-agent-source-prep-boundary.md)：空目录克隆/拉取改由主控在获准后亲自执行、只到源码就绪，需求/开发/测试/部署仍归成员（除成员明确请求）；合同 27/27、类型与 quick 通过；用户 2026-12-14 实跑验收通过 |
 | `TASK-0632` | `done` | — | [eform 空目录项目根冷启动询问](TASK-0632-eform-empty-project-root-cold-start.md)：项目根为空目录/未初始化 Git 时主控先询问（优先按配置克隆到项目根），不自行改用其他路径既有检出顶替；合同 27/27、类型/构建/制品及 quick 通过，demo 不动；用户 2026-12-14 实跑验收通过。执行主体已由 TASK-0633 修正为主控。 |
 | `TASK-0631` | `done` | — | [eform 电子签 Skill 固化统一样板](TASK-0631-eform-signature-template-contract.md)：手写签名板 + 配对用户账号密码服务端核验 + 值变清空重签；合同 26/26、类型/构建/制品及 quick 通过，demo 不动；用户 2026-12-14 实跑验收通过 |

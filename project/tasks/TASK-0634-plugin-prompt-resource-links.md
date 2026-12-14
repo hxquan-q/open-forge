@@ -1,7 +1,7 @@
 ---
 id: TASK-0634
 type: task
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop
 requirement:
@@ -22,7 +22,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -53,3 +53,11 @@ updated: 2026-12-09
 - 持久化与刷新结论：blueprint 不落盘，随插件变更与每次启动由 `refreshPluginAgentPresets` 重建；团队的 `workflow`/`instructions` 会随团队文档落盘，但每次读取与插件变更都经 `reconcilePluginAgentPresets` 从当前预设重算，`sameTeam` 比对后整份覆盖，所以升级换目录（已安装插件在 `versions/<版本>` 下）不会残留旧绝对路径。
 - 界面影响：`AgentProfileEditor` 以只读继承值展示 `blueprint.systemPrompt`，绝对路径可见且同一安装下稳定，长度只多一行说明，不破坏展示。
 - 未运行与风险：未跑 impact/全量/`verify:ui`（用户要求按需）；真实团队行为待实机验收。内联字面量（无源文件）不做改写也不加说明——markdown 相对链接在没有源文件时没有语义基准，当前随包预设的正文都走文件。
+
+## 2026-12-14 收尾
+
+人工验收面（dev 重启后进空目录会话，主控应直接 Read 到 `operating-contract.md`、不再全盘搜索）由用户指定的实跑记录满足：`D://Coding//WorkSpace//Practice//xiaoai//121003` 的 18 段会话里，两段团队主控各自用**绝对路径** `D:/Coding/vetta/open-forge/packages/plugins/presets/eform-craft/agent/operating-contract.md` 发起 `read`，且全部会话中不存在以该文件为目标的递归/按名检索调用。
+
+对应本 Task 的三条注入路径（队长 `workflow`、成员 `instructions`、agent `systemPrompt`）在实跑中未出现「拿不到合同正文」的表现：主控在阶段 0 源码准备与阶段 5 澄清两处都按合同口径行事（逐步授权、不自行扩权）。未经实跑覆盖的分支：`rootPath` 缺失、目标越界、围栏代码块内示例——仍由 `plugin-agent-presets.test.ts` 的 28/28 覆盖。
+
+状态 `verifying → done`（`integration_status` 原为 `integrated`）。本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。
