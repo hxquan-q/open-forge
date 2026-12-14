@@ -1,7 +1,7 @@
 ---
 id: BUG-0188
 type: bug
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop
 requirement: REQ-0030
@@ -11,7 +11,7 @@ related_plan: []
 related_tasks: [TASK-0485]
 related_issues: []
 created: 2026-11-12
-updated: 2026-11-12
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -69,3 +69,16 @@ updated: 2026-11-12
 - `bun run check:quick -- <改动文件>`：除 WAIVER-0011/0012 过期（2026-11-11，存量治理项，与本次无关）外全绿。
 - 剩余风险：无自动回归测试锁定，未来若有人移除该 class 或重构布局链，只有 E2E/人工能拦截；waiver 存量项待 owner 复审。
 - 人工验收：待用户在 dev 实例确认新建会话功能区稳定可见（status: verifying）。
+
+## 2026-12-14 收尾
+
+用户提供 dev 实例 `/allstar` 截图（PNG 1920×1140 物理像素，125% 缩放 → 逻辑视口 1536×912；版块已登记 36 个项目，远超触发本缺陷的 18 张），按像素量测与代码复核确认期望行为成立：
+
+- **页面宽度恒等于内容区宽度**：内容区 x∈[332,1919]（物理），网格右缘 x=1855，其后只剩 `px-8`（40 物理px = 32 逻辑px×1.25）与竖向滚动条滑块（x≈1856 取到 `#D6D8DB`），无横向滚动条、无内容被推到视口外。
+- **卡片行不再横向撑爆**：现行实现已不是「卡片横排 + 行内 `overflow-x-auto`」的旧结构，而是 `grid-cols-[repeat(auto-fill,minmax(16.25rem,1fr))]` 网格 + 页面根 `w-full min-w-0`（`AllstarDevHomePageView.tsx:40`、网格 :114）。卡片数只增行、不增宽，36 个项目下排 4 列 3 行以上仍无横向溢出。
+- **原「底部新建会话功能区」已由 PLAN-0032 P5a 重构**：`打开已有项目` / `新建开发会话` 收进页头 `ButtonGroup`（:52–89），位于网格滚动容器**之外**，结构上不可能再被卡片数量推出视口；每张卡片底部另有「新建会话」（:214）。截图可见三者同时可达。
+- 本缺陷的崩溃面（min-content 顶宽链）仍由 `min-w-0` 断开，与 `BUG-0193` 补的 `w-full` 并存，互为约束不冲突。
+
+结论：期望行为在真实浏览器中成立，状态 `verifying → done`。剩余风险不变——无自动化布局不变量锁定（jsdom 无布局引擎），后续 `/allstar` E2E（TASK-0485 遗留项）应断言「页面根 `offsetWidth` == 内容区宽度」。
+
+本次无代码改动，测试证据沿用交付记录（`AllstarDevHomePageView.test.tsx` + `useAllstarDevHomePageModel.test.tsx` 8/8）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。
