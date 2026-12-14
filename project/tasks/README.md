@@ -67,10 +67,10 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0601` | `done` | — | [edit 模糊替换保留原文](TASK-0601-fuzzy-replace-origin.md)：修正模糊匹配替换改写无关内容及混合计数不一致。 |
 | `TASK-0600` | `done` | — | [edit 精确文本 replaceAll](TASK-0600-edit-replace-all.md)：跟进上游实现单文件全部出现处一次替换。 |
 | `TASK-0599` | `verifying` | — | [自定义 Provider 凭据引用缺失判定](TASK-0599-custom-provider-credential-ref.md)：避免 CLI 对未注入 credentialRef 的 provider 使用免密占位串。 |
-| `TASK-0598` | `verifying` | — | [Terminal 交互 PTY 基准趋势比较](TASK-0598-terminal-interactive-trend.md)：同机同夹具比较交互 shell 报告并产出 verdict。 |
+| `TASK-0598` | `done` | — | [Terminal 交互 PTY 基准趋势比较](TASK-0598-terminal-interactive-trend.md)：同机同夹具比较交互 shell 报告并产出 verdict。 |
 | `TASK-0597` | `verifying` | — | [Terminal 交互 shell PTY 基准](TASK-0597-terminal-interactive-pty-bench.md)：覆盖真实 shell 命令写入、token 输出与退出边界。 |
-| `TASK-0596` | `verifying` | — | [Terminal fanout/真实 PTY 基准趋势比较](TASK-0596-terminal-session-trend.md)：同机同夹具比较输出合批与真实 PTY 洪水报告并产出 verdict。 |
-| `TASK-0595` | `verifying` | — | [Terminal 真实 PTY 输出洪水基准](TASK-0595-terminal-pty-flood-bench.md)：覆盖真实终端分块到主进程合批的字节完整性与事件循环延迟。 |
+| `TASK-0596` | `done` | — | [Terminal fanout/真实 PTY 基准趋势比较](TASK-0596-terminal-session-trend.md)：同机同夹具比较输出合批与真实 PTY 洪水报告并产出 verdict。 |
+| `TASK-0595` | `done` | — | [Terminal 真实 PTY 输出洪水基准](TASK-0595-terminal-pty-flood-bench.md)：覆盖真实终端分块到主进程合批的字节完整性与事件循环延迟。 |
 | `TASK-0594` | `verifying` | — | [Terminal 输出事件合批 fanout 基准](TASK-0594-terminal-fanout-bench.md)：量化输出洪水下 data 事件压缩、字节完整性与退出 flush。 |
 | `TASK-0593` | `verifying` | — | [Terminal 输出事件合批性能优化](TASK-0593-terminal-output-batching.md)：合并高频小块输出，降低 renderer IPC 事件风暴。 |
 | `TASK-0592` | `verifying` | — | [Desktop 记忆模式保存失败反馈修复](TASK-0592-desktop-memory-mode-save-feedback.md)：模式切换保留已配置预算，保存失败/自动缺模型显示可见错误。 |
@@ -192,8 +192,8 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0450` | `done` | PLAN-0029 | [研发控制器集成目标配置化](TASK-0450-controller-integration-target-config.md) |
 | `TASK-0449` | `done` | PLAN-0029 | [Desktop 包边界小修与仓库地图补全](TASK-0449-desktop-boundary-small-fixes.md) |
 | `TASK-0448` | `in_progress` | PLAN-0029 | [Desktop 分进程资源基线测量脚本与基线记录](TASK-0448-desktop-resource-baseline-script.md) |
-| `TASK-0446` | `verifying` | — | [Use portable local temp fixtures for remote POSIX path tests (BUG-0181)](TASK-0446-runtime-node-remote-path-tests-use-posix-tmp.md) |
-| `TASK-0445` | `verifying` | — | [Select the exposed chunk in the plugin-vite shared React test (BUG-0180)](TASK-0445-plugin-vite-test-selects-bootstrap-chunk.md) |
+| `TASK-0446` | `done` | — | [Use portable local temp fixtures for remote POSIX path tests (BUG-0181)](TASK-0446-runtime-node-remote-path-tests-use-posix-tmp.md) |
+| `TASK-0445` | `done` | — | [Select the exposed chunk in the plugin-vite shared React test (BUG-0180)](TASK-0445-plugin-vite-test-selects-bootstrap-chunk.md) |
 | `TASK-0444` | `verifying` | PLAN-0014 | [Scripts 面板补齐中英文案与插值合同（BUG-0081）](TASK-0444-scripts-panel-locale-contract.md) |
 | `TASK-0443` | `verifying` | — | [Normalize Windows TEMP aliases for agent Git snapshots (BUG-0179)](TASK-0443-windows-temp-short-path-git-root-check.md) |
 | `TASK-0442` | `verifying` | PLAN-0028 | [Ignore stale AI edit targets on file-panel mount (BUG-0178)](TASK-0442-stale-edit-target-replayed-on-panel-mount.md) |
@@ -221,7 +221,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0416` | `verifying` | — | [控制器进程测试的取消、收尾与独立建库夹具](TASK-0416-agent-test-fixture-lifecycle.md) |
 | `TASK-0415` | `verifying` | — | [候选差异批量读取与安全分类语义保持](TASK-0415-agent-git-change-batching.md) |
 | `TASK-0414` | `verifying` | — | [市场流程测试的 manifest 网络隔离](TASK-0414-marketplace-test-network-isolation.md) |
-| `TASK-0413` | `verifying` | — | [CLI Runtime 合同测试的记忆包源码解析](TASK-0413-cli-runtime-source-resolution.md) |
+| `TASK-0413` | `done` | — | [CLI Runtime 合同测试的记忆包源码解析](TASK-0413-cli-runtime-source-resolution.md) |
 | `TASK-0412` | `verifying` | — | [Desktop 交付失败基线复核与组合门禁](TASK-0412-desktop-delivery-baseline.md) |
 | `TASK-0410` | `verifying` | PLAN-0026 | [共享资源 gate 的可取消、有界、公平准入与 OCR 接线](TASK-0410-shared-resource-admission.md) |
 | `TASK-0409` | `verifying` | PLAN-0025 | [设计方向选择与质量检查闭环](TASK-0409-design-direction-quality.md) |
@@ -303,9 +303,9 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0239` | `verifying` | — | [updater 检查错误分类：无 feed 配置与 feed 404 降为「配置不可用」结论](TASK-0239-updater-expected-check-errors.md) |
 | `TASK-0238` | `verifying` | — | [Windows CLI shim 目标占用降级：内容等价静默跳过、真差异有界重试 + warn 降级](TASK-0238-cli-shim-eperm-degrade.md) |
 | `TASK-0237` | `verifying` | — | [allstar-coding 补 fs.read/fs.write 权限声明：fence-log 追加与 state.md 兜底恢复可用](TASK-0237-allstar-fence-fs-permissions.md) |
-| `TASK-0236` | `verifying` | — | [诊断日志统一抛值序列化：新增 describeError 并接入三处丢信息站点](TASK-0236-log-error-serialization.md) |
-| `TASK-0235` | `verifying` | — | [会话文件锁协议强化：退避放宽、持有期心跳、超时携带持有者信息](TASK-0235-conversation-file-lock-hardening.md) |
-| `TASK-0234` | `verifying` | — | [内置浏览器导航 API 迁移到 `navigationHistory`](TASK-0234-webcontents-navigation-history.md) |
+| `TASK-0236` | `done` | — | [诊断日志统一抛值序列化：新增 describeError 并接入三处丢信息站点](TASK-0236-log-error-serialization.md) |
+| `TASK-0235` | `done` | — | [会话文件锁协议强化：退避放宽、持有期心跳、超时携带持有者信息](TASK-0235-conversation-file-lock-hardening.md) |
+| `TASK-0234` | `done` | — | [内置浏览器导航 API 迁移到 `navigationHistory`](TASK-0234-webcontents-navigation-history.md) |
 | `TASK-0233` | `verifying` | — | [代理设置文本提交加有效性门](TASK-0233-proxy-invalid-commit-gate.md) |
 | `TASK-0232` | `verifying` | — | [assertCapability 区分「未被认领」与「能力被拒」两类错误](TASK-0232-delete-capability-error-split.md) |
 | `TASK-0231` | `verifying` | — | [异步上下文投递瞬态拒绝时记录降级为 next-turn 投递](TASK-0231-continuation-context-preserve.md) |

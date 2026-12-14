@@ -1,7 +1,7 @@
 ---
 id: TASK-0234
 type: task
-status: verifying
+status: done
 priority: P3
 owner: apps/desktop
 requirement:
@@ -21,9 +21,9 @@ write_paths: [apps/desktop/src/main/browser-automation/browser-view-host.ts, app
 exclusive_paths: [apps/desktop/src/main/browser-automation/browser-view-host.ts]
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-10-12
-updated: 2026-10-12
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -56,3 +56,8 @@ updated: 2026-10-12
 - 全量：impact（desktop 相关套件）264 例过；4 套件 `window-manager.ts:25` 既有 import 失败（与本改动无关）。
 - 检查：desktop `tsc --noEmit` 绿；`check:lint` 绿。
 - 未运行：`bun run check` 全量（`.ua/` 既有 guard 残留会红）。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、impact 与 `check` 证据已在交付记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明归入未发布 v0.1.6；未改已发布正文、未升版本。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

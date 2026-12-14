@@ -1,7 +1,7 @@
 ---
 id: BUG-0180
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: packages/plugins/plugin-vite
 requirement:
@@ -12,7 +12,7 @@ related_plan: []
 related_tasks: [TASK-0445]
 related_issues: []
 created: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -42,3 +42,8 @@ Select an output chunk that actually contains the fixture's exposed `capturedUse
 - Fix: the test now searches built `index-*.js` chunks for the fixture's `capturedUseState` export instead of importing the first directory entry.
 - Verification: focused test and `test:impact` pass; full `plugin-vite` package suite passes 46/46; `bun run check` passes.
 - Product impact remains unconfirmed; this failure was in test artifact selection, not evidence of a shipped React runtime defect.
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的回归用例、impact 与 `check` 证据已在修复记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明归入未发布 v0.1.6；未改已发布正文、未升版本。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

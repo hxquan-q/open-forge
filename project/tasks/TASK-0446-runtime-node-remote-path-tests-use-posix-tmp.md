@@ -1,7 +1,7 @@
 ---
 id: TASK-0446
 type: task
-status: verifying
+status: done
 priority: P2
 owner: packages/runtime-node
 requirement:
@@ -28,9 +28,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -62,3 +62,8 @@ Remove the tests' dependency on a literal `/tmp` directory while preserving thei
 - The three Windows baseline failures no longer occur; focused `tool-path-host.test.ts` and impact-selected test both pass 7/7.
 - `bun run check`: passed.
 - No production path-host behavior changed; this is a test portability repair.
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、impact 与 `check` 证据已在交付记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明归入未发布 v0.1.6；未改已发布正文、未升版本。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。
