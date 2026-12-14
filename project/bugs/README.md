@@ -37,12 +37,12 @@
 | `BUG-0212` | Release 沙盒警告受过期豁免变量误导 | verifying | P1 | — |
 | `BUG-0211` | Desktop release 默认矩阵固定包含 Linux，违背当前只发布 Windows/macOS 的范围 | verifying | P1 | — |
 | `BUG-0210` | Windows affected tests 被统一 45 分钟 job timeout 误杀，完整桌面影响面无法完成 | done | P1 | — |
-| `BUG-0209` | 会话历史回填测试依赖脆弱的微任务与计时器顺序，CI 高负载下偶发读不到 canonical 用户消息 | verifying | P2 | — |
+| `BUG-0209` | 会话历史回填测试依赖脆弱的微任务与计时器顺序，CI 高负载下偶发读不到 canonical 用户消息 | done | P2 | — |
 | `BUG-0205` | McpAppSurface 沙盒 ready 测试存在 effect 挂载竞态，Linux CI 偶发断言 postMessage 未调用 | verifying | P2 | — |
 | `BUG-0203` | 本地观测 trace append 热路径每条重复扫描与排序 | verifying | P2 | — |
 | `BUG-0201` | Bash 终端卡片后台任务与执行状态硬编码中文 | verifying | P2 | — |
 | `BUG-0207` | 命令退出 flush 宽限期在高负载 CI 下过短，仍可能丢输出 | done | P1 | — |
-| `BUG-0206` | macOS CI 远程命令测试受默认 5 秒超时误伤 | verifying | P2 | — |
+| `BUG-0206` | macOS CI 远程命令测试受默认 5 秒超时误伤 | done | P2 | — |
 | `BUG-0204` | Linux CI 命令工具退出瞬间输出丢失：`exit` 后仅等单 event-loop turn，stdio 数据未消费即 settle | verifying | P1 | — |
 | `BUG-0202` | macOS 上 installed-package-root 用例因 /var 符号链接误红 | verifying | P3 | — |
 | `BUG-0198` | 失败的定时任务仍记成成功、列表与历史误显绿色：执行器只看 `agent_end` 生命周期，忽略 runtime `error(turnId)`；上游 c83d5c220 等价行为缺失 | fixing | P2 | PLAN-0032 |
@@ -74,7 +74,7 @@
 | `BUG-0169` | coding 会话即时增量行短暂落入普通侧栏；已修（档位端到端透传），红 3→绿 17+12 | verifying | P2 | PLAN-0028 |
 | `BUG-0168` | 同一 AI 文件再次编辑不跟回内嵌预览；已修双条件去重，红 1→绿 8/8 | verifying | P2 | PLAN-0028 |
 | `BUG-0167` | 只登记在开发册的项目历史补拉与新建候选未闭环；已改为册为事实源，红 3→绿，待实机走查 | verifying | P1 | PLAN-0028 |
-| `BUG-0166` | 终端输出摘要 2048 字符截断不约束保留内存（SlicedString 钉母串，探针 48MiB/4.91MiB）；已修复，探针 0.01/0.22 MiB | verifying | P2 | PLAN-0028 |
+| `BUG-0166` | 终端输出摘要 2048 字符截断不约束保留内存（SlicedString 钉母串，探针 48MiB/4.91MiB）；已修复，探针 0.01/0.22 MiB | done | P2 | PLAN-0028 |
 | `BUG-0165` | Git 页签分支名解析两处稳定错误（跟踪串整段当分支名、detached 短 SHA 兜底不可达）；已修复，红 3→绿 5/5，待批次收尾验证 | verifying | P2 | PLAN-0028 |
 | `BUG-0162` | 后台终态合并刷新与新会话即时刷新叠成两次列表请求 | verifying | P1 | TASK-0419 |
 | `BUG-0161` | 控制器测试超时后异步进程仍运行且提前删除夹具 | verifying | P1 | TASK-0416 |
@@ -105,7 +105,7 @@
 | `BUG-0136` | 点选页面元素后「发送给 Agent」不发起对话，模型也不会把改动写回源码 | verifying | P1 | PLAN-0006 |
 | `BUG-0135` | 文件树 HTML 预览丢失文件目录语义（`srcDoc` 继承宿主地址）并用「加载完才可见」放大白屏；已按 TASK-0340 修复，工程验证通过，待真实 Desktop 验收 | done | P1 | — |
 | `BUG-0134` | browser_tab 校验失败只回泛化文案，单回合把一次错误放大成 105 次；已按 TASK-0339 实现可纠正错误与有界止损，待集成与真实回合验收 | done | P1 | — |
-| `BUG-0133` | 发布回执用发起时刻验签，正常稍后签发被误拒绝；真实时钟回归先红后绿，已集成 main `80ad98655`，组合 46/46 包通过 | verifying | P1 | PLAN-0019 |
+| `BUG-0133` | 发布回执用发起时刻验签，正常稍后签发被误拒绝；真实时钟回归先红后绿，已集成 main `80ad98655`，组合 46/46 包通过 | done | P1 | PLAN-0019 |
 | `BUG-0132` | 独立 CLI Photon 生成路径修复，独立制品 14/14 通过，已集成本地 main，组合 46/46 包通过 | verifying | P1 | PLAN-0019 |
 | `BUG-0131` | 被拦截的主窗口导航把插件工具宿主永久留在 loading，设计插件工具全部被拒 | done | P1 | — |
 | `BUG-0130` | 设置页脚仍显示旧品牌数据根的模型配置路径 `~/.vetta/agent/models.json`（本仓实际默认 `~/.openforge`，支持 env 覆盖与旧根迁移） | verifying | P3 | — |
@@ -137,7 +137,7 @@
 | `BUG-0101` | 团队会话流式事件驱动成员胶囊条测量循环：Maximum update depth exceeded 整页崩为路由错误页 | verifying | P1 | — |
 | `BUG-0099` | 内置浏览器仍调用 Electron 已废弃的 `canGoBack`/`canGoForward`，应迁移 `navigationHistory` | done | P3 | — |
 | `BUG-0098` | 无效代理配置无有效性门即可保存，运行时静默降级为逐条请求失败 | verifying | P3 | — |
-| `BUG-0097` | `assertCapability` 把「会话不归本运行时管/被拒绝」统一误报为「不支持 delete」，诊断语义失真 | verifying | P3 | — |
+| `BUG-0097` | `assertCapability` 把「会话不归本运行时管/被拒绝」统一误报为「不支持 delete」，诊断语义失真 | done | P3 | — |
 | `BUG-0096` | 异步上下文投递被瞬态拒绝时记录永久丢失，子代理完成通知/报告静默消失 | verifying | P2 | — |
 | `BUG-0095` | `transformMessages` 不冲刷消息列表结尾的孤儿 tool_calls，严格 provider 永久拒绝该会话 | verifying | P1 | — |
 | `BUG-0094` | 内置浏览器 `WebContentsView` 按工作区永久常驻、无回收上限，渲染进程随使用线性累积 | verifying | P2 | — |

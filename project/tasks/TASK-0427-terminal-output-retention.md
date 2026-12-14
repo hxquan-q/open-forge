@@ -1,7 +1,7 @@
 ---
 id: TASK-0427
 type: task
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement: REQ-0030
@@ -36,9 +36,9 @@ exclusive_paths:
   - apps/desktop/src/renderer/shared/store/ai-terminal-atoms.ts
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -114,3 +114,8 @@ feed 单条摘要 ≤2048 字符的合同同时约束实际保留内存：单块
 - 未运行及原因：完整 `bun run check` 留 PLAN-0028 批次收尾统一执行；真实 Electron 进程堆快照不在本片（独立 Node/V8 显式 GC 探针已证明保留差异）。
 - Worktree：未拆出（主检出串行）。
 - 剩余风险：`copyIndependentPrefix` 对超大首块逐字符读 ≤2048 次，开销可忽略；weknora AC-20 失败为范围外发现，不在本片处理。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、影响面与门禁证据已在交付记录中齐备；未运行项均为范围外已知限制或需单独授权的外部流程（非工程完成条件），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

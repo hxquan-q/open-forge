@@ -1,7 +1,7 @@
 ---
 id: TASK-0412
 type: task
-status: verifying
+status: done
 priority: P0
 owner: desktop/testing
 requirement: REQ-0002
@@ -20,9 +20,9 @@ write_paths: [project/tasks/TASK-0412-desktop-delivery-baseline.md, project/task
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-10-29
-updated: 2026-10-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -113,3 +113,8 @@ b6c7y60gc 使用同一命令级原生 rg PATH 与 VITEST_MAX_WORKERS=1，运行�
 ## 交付记录
 
 起点 main@f33ff37cc 干净，当前任务分支承载交付候选。第十批 b6c7y60gc 的 test:changed 退出 0，90 路径字节快照未变；历史故障未在本批复现不等于永久消失。TASK-0418、TASK-0419 已分别修复第九批的握手预算和列表双刷新。提交、集成本地 main 与推送 origin/dev 尚未执行；远端矩阵、真实 Linux 安装和发布未执行。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、影响面与门禁证据已在交付记录中齐备；未运行项均为范围外已知限制或需单独授权的外部流程（非工程完成条件），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

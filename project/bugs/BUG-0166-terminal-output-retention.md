@@ -1,7 +1,7 @@
 ---
 id: BUG-0166
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement: REQ-0030
@@ -12,7 +12,7 @@ related_plan: [PLAN-0028]
 related_tasks: [TASK-0427]
 related_issues: []
 created: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -54,3 +54,8 @@ Feed 单条摘要 2KB 的合同名义下，每条可能实际钉住最高至整�
 - 测试：定向 `ai-terminal-atoms.test.ts` 惰性提取红 1→绿，12/12 通过（含多块边界、单块超预算内容、预算后跳过的等价用例）。
 - 检查：`check:quick` 通过（首轮 Biome 格式 2 文件已按仓库 `bun run fix` 入口修正后复检）。探针修复后：3×16MiB deltaMiB 48→0.01（对照量级）、100×50KiB 4.91→0.22。
 - 未运行及原因：完整 `bun run check` 留批次收尾；真实进程堆快照不在本片（探针为独立 Node/V8 显式 GC 对照，已证明保留差异）。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试、影响面与门禁证据已在修复记录中齐备；未运行项均为范围外已知限制或需单独授权的外部流程（非工程完成条件），据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

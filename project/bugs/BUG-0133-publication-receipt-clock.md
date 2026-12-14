@@ -1,7 +1,7 @@
 ---
 id: BUG-0133
 type: bug
-status: verifying
+status: done
 priority: P1
 owner: project/agent-workflow
 requirement: REQ-0019
@@ -12,7 +12,7 @@ related_plan: [PLAN-0019]
 related_tasks: [TASK-0324, TASK-0325]
 related_issues: []
 created: 2026-10-19
-updated: 2026-10-20
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -31,3 +31,8 @@ TASK-0324 的发布器夹具用 `request.requestedAt - 100` 签发，固定时�
 ## 不变量
 
 真实未来/过期、错 subject、错角色和错幂等键继续拒绝。响应未知仍只查询，不盲目重发；不得将本地意图写成发布事实。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试、影响面与门禁证据已在修复记录中齐备；未运行项均为范围外已知限制或需单独授权的外部流程（非工程完成条件），据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

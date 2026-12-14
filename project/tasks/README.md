@@ -66,7 +66,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0602` | `done` | — | [edit 保留混合换行原文](TASK-0602-edit-mixed-line-endings.md)：修复混合 LF/CRLF 文件未命中行被统一改写。 |
 | `TASK-0601` | `done` | — | [edit 模糊替换保留原文](TASK-0601-fuzzy-replace-origin.md)：修正模糊匹配替换改写无关内容及混合计数不一致。 |
 | `TASK-0600` | `done` | — | [edit 精确文本 replaceAll](TASK-0600-edit-replace-all.md)：跟进上游实现单文件全部出现处一次替换。 |
-| `TASK-0599` | `verifying` | — | [自定义 Provider 凭据引用缺失判定](TASK-0599-custom-provider-credential-ref.md)：避免 CLI 对未注入 credentialRef 的 provider 使用免密占位串。 |
+| `TASK-0599` | `done` | — | [自定义 Provider 凭据引用缺失判定](TASK-0599-custom-provider-credential-ref.md)：避免 CLI 对未注入 credentialRef 的 provider 使用免密占位串。 |
 | `TASK-0598` | `done` | — | [Terminal 交互 PTY 基准趋势比较](TASK-0598-terminal-interactive-trend.md)：同机同夹具比较交互 shell 报告并产出 verdict。 |
 | `TASK-0597` | `verifying` | — | [Terminal 交互 shell PTY 基准](TASK-0597-terminal-interactive-pty-bench.md)：覆盖真实 shell 命令写入、token 输出与退出边界。 |
 | `TASK-0596` | `done` | — | [Terminal fanout/真实 PTY 基准趋势比较](TASK-0596-terminal-session-trend.md)：同机同夹具比较输出合批与真实 PTY 洪水报告并产出 verdict。 |
@@ -96,8 +96,8 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0571` | `verifying` | — | [Markdown 渲染基准浏览器回退](TASK-0571-markdown-bench-browser-fallback.md)：缺少捆绑 Chromium 时自动使用系统 Chrome。 |
 | `TASK-0572` | `done` | — | [Markdown 基准浏览器回退评审修补](TASK-0572-markdown-bench-browser-review.md)：聚合缺失诊断并保持显式通道语义。 |
 | `TASK-0573` | `verifying` | — | [Markdown 基准正确性 Oracle](TASK-0573-markdown-bench-oracle.md)：性能结果必须与一次性渲染 oracle 同报。 |
-| `TASK-0574` | `verifying` | — | [扫描基线冷热拆分](TASK-0574-scan-cold-hot-baseline.md)：区分首轮冷缓存与后续热缓存性能样本。 |
-| `TASK-0577` | `verifying` | — | [侧栏拖拽手柄双击恢复默认宽度](TASK-0577-resize-handle-reset.md)：提供低学习成本的面板宽度恢复路径。 |
+| `TASK-0574` | `done` | — | [扫描基线冷热拆分](TASK-0574-scan-cold-hot-baseline.md)：区分首轮冷缓存与后续热缓存性能样本。 |
+| `TASK-0577` | `done` | — | [侧栏拖拽手柄双击恢复默认宽度](TASK-0577-resize-handle-reset.md)：提供低学习成本的面板宽度恢复路径。 |
 | `TASK-0578` | `verifying` | — | [会话历史基准趋势比较](TASK-0578-session-history-trend.md)：用基线对比输出机器可读改进/回归 verdict。 |
 | `TASK-0579` | `verifying` | — | [Markdown 渲染基准趋势比较](TASK-0579-markdown-render-trend.md)：用同场景基线对比输出机器可读改进/回归 verdict。 |
 | `TASK-0565` | `done` | — | [项目侧栏添加入口文案修正](TASK-0565-add-project-entry-copy.md)：入口按钮改为“添加项目”，菜单内“新建项目”保持不动。 |
@@ -114,7 +114,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0551` | `verifying` | — | [本地观测 append 热路径优化](TASK-0551-observability-append-performance.md)：移除稳态全量扫描/排序，保留精确容量淘汰语义。 |
 | `TASK-0549` | `verifying` | — | [Bash 终端卡片后台任务状态本地化收口](TASK-0549-bash-terminal-i18n-polish.md)：英文界面去硬编码中文，保留现有终端卡片语义。 |
 | `TASK-0555` | `done` | — | [命令退出 flush 宽限期修正](TASK-0555-command-exit-flush-grace.md)：扩大 close 宽限预算，兼顾高负载 CI 输出保留与 daemon 有界返回。 |
-| `TASK-0554` | `verifying` | — | [远程命令测试超时预算修复](TASK-0554-remote-command-test-timeout.md)：测试超时与 20 秒命令预算对齐，消除 macOS CI 高负载误红。 |
+| `TASK-0554` | `done` | — | [远程命令测试超时预算修复](TASK-0554-remote-command-test-timeout.md)：测试超时与 20 秒命令预算对齐，消除 macOS CI 高负载误红。 |
 | `TASK-0552` | `verifying` | — | [命令工具退出边界输出保留修复](TASK-0552-command-output-flush.md)：修复 exit/close 竞态导致短输出丢失，保持 daemon 管道有界返回。 |
 | `TASK-0550` | `verifying` | — | [macOS installed-package-root 路径比较](TASK-0550-macos-installed-package-root-test.md)：测试按 realpath 比较同一路径，消除 macOS `/var` 符号链接误红。 |
 | `TASK-0547` | `verifying` | PLAN-0032 | [预设认领缺口收口](TASK-0547-preset-claim-gaps.md)：改写移植上游 69edb1958 余量——成员解析排除自建、认领可信度分级与去重。 |
@@ -211,7 +211,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0430` | `done` | PLAN-0028 | [coding 增量行侧栏漏过滤修复（BUG-0169）](TASK-0430-incremental-coding-sidebar-leak.md)<br>chenxvhua 补充（状态 `done`；Plan `PLAN-0028`）：2026-11-18 批次收尾——impact 47/49 包绿（失败包零改动，环境所致）、完整 check exit 0，本任务实机不适用；`verifying` → `done`，候选 integration pending。 |
 | `TASK-0429` | `verifying` | PLAN-0028 | [同一 AI 文件再次编辑跟回内嵌预览（BUG-0168）](TASK-0429-ai-file-edit-refollow.md) |
 | `TASK-0428` | `verifying` | PLAN-0028 | [开发册项目闭环：候选与补拉以版块册为事实源（BUG-0167）](TASK-0428-allstar-book-project-closure.md) |
-| `TASK-0427` | `verifying` | PLAN-0028 | [修复终端输出摘要内存保留（BUG-0166）](TASK-0427-terminal-output-retention.md) |
+| `TASK-0427` | `done` | PLAN-0028 | [修复终端输出摘要内存保留（BUG-0166）](TASK-0427-terminal-output-retention.md) |
 | `TASK-0426` | `verifying` | PLAN-0028 | [修复 Git 页签分支名解析（BUG-0165）](TASK-0426-git-branch-status-parse.md) |
 | `TASK-0425` | `verifying` | PLAN-0027 | [Code 模式会话独立、初始化与 LLM 热跟踪总体检测](TASK-0425-code-mode-comprehensive-audit.md) |
 | `TASK-0423` | `in_progress` | PLAN-0027 | [M1 版块壳：/allstar 专属路由、项目空间、会话管理与配置 v1](TASK-0423-allstar-dev-section-shell.md) |
@@ -222,7 +222,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0415` | `verifying` | — | [候选差异批量读取与安全分类语义保持](TASK-0415-agent-git-change-batching.md) |
 | `TASK-0414` | `verifying` | — | [市场流程测试的 manifest 网络隔离](TASK-0414-marketplace-test-network-isolation.md) |
 | `TASK-0413` | `done` | — | [CLI Runtime 合同测试的记忆包源码解析](TASK-0413-cli-runtime-source-resolution.md) |
-| `TASK-0412` | `verifying` | — | [Desktop 交付失败基线复核与组合门禁](TASK-0412-desktop-delivery-baseline.md) |
+| `TASK-0412` | `done` | — | [Desktop 交付失败基线复核与组合门禁](TASK-0412-desktop-delivery-baseline.md) |
 | `TASK-0410` | `verifying` | PLAN-0026 | [共享资源 gate 的可取消、有界、公平准入与 OCR 接线](TASK-0410-shared-resource-admission.md) |
 | `TASK-0409` | `verifying` | PLAN-0025 | [设计方向选择与质量检查闭环](TASK-0409-design-direction-quality.md) |
 | `TASK-0408` | `verifying` | PLAN-0025 | [设计画布真实图片搜索、导入与来源追溯](TASK-0408-design-real-image-assets.md) |
@@ -267,7 +267,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0302` | `verifying` | — | [dev 启动前自愈 Electron 二进制的 Low 完整性标签（保留 Chromium 沙箱）](TASK-0302-dev-electron-integrity-label-self-heal.md) |
 | `TASK-0301` | `verifying` | — | [dev 启动器对 GPU 沙箱 FATAL 自动回退一次](TASK-0301-dev-gpu-sandbox-auto-fallback.md) |
 | `TASK-0287` | `verifying` | — | [session-interrupt 健康判据识别「主控等子代理」，消除长任务全程误报](TASK-0287-interrupt-health-subagent-wait.md) |
-| `TASK-0286` | `verifying` | — | [team 链 IPC 错误接入 describeError 翻译层，消灭 [object Object]](TASK-0286-team-ipc-error-translation.md) |
+| `TASK-0286` | `done` | — | [team 链 IPC 错误接入 describeError 翻译层，消灭 [object Object]](TASK-0286-team-ipc-error-translation.md) |
 | `TASK-0285` | `verifying` | — | [团队会话 send 路径对 runtime 损坏态自愈或给出可读恢复指引](TASK-0285-team-send-self-heal.md) |
 | `TASK-0284` | `verifying` | — | [收尾重配对 runtime 未加载的成员会话幂等化](TASK-0284-team-reconfig-idempotent-dispose.md) |
 | `TASK-0282` | `verifying` | — | [远端资源读取观测：计数与累计耗时（零行为变更）](TASK-0282-remote-resource-read-observability.md) |
@@ -288,7 +288,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0266` | `verifying` | PLAN-0014 | [Responses/Codex 传输方式设置（同步上游 0.5.62 传输面）](TASK-0266-responses-transport-setting.md) |
 | `TASK-0265` | `verifying` | PLAN-0014 | [插件模型图像输入能力保留（对照上游 c8fa6fbe2）](TASK-0265-plugin-model-image-capability.md) |
 | `TASK-0264` | `verifying` | PLAN-0014 | [流式回复写完后末尾短语立即恢复全亮（同步上游 22293f956）](TASK-0264-streaming-tail-phrase-restore.md) |
-| `TASK-0263` | `verifying` | PLAN-0014 | [网关流内瞬时错误标记可重试（同步上游 0.5.62）](TASK-0263-gateway-stream-transient-retry.md) |
+| `TASK-0263` | `done` | PLAN-0014 | [网关流内瞬时错误标记可重试（同步上游 0.5.62）](TASK-0263-gateway-stream-transient-retry.md) |
 | `TASK-0262` | `verifying` | — | [压缩提交前排空在途追加并刷新版本，消除与事件循环的版本竞态](TASK-0262-compaction-version-race.md) |
 | `TASK-0261` | `verifying` | — | [续跑条改用 runtime session id：拆开门控与宿主调用的语义](TASK-0261-resume-bar-runtime-id-seam.md) |
 | `TASK-0260` | `verifying` | — | [团队会话删除改为删除优先：清理失败降级记录、不再掀翻删除](TASK-0260-team-session-delete-robust-cleanup.md) |
@@ -309,7 +309,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0233` | `verifying` | — | [代理设置文本提交加有效性门](TASK-0233-proxy-invalid-commit-gate.md) |
 | `TASK-0232` | `verifying` | — | [assertCapability 区分「未被认领」与「能力被拒」两类错误](TASK-0232-delete-capability-error-split.md) |
 | `TASK-0231` | `verifying` | — | [异步上下文投递瞬态拒绝时记录降级为 next-turn 投递](TASK-0231-continuation-context-preserve.md) |
-| `TASK-0230` | `verifying` | — | [transformMessages 尾部孤儿 tool_calls 补合成结果](TASK-0230-transform-tool-calls-tail-flush.md) |
+| `TASK-0230` | `done` | — | [transformMessages 尾部孤儿 tool_calls 补合成结果](TASK-0230-transform-tool-calls-tail-flush.md) |
 | `TASK-0229` | `verifying` | — | [内置浏览器 detached view 上限 + LRU 驱逐](TASK-0229-browser-view-lru-eviction.md) |
 | `TASK-0228` | `verifying` | — | [team 成员 runtime 恢复按成员隔离失败：成功保留、失败留旧条目、自身半成品回收](TASK-0228-team-member-restore-isolation.md) |
 | `TASK-0227` | `verifying` | — | [recovery_required 的入坞恢复：存首因 + 下一次 admission 经 resumeSession 原地收敛](TASK-0227-session-recovery-admission.md) |

@@ -1,7 +1,7 @@
 ---
 id: TASK-0599
 type: task
-status: verifying
+status: done
 priority: P1
 owner: packages/coding-agent
 requirement: []
@@ -37,9 +37,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -58,3 +58,8 @@ updated: 2026-12-01
 
 - 实际修改与验证：`models.json` schema 与本地模型配置现在保留 `credentialRef` 事实；ModelRuntime 对仅 credentialRef 且未注入 runtime/auth key 的 provider 不再返回本地免密占位串，也不把模型列入 available，注入 runtime key 后恢复可用。新增 2 个回归测试，既有 env/cmd 外部引用与本地免密 provider 行为保持通过。真实 CLI 隔离 agent 目录复核：Desktop 形态 credentialRef 配置现在明确失败为 `No credentials configured for provider: cpa-gateway`，不再发出占位串导致的远端 401；传入 `--api-key`（含唯一自定义 provider 无模型参数、显式 `--provider` 和 `--models` 三条路径）时同一配置可真实返回 `AGENT_OK`。Review 硬化补充：`--api-key` 不做启动前扩散注入，只在选择视图内临时把显式/唯一候选 provider 纳入可用性，选定后精确注入最终模型 provider；空 credentialRef 按未配置忽略且不影响其他 provider。定向 bootstrap/runtime-host 20/20、runtime contract 140/140、coding-agent 影响面 222/222、完整 `bun run check` 通过；Review 追加硬化包括显式 provider 不扫描无关取钥命令、空 --api-key 在宿主边界明确拒绝。
 - 发布：未授权。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、影响面与门禁证据已在交付记录中齐备；未运行项均为范围外已知限制或需单独授权的外部流程（非工程完成条件），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

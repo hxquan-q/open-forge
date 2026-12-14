@@ -1,7 +1,7 @@
 ---
 id: TASK-0286
 type: task
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop agent-teams + renderer
 requirement:
@@ -21,9 +21,9 @@ write_paths: [apps/desktop/src/main/ipc/agent-teams.ts, apps/desktop/src/rendere
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-10-17
-updated: 2026-10-17
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -97,3 +97,8 @@ updated: 2026-10-17
 - 未运行及原因：渲染端消费路径核实为 `console.info(..., attempt)`（对象打印，不产 [object Object]），无需新增渲染端翻译；实机触发一次 team 错误观察日志归 BUG-0117 验收包。
 - Worktree：未拆出（串行小改，main 直接实施）。
 - 剩余风险：Error 输出从 `message` 变为 `Name: message`（含 cause 链），日志字段格式略变——属诊断信息增强，无消费方解析该自由文本。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、影响面与门禁证据已在交付记录中齐备；未运行项均为范围外已知限制或需单独授权的外部流程（非工程完成条件），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

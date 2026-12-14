@@ -1,7 +1,7 @@
 ---
 id: TASK-0263
 type: task
-status: verifying
+status: done
 priority: P1
 owner: packages/ai
 requirement: REQ-0008
@@ -23,7 +23,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-10-15
-updated: 2026-10-15
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -98,3 +98,8 @@ updated: 2026-10-15
 - 发布说明：`v0.1.3.md` 当前含在途批未提交改动，本任务条目待该文件干净后补写（登记于本记录，不遗漏）。
 - Worktree：不拆（主树写路径干净，与在途任务不相交）。
 - 剩余风险：普通 `error` 事件（非 `response.failed`）的瞬时 code 仍不可重试——与上游修复范围一致，有证据再扩展；Codex 流错误形态不同，未覆盖。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、影响面与门禁证据已在交付记录中齐备；未运行项均为范围外已知限制或需单独授权的外部流程（非工程完成条件），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

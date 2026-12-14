@@ -1,7 +1,7 @@
 ---
 id: BUG-0097
 type: bug
-status: verifying
+status: done
 priority: P3
 owner: packages/runtime-core
 requirement:
@@ -13,7 +13,7 @@ related_tasks: []
 related_issues: []
 related_bugs: []
 created: 2026-10-12
-updated: 2026-10-12
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -72,3 +72,8 @@ purge/诊断日志把「不归我管」说成「不支持」，排查者无法�
 - 全量：impact（facade）20 套件 117 例过。
 - 检查：`check:lint` 绿（4798 文件）。
 - 验证边界：`retryable` 保持 false——未认领与拒绝在本组合下都不会因重试而变可达；日志场景的瞬态占用（他实例持锁）属锁层语义，不在本错误文本承载。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试、影响面与门禁证据已在修复记录中齐备；未运行项均为范围外已知限制或需单独授权的外部流程（非工程完成条件），据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。
