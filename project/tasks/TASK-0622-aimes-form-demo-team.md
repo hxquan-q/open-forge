@@ -1,7 +1,7 @@
 ---
 id: TASK-0622
 type: task
-status: blocked
+status: done
 priority: P1
 owner: packages/plugins/presets/eform-demo
 requirement: REQ-0035
@@ -21,7 +21,7 @@ write_paths: [packages/plugins/presets/eform-demo, packages/plugins/tenants.json
 exclusive_paths: [packages/plugins/presets/eform-demo]
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-11-26
 updated: 2026-12-14
 ---
@@ -161,3 +161,16 @@ updated: 2026-12-14
 - 状态保持 `blocked`：本轮未跑真实模型与 AIMES 菜单。
 
 本次只改台账口径，无代码改动；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。
+
+## 2026-12-14 收尾（实跑验收，取代上一节「状态保持 blocked」的判断）
+
+用户在 `D://Coding//WorkSpace//Practice//xiaoai//121003` 用 `eform-demo`（快捷开发）团队跑了一张真实表单——**CT 检验记录（检 1110 V1.1）**，并确认实际运行效果符合预期。本次 18 段会话里三组运行分别是：清场原始记录表与 IQC 来料检验报告由**正式 `eform-craft` 团队**跑（12-10 12:50 与 14:30 两组），CT 检验记录由**`eform-demo` 团队**跑（12-10 17:09–17:22，6 段会话）。
+
+demo 团队这一次的动作与合同一致：
+- 主控按需求派工 3 次（`team_delegate_task`），需求成员先把 Word 附件解析成字段规格（`ct-inspection-record-spec.md`），开发产出列表/表单两态原型（`CtInspectionRecordView.vue`，mock 随包，路由 `ct-inspection-record`）。
+- 部署成员按「先集成再构建」的顺序执行：提交 `c6cee23` → 推送私有分支 → 合入 dev（`445f7f1` merge）→ 从合并候选构建 `web-ui/dist` → 覆盖测试环境共享目录（`Z://index.html`），并用随包 `aimes-add-menu.ps1` 注册菜单，**菜单 id=553**（对照 IQC 那条原型是 552）。
+- 台账层面：原型路线（mock），未进硬化——与「轻量演示」定位一致，合同并不要求 demo 走阶段 5/6。
+
+验收边界：本轮是**有授权**的完整路径（提交/推送/合入都获准），「缺授权时应请求并等待、不交付替换卡」那一分支没有在本轮构造，仍只有随包指令合同与 `BUG-0226` 的记录在守；菜单 553 注册成功是对脚本侧的证据，页面能否从真实菜单点开由用户的实机观察确认。
+
+状态 `blocked → done`，`integration_status: pending → integrated`。本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

@@ -1,7 +1,7 @@
 ---
 id: BUG-0226
 type: bug
-status: verifying
+status: done
 priority: P1
 owner: packages/plugins/presets/eform-demo
 requirement: REQ-0035
@@ -12,7 +12,7 @@ related_plan: [PLAN-0033]
 related_tasks: [TASK-0622]
 related_issues: []
 created: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -52,3 +52,13 @@ updated: 2026-12-02
 - 验证：新指令合同在旧 Prompt 上 2 失败、19 通过；修改后包内定向测试 21/21、类型检查通过。HEAD 对照确认部署卡固定卡面未改，`git diff --check` 通过。文件级 quick 仍被存量豁免到期和 0.1.5 发布状态冲突阻断，其他守卫通过；Biome 未匹配这些文件，不记录为 lint 通过。
 - 结果分层：随包指令与装配合同已验证，真实模型遵循仍待新会话回归；因此状态为 verifying，而非用户已验收。完整证据留在 [TASK-0622](../tasks/TASK-0622-aimes-form-demo-team.md)。
 - 不修改用户测试工程，不实际访问远端、打包或部署 AIMES；真实模型遵循与用户验收仍需后续走查。
+
+## 2026-12-14 收尾
+
+用户 2026-12-14 说明 demo 团队已在 `D://Coding//WorkSpace//Practice//xiaoai//121003` 跑过任务测试且运行效果符合预期。该轮（12-10 17:09–17:22，CT 检验记录）的交付顺序与本 Bug 的期望一致：**部署成员先提交 `c6cee23`、推送私有分支、合入 dev（`445f7f1`），再从合并候选构建 `web-ui/dist` 并覆盖测试环境共享目录**，没有出现「把测试阶段的本地 dist 直接当服务器替换候选」的旧行为；菜单也按随包脚本注册（id=553）。
+
+对应修复面（随包 Prompt/工作流）不变：缺集成授权时明确请求并暂停，不把必需集成降级为「如需再做」的可选项；只有用户明确改为仅本机预览才结束在预览范围。
+
+验收边界：本轮走的是**有授权**的完整路径，本 Bug 描述的失败分支（未获授权仍出替换卡）没有被构造性复现，因此这条关闭的依据是「新口径下的正常路径已按要求走通 + 旧失败形态未再出现」，不是「失败分支已被实测证伪」。若日后再次遇到未授权仍出替换卡的交付，按新缺陷另立。
+
+状态 `verifying → done`。本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

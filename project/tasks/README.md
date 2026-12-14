@@ -43,7 +43,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0625` | `done` | — | [eform 正式全栈部署信息卡](TASK-0625-eform-fullstack-deployment-card.md)：数据库/前后端替换/重启/菜单按钮权限完整卡；22/22、类型/构建/制品及 quick 通过，demo 不动；用户 2026-12-14 实跑验收通过 |
 | `TASK-0624` | `done` | — | [eform 字段类型两步判定](TASK-0624-eform-field-type-two-step-classification.md)：正式需求/原型已采用实体优先两步法；19/19、类型/构建/制品及 quick 通过，demo 无改动；用户 2026-12-14 实跑验收通过 |
 | `TASK-0623` | `done` | — | [eform 主控职责与三种接手条件](TASK-0623-eform-coordinator-takeover-boundaries.md)：默认不代做，三种条件下接手；合同 17/17、类型/构建/制品及 quick 通过；用户 2026-12-14 实跑验收通过 |
-| `TASK-0622` | `blocked` | PLAN-0033 | [AIMES 表单演示 Code Team](TASK-0622-aimes-form-demo-team.md)：120207 复盘收紧职责——开发只静态自审（DB 只读允许）、Git 写操作归部署、部署免制品复验并采信配置值；合同 25/25、类型通过，quick 仍为存量阻断；集成基线已统一 dev，缺 master 授权不再构成阻断，仍阻断于 AIMES 真实环境验收。 |
+| `TASK-0622` | `done` | PLAN-0033 | [AIMES 表单演示 Code Team](TASK-0622-aimes-form-demo-team.md)：120207 复盘收紧职责——开发只静态自审（DB 只读允许）、Git 写操作归部署、部署免制品复验并采信配置值；121003 的 CT 检验记录由 demo 团队跑通（提交 c6cee23 → 合入 dev 445f7f1 → 构建覆盖共享目录 → 菜单 id=553），用户确认运行效果符合预期。 |
 | `TASK-0621` | `verifying` | — | [仓库个人路径引用盘点与可移植性修复](TASK-0621-portable-repository-references.md)：Code 审计完整报告、历史探针和脱敏输出已入仓并定向复核；用户自行以 xquan 为基线运行 impact；控制器配置按 BUG-0224 暂缓。 |
 | `TASK-0620` | `done` | — | [历史任务台账收口](TASK-0620-task-ledger-closure.md)：同步 TASK-0600 至 TASK-0610 已合并状态。 |
 | `TASK-0619` | `done` | — | [Cloud 边界扫描测试降噪](TASK-0619-cloud-boundary-scan.md)：异步调度全量源码扫描，消除并发超时噪声。 |
