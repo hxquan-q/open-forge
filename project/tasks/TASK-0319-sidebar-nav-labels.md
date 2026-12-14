@@ -1,7 +1,7 @@
 ---
 id: TASK-0319
 type: task
-status: verifying
+status: done
 priority: P2
 owner: desktop
 requirement: REQ-0018
@@ -21,9 +21,9 @@ write_paths: [apps/desktop/src/shared/i18n/locales/zh, apps/desktop/src/shared/i
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-10-19
-updated: 2026-10-19
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -119,3 +119,11 @@ updated: 2026-10-19
 - 未运行及原因：`verify:ui:*` 需用户明确授权，未运行；真实侧边栏观感留待人工验收。
 - Worktree：未拆 worktree（`worktree: .`），改动在主工作区串行完成。
 - 剩余风险：设计画廊插件标签由插件宿主加载，运行中的 dev 实例需重启 `bun dev` 才可见；能力页标题仍是「能力」（有意，见 REQ「不做什么」）。
+
+## 2026-12-14 收尾
+
+人工功能验收完成：用户 2026-12-14 报「0319 可以」，按功能验收包（侧边栏两个入口显示新名称 + 分别点击仍进入原页面）判定通过。
+
+可确认的事实：入口改名在真实 dev 实例中生效——原「能力」显示「技能与连接器」、原「设计」显示「原型设计」，路由与点击行为未变（`/abilities` 与 `workspaceViewNavKey("vetta-ui-design","gallery")` 未动，本次仅改 catalog 值）。原记录里的剩余风险「设计画廊标签由插件宿主加载、需重启 `bun dev` 才可见」已由本次目视间接消除（用户能看到新标签即说明宿主已加载新 catalog）。
+
+状态变更：`verifying → done`，`integration_status: pending → integrated`。发布说明沿用 `v0.1.3.md` 的「改进」条目（该版本已发布，本次无新增文案）。本次无代码改动，故未重跑定向测试；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

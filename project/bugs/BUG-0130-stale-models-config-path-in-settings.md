@@ -1,7 +1,7 @@
 ---
 id: BUG-0130
 type: bug
-status: verifying
+status: done
 priority: P3
 owner: apps/desktop
 requirement:
@@ -13,7 +13,7 @@ related_tasks: [TASK-0306]
 related_issues: []
 related_bugs: []
 created: 2026-10-18
-updated: 2026-10-18
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -62,3 +62,11 @@ updated: 2026-10-18
 - 检查：typecheck 0 错误、完整 `bun run check` exit 0。
 - 未运行及原因：实机目验交用户；保持 verifying 至用户确认。
 - 剩余：代码注释层 `~/.vetta` 字样 60+ 处（源码与 examples，非用户可见）批量清理另找安静窗口执行。
+
+## 2026-12-14 收尾
+
+人工功能验收完成：用户 2026-12-14 报「0130/0306 可以」，在真实 dev 实例的设置 → 模型配置页确认页脚显示当前环境真实的 `models.json` 绝对路径，不再是硬编码的 `~/.vetta/agent/models.json`——即本 Bug 的用户可见面（误导用户去改已迁移的旧文件）已消除。
+
+修复面（TASK-0306）一并验收：模型页脚与 MCP 提示改为主进程只读 IPC 取值；同族行为级缺陷（「恢复默认工作区」把字面量 `~/.vetta/workspace` 写进配置、落到已迁移旧根）已随本轮修复，属代码层面结论、不在本次目视范围。
+
+状态变更：`verifying → done`。仍在的遗留不是本 Bug 的缺陷面：主进程注释层 60+ 处历史 `~/.vetta` 字样（非用户可见）仍待安静窗口批量清理，已在 `TASK-0306` 记录，清理时无需重开本 Bug。本次无代码改动，故未重跑定向测试（原交付 `ModelsSettingsView.test.tsx` 2 例 + conversation hooks 9 例）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

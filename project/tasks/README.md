@@ -258,11 +258,11 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0339` | `verifying` | — | [browser_tab 可纠正错误与有界止损](TASK-0339-browser-tab-correctable-errors-stop-loss.md) |
 | `TASK-0329` | `blocked` | PLAN-0019 | [GitHub 与 CI 只读信号采集](TASK-0329-readonly-signal-collection.md) |
 | `TASK-0321` | `verifying` | — | [预算受限下收敛 CI 触发面](TASK-0321-ci-budget-trigger-slimming.md) |
-| `TASK-0319` | `verifying` | — | [侧边栏入口改名：「能力」→「技能与连接器」，「设计」→「原型设计」](TASK-0319-sidebar-nav-labels.md) |
+| `TASK-0319` | `done` | — | [侧边栏入口改名：「能力」→「技能与连接器」，「设计」→「原型设计」](TASK-0319-sidebar-nav-labels.md)：用户 2026-12-14 dev 实例目视两个新名称生效、点击仍进原页面，验收通过。 |
 | `TASK-0318` | `verifying` | — | [桌面端「智能客服」直连 WeKnora](TASK-0318-weknora-customer-service.md) |
 | `TASK-0308` | `verifying` | — | [doctor 双出口：openforge doctor 子命令与诊断包解析记录（REQ-0016 A2）](TASK-0308-doctor-cli-and-diagnostics-export.md) |
 | `TASK-0307` | `verifying` | — | [受管编码工具 inspect() 解析记录与缓存侧 version 标记（REQ-0016 A1）](TASK-0307-managed-tool-inspect-and-version-marker.md) |
-| `TASK-0306` | `verifying` | — | [模型设置页脚显示运行时真实配置路径（BUG-0130）](TASK-0306-models-config-path-footer.md) |
+| `TASK-0306` | `done` | — | [模型设置页脚显示运行时真实配置路径（BUG-0130）](TASK-0306-models-config-path-footer.md)：用户 2026-12-14 dev 实例目视页脚显示真实 `models.json` 绝对路径，验收通过（注释层旧字样清理另窗口）。 |
 | `TASK-0303` | `verifying` | — | [BUG-0128 归因修订（DSH 定案）与仓库根完整性标签全树重置](TASK-0303-bug0128-attribution-revision-and-root-reclaim.md) |
 | `TASK-0302` | `verifying` | — | [dev 启动前自愈 Electron 二进制的 Low 完整性标签（保留 Chromium 沙箱）](TASK-0302-dev-electron-integrity-label-self-heal.md) |
 | `TASK-0301` | `verifying` | — | [dev 启动器对 GPU 沙箱 FATAL 自动回退一次](TASK-0301-dev-gpu-sandbox-auto-fallback.md) |
