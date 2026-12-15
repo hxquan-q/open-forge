@@ -19,7 +19,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type projectCatalog from "../../../../shared/i18n/locales/en/project.json";
 import { type AllstarProjectConfigModel, useAllstarProjectConfig } from "./useAllstarProjectConfig";
+
+export type AllstarProjectConfigLabels = typeof projectCatalog.allstarDev.projectConfig;
 
 export interface AllstarDevCardSession {
 	/** 会话种类（BUG-0187）：团队会话打开走团队路由，不是 JSONL 打开链路。 */
@@ -92,18 +95,7 @@ export interface AllstarDevHomePageModel {
 		readonly sessionsDialogNoResults: string;
 		/** 全部会话弹窗关闭按钮的 aria-label。 */
 		readonly sessionsDialogClose: string;
-		readonly projectConfigTitle: string;
-		readonly projectConfigDescription: string;
-		readonly projectConfigFieldLabel: string;
-		readonly projectConfigTemplate: string;
-		readonly projectConfigPrivacyWarning: string;
-		readonly projectConfigLoading: string;
-		readonly projectConfigLoadFailed: string;
-		readonly projectConfigSave: string;
-		readonly projectConfigSaving: string;
-		readonly projectConfigSaved: string;
-		readonly projectConfigSaveFailed: string;
-		readonly projectConfigCancel: string;
+		readonly projectConfig: AllstarProjectConfigLabels;
 	};
 	/** 按项目分组的开发会话卡片，按最近活跃排序；空 = 尚无任何 coding 会话。 */
 	readonly projectCards: readonly AllstarDevProjectCard[];
@@ -150,7 +142,7 @@ export function useAllstarDevHomePageModel(): AllstarDevHomePageModel {
 	// 文案放 project ns：版块入口标签（sidebar.nav.allstarDev）已在其中，版块首页同域；
 	// 域文案膨胀后再评估独立 ns。
 	const { t } = useTranslation("project");
-	const projectConfig = useAllstarProjectConfig(t("allstarDev.projectConfig.template"));
+	const projectConfig = useAllstarProjectConfig();
 	const navigate = useNavigate();
 	const openProjectSession = useOpenProjectSession();
 	const { loadSessions } = useProjectActions();
@@ -459,18 +451,7 @@ export function useAllstarDevHomePageModel(): AllstarDevHomePageModel {
 			sessionsDialogSearchPlaceholder: t("allstarDev.sessionsDialog.searchPlaceholder"),
 			sessionsDialogNoResults: t("allstarDev.sessionsDialog.noResults"),
 			sessionsDialogClose: t("allstarDev.sessionsDialog.close"),
-			projectConfigTitle: t("allstarDev.projectConfig.title"),
-			projectConfigDescription: t("allstarDev.projectConfig.description"),
-			projectConfigFieldLabel: t("allstarDev.projectConfig.contentLabel"),
-			projectConfigTemplate: t("allstarDev.projectConfig.template"),
-			projectConfigPrivacyWarning: t("allstarDev.projectConfig.privacyWarning"),
-			projectConfigLoading: t("allstarDev.projectConfig.loading"),
-			projectConfigLoadFailed: t("allstarDev.projectConfig.loadFailed"),
-			projectConfigSave: t("allstarDev.projectConfig.save"),
-			projectConfigSaving: t("allstarDev.projectConfig.saving"),
-			projectConfigSaved: t("allstarDev.projectConfig.saved"),
-			projectConfigSaveFailed: t("allstarDev.projectConfig.saveFailed"),
-			projectConfigCancel: t("allstarDev.projectConfig.cancel"),
+			projectConfig: t("allstarDev.projectConfig", { returnObjects: true }) as AllstarProjectConfigLabels,
 		},
 		projectCards,
 		projects: projectOptions,

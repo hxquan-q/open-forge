@@ -5,6 +5,11 @@ import {
 	readCodeProjectConfig,
 	writeCodeProjectConfig,
 } from "../projects/code-project-ai-workspace.js";
+import {
+	chooseCodeConfigExport,
+	chooseCodeConfigImport,
+	codeConfigResult,
+} from "../projects/code-project-config-files.js";
 import { getDesktopProjectService } from "../projects/project-service-instance.js";
 
 const CHANNELS = {
@@ -20,6 +25,8 @@ const CHANNELS = {
 	REMOVE_ALLSTAR: "vetta:projects:remove-allstar",
 	READ_CODE_CONFIG: "vetta:projects:read-code-config",
 	WRITE_CODE_CONFIG: "vetta:projects:write-code-config",
+	IMPORT_CODE_CONFIG: "vetta:projects:import-code-config",
+	EXPORT_CODE_CONFIG: "vetta:projects:export-code-config",
 	DELETE_CODE_WORKSPACE: "vetta:projects:delete-code-workspace",
 } as const;
 
@@ -33,11 +40,6 @@ function asOptionalString(value: unknown): string | undefined {
 
 function requireNonEmptyString(value: unknown, field: string): string {
 	if (typeof value !== "string" || value.trim().length === 0) throw new Error(`Invalid ${field}`);
-	return value;
-}
-
-function requireString(value: unknown, field: string): string {
-	if (typeof value !== "string") throw new Error(`Invalid ${field}`);
 	return value;
 }
 
@@ -83,17 +85,20 @@ export function registerProjectsIpc(): () => void {
 	);
 
 	ipcMain.handle(CHANNELS.READ_CODE_CONFIG, (_event, projectCwd: unknown) =>
-		readCodeProjectConfig(requireNonEmptyString(projectCwd, "projectCwd")),
+		codeConfigResult(() => readCodeProjectConfig(requireNonEmptyString(projectCwd, "projectCwd"))),
 	);
 
 	ipcMain.handle(CHANNELS.WRITE_CODE_CONFIG, (_event, input: unknown) => {
 		if (typeof input !== "object" || input === null) throw new Error("Invalid Code project config");
 		const record = input as Record<string, unknown>;
-		return writeCodeProjectConfig(
-			requireNonEmptyString(record.projectCwd, "projectCwd"),
-			requireString(record.content, "content"),
+		return codeConfigResult(() =>
+			writeCodeProjectConfig(requireNonEmptyString(record.projectCwd, "projectCwd"), record.config),
 		);
 	});
+	ipcMain.handle(CHANNELS.IMPORT_CODE_CONFIG, (event) => chooseCodeConfigImport(event.sender));
+	ipcMain.handle(CHANNELS.EXPORT_CODE_CONFIG, (event, projectCwd: unknown) =>
+		chooseCodeConfigExport(event.sender, requireNonEmptyString(projectCwd, "projectCwd")),
+	);
 
 	ipcMain.handle(CHANNELS.DELETE_CODE_WORKSPACE, (_event, projectCwd: unknown) =>
 		deleteCodeProjectAiWorkspace(requireNonEmptyString(projectCwd, "projectCwd")),

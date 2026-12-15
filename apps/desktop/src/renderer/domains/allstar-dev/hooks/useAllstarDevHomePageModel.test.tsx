@@ -15,19 +15,6 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("@shared/app-shell/session-open-context", () => ({ useOpenProjectSession: vi.fn(async () => undefined) }));
 vi.mock("@domains/project/hooks/useProjects", () => ({ useProjectActions: () => ({ loadSessions: vi.fn() }) }));
-vi.mock("./useAllstarProjectConfig", () => ({
-	useAllstarProjectConfig: () => ({
-		open: false,
-		projectName: "",
-		content: "",
-		status: "idle",
-		dirty: false,
-		openForProject: vi.fn(),
-		close: vi.fn(),
-		changeContent: vi.fn(),
-		save: vi.fn(async () => undefined),
-	}),
-}));
 
 import { projectsInitializedAtom, sessionsMapAtom, showToast } from "@shared/store/atoms";
 import { TEAM_SESSIONS_CHANGED_EVENT } from "@shared/agent-teams/team-session-events";

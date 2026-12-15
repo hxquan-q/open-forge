@@ -1,7 +1,7 @@
 ---
 id: PLAN-0034
 type: plan
-status: ready
+status: verifying
 priority: P1
 requirement: REQ-0036
 owner: desktop
@@ -9,7 +9,7 @@ created: 2026-12-15
 updated: 2026-12-15
 depends_on: []
 related_requirement: [REQ-0036]
-related_tasks: []
+related_tasks: [TASK-0640]
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -60,9 +60,9 @@ related_tasks: []
 }
 ```
 
-- legacy 数组映射：`name: "git repository"` → `git`（`address` 按 scheme 归类：ssh 形态 → `sshUrl`，https → `httpsUrl`，不依赖顺序）；`"test environment"` → `environments[0]`；`"test server"` → `servers[0]`（`type`→`os`、`ip`→`host`、`theLocalSharedFolder`→`sharedFolder`）；未知节与未识别键 → `notes`，不静默丢弃。
+- legacy 数组映射：`name: "git repository"` → `git`（`address` 按 scheme 归类：ssh 形态 → `sshUrl`，https → `httpsUrl`，不依赖顺序）；`"test environment"` → `environments`；`"test server"` → `servers`（`type`→`os`、`ip`→`host`、`theLocalSharedFolder`→`sharedFolder`）；未知节与未识别键留给用户审阅，不自动放入 `notes`。
 - 校验为运行时收窄（边界 `unknown` 收窄或报错，不新增 `any`）；未知 `version` 给明确提示。
-- md 投影渲染：分节 Git 配置 / 测试环境 / 测试服务器 / 其他，空节省略；「其他」节为 `notes` 原文。投影写入与目标相同则跳过。
+- md 投影渲染：分节 Git 配置 / 测试环境 / 测试服务器 / 其他，空节省略；「其他」节仅包含用户主动保存的 `notes`，不含未经审阅的旧正文。投影与导出都省略结构化密码；JSON 和原文备份仍可被当前项目的 Agent 文件工具读取。投影写入与目标相同则跳过。
 
 ## 阶段
 
@@ -87,7 +87,7 @@ related_tasks: []
 - Renderer：对话框常见路径测试（打开 → 编辑 → 增删行 → 保存 → 重开 → 导出 → 导入），按新功能测试规则从卡片菜单入口进入。
 - 合同零变化：agent-modes、model-call-frame、resolve-session-config 测试不改而保持绿。
 - 链：改动文件 `bun run check:quick` → impact 测试申请 → 收尾 `bun run check`。
-- 回滚：代码回退后 JSON 与 md 均留在盘上；md 投影仍是可读自由文本，raw 读路径可从历史恢复。
+- 回滚：旧版可继续读生成的 Markdown，也可按 ADR 从原文备份恢复迁移前内容。投影失败时保留恢复状态，导出不使用未完成版本；再次保存可重建投影。
 
 ## 升级信号
 
@@ -98,4 +98,4 @@ related_tasks: []
 
 ## 需要的 ADR
 
-- ADR-0163（编号写入时扫描确认）：Code 项目配置事实源切换——JSON 事实源、md 生成投影、种子一次迁移与密码可见性口径。满足「难逆转（用户 md 变投影）、缺上下文会令人意外（手改被覆盖）、存在真实取舍（三种事实源形态）」。
+- [ADR-0163：Code 项目配置以版本化 JSON 为事实源](../../docs/adr/0163-code-project-config-json-source.md) 记录投影、备份迁移、半成功恢复和凭据可见性。

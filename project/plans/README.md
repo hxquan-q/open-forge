@@ -7,6 +7,7 @@ Plan 记录“如何交付 Requirement”，不取代 `docs/adr/`，也不把所
 
 | ID | 名称 | 状态 | 依据 |
 |---|---|---|---|
+| `PLAN-0034` | Code 项目可视化配置与 JSON 导入导出 | verifying | [方案](PLAN-0034-code-project-visual-config.md)、[TASK-0640](../tasks/TASK-0640-code-project-visual-config.md)、[ADR-0163](../../docs/adr/0163-code-project-config-json-source.md)；待人工验收 |
 | `PLAN-0033` | AIMES 表单演示团队 | verifying | [方案](PLAN-0033-aimes-form-demo-team.md)、[TASK-0622](../tasks/TASK-0622-aimes-form-demo-team.md)；待 Code 会话及 AIMES 菜单实机验收 |
 | `PLAN-0032` | 参照上游 Vetta 的桌面体验对齐与新增面板前端统一 | in_progress | [REQ-0008](../requirements/REQ-0008-selective-upstream-nonmobile.md)、[方案](PLAN-0032-upstream-vetta-desktop-ui-alignment.md)；上游参照 `641aaf694`，P1–P9 九阶段；D3/D4/D5/D7 已拍板（2026-11-25），TASK-0516/0526–0539/0541 等批次持续移植中，增量分诊见 RESEARCH-0052 |
 | `PLAN-0031` | Windows 电脑操作 | verifying | [REQ-0033](../requirements/REQ-0033-windows-computer-use.md)、[方案](PLAN-0031-windows-computer-use.md)；[会话授权与停止](../tasks/TASK-0637-computer-use-session-authority.md)和 [UIA 与截图](../tasks/TASK-0638-computer-use-uia-snapshot.md) 均通过工程验证，待 Windows 实机验收。 |
@@ -56,8 +57,3 @@ Task 状态以各 Task frontmatter 为准；精选执行焦点见 [`tasks/README
 - 需要写 ADR 的不可逆决策。
 
 当前详细计划保留在 `exprot/` 作为研究来源；新的主动计划应直接写入本目录。
-@@
- | ID | 名称 | 状态 | 依据 |
- |---|---|---|---|
- | `PLAN-0034` | Code 项目可视化配置与 JSON 导入导出 | ready | [REQ-0036](../requirements/REQ-0036-code-project-visual-config.md)、[方案](PLAN-0034-code-project-visual-config.md)；JSON 事实源 + md 投影 + 种子迁移；ADR-0163 待写；未实施 |
- | `PLAN-0033` | AIMES 表单演示团队 | verifying | [方案](PLAN-0033-aimes-form-demo-team.md)、[TASK-0622](../tasks/TASK-0622-aimes-form-demo-team.md)；待 Code 会话及 AIMES 菜单实机验收 |

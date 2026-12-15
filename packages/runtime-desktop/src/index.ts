@@ -6,6 +6,7 @@ export { createProjectResourceAccess } from "@vetta/runtime-ssh";
 export * from "./backend-pool.js";
 export * from "./code-project-ai-workspace.js";
 export * from "./code-project-ai-workspace-storage.js";
+export * from "./code-project-config.js";
 export * from "./code-project-file-policy.js";
 export * from "./coding-agent-tool-environment.js";
 export * from "./historical-session-format.js";
