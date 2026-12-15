@@ -52,6 +52,7 @@ import type {
 import { SessionContextStateProjection } from "./session-context-state-projection.js";
 import { baseSessionEvent } from "./session-events.js";
 import type {
+	RuntimePromptOptions,
 	RuntimeSessionConfigurationController,
 	RuntimeSessionContextController,
 	RuntimeSessionContextDeliveryController,
@@ -236,7 +237,7 @@ export class RuntimeSession {
 		return this.eventSink.readIdentity().sessionPath;
 	}
 
-	async prompt(request: PromptRequest): Promise<RuntimePromptResult> {
+	async prompt(request: PromptRequest, options?: RuntimePromptOptions): Promise<RuntimePromptResult> {
 		this.assertOpen();
 		const compacting = this.contextController?.readState().isCompacting ?? false;
 		if (
@@ -251,6 +252,7 @@ export class RuntimeSession {
 		try {
 			const inputRequest = this.promptAdapter.createRequest(request);
 			this.assertOpen();
+			options?.onRequestCreated?.(inputRequest);
 			return await this.session.sendRequest(
 				inputRequest,
 				{
@@ -637,8 +639,8 @@ export class RuntimeSession {
 			toolController: this.toolController,
 			corePorts: {
 				turnControl: {
-					prompt: async (request) => {
-						const result = await this.prompt(request);
+					prompt: async (request, options) => {
+						const result = await this.prompt(request, options);
 						if (result.status === "handled") return { status: "handled" as const };
 						if (result.status === "queued") {
 							return { status: "queued" as const, pendingCount: result.pendingCount, queueItemId: result.id };

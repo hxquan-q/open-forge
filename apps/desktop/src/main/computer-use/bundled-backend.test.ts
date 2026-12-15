@@ -15,6 +15,7 @@ function fixture() {
 		callTool: vi.fn<StdioMcpClient["callTool"]>(async () => result({ ok: true, text: "ok" })),
 		close: vi.fn(async () => {}),
 		getPid: vi.fn((): number | undefined => undefined),
+		isClientInitialized: vi.fn(() => true),
 	};
 	const verify = vi.fn(async () => {});
 	const createClient = vi.fn(() => client);
@@ -94,6 +95,31 @@ describe("private bundled MCP backend", () => {
 		expect(() =>
 			readBackendResult(result({ ok: true, image: { data: "bad input", mimeType: "image/png" } })),
 		).toThrow();
+	});
+	it("reconnects after the worker exits between acknowledged actions", async () => {
+		const f = fixture();
+		const next = fixture().client;
+		next.callTool.mockResolvedValue(result({ ok: true, text: "new worker" }));
+		const observe = { op: "execute", input: { action: "observe" } } as const;
+		await f.backend.invoke(observe);
+		f.client.isClientInitialized.mockReturnValue(false);
+		f.client.callTool.mockRejectedValue(new Error("connection lost"));
+		f.createClient.mockReturnValue(next);
+		await expect(f.backend.invoke(observe)).resolves.toEqual({ ok: true, text: "new worker" });
+	});
+	it("does not reconnect if the worker exited before acknowledging in-flight input", async () => {
+		const f = fixture();
+		const next = fixture().client;
+		f.client.callTool.mockImplementation(async () => {
+			f.client.isClientInitialized.mockReturnValue(false);
+			throw new Error("connection lost");
+		});
+		await expect(f.backend.invoke({ op: "execute", input: { action: "press", keys: "tab" } })).rejects.toThrow(
+			"connection lost",
+		);
+		f.createClient.mockReturnValue(next);
+		await expect(f.backend.interrupt()).rejects.toThrow("stop_failed");
+		await expect(f.backend.invoke({ op: "execute", input: { action: "observe" } })).rejects.toThrow("stop_failed");
 	});
 	it("does not hide a failed release acknowledgement when the process exited", async () => {
 		const f = fixture();

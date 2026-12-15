@@ -164,6 +164,7 @@ export type {
 	RuntimeOwnershipManager,
 	RuntimePreparedSessionBinding,
 	RuntimePromptAdapter,
+	RuntimePromptOptions,
 	RuntimePromptResult,
 	RuntimeQueueSidecarStore,
 	RuntimeResourceContext,

@@ -7,8 +7,9 @@ import {
 	activeSessionAtom,
 	activeSessionHotTrackingAtom,
 	hotTrackingBySessionAtom,
+	putComputerUseSessionChoiceAtom,
 } from "@shared/store/atoms";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -46,7 +47,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 async function renderComposer(profile: "coding" | "work" | undefined) {
 	const store = createStore();
-	store.set(activeSessionAtom, { runtimeId: "a", cwd: "/repo", sessionPath: "/a.jsonl", capabilityProfile: profile });
+	store.set(activeSessionAtom, { runtimeId: "a", cwd: "/repo", sessionPath: "/a.jsonl", agentMode: profile, capabilityProfile: profile });
 	const routeTree = createRootRoute({
 		component: () => <Provider store={store}><DefaultInputBarConnector onSend={async () => {}} onAbort={async () => {}} /></Provider>,
 	});
@@ -78,4 +79,39 @@ it.each(["work", undefined] as const)("档位 %s 不装配热追踪按钮", asyn
 	expect(screen.queryByRole("button", { name: "LLM 行为热追踪" })).toBeNull();
 	expect(store.get(hotTrackingBySessionAtom).size).toBe(0);
 	expect(store.get(activeSessionHotTrackingAtom)).toBe(false);
+});
+
+it("在真实输入栏关闭、开启并按会话恢复电脑操作，团队和 Work 不显示", async () => {
+	const choices = new Map([["a", false], ["b", false]]);
+	Object.assign(window.vetta, {
+		computerUse: {
+			availability: async () => ({ available: true }),
+			readChoice: async (sessionId: string) => choices.has(sessionId) ? { enabled: choices.get(sessionId) } : undefined,
+			setChoice: async (sessionId: string, enabled: boolean) => {
+				choices.set(sessionId, enabled);
+				return { enabled };
+			},
+		},
+	});
+	const user = userEvent.setup();
+	const store = await renderComposer("coding");
+	const button = () => screen.findByRole("button", { name: "电脑操作" });
+	expect(screen.queryByRole("button", { name: "电脑操作" })).toBeNull();
+	const switchTo = (runtimeId: string, mode: "work" | "coding" = "coding") => act(() => {
+		const enabled = choices.get(runtimeId);
+		store.set(putComputerUseSessionChoiceAtom, runtimeId, enabled === undefined ? undefined : { enabled });
+		store.set(activeSessionAtom, { runtimeId, cwd: "/repo", sessionPath: `/${runtimeId}.jsonl`, agentMode: mode, capabilityProfile: mode });
+	});
+	switchTo("a");
+	expect((await button()).getAttribute("aria-pressed")).toBe("false");
+	await user.click(await button());
+	await waitFor(async () => expect((await button()).getAttribute("aria-pressed")).toBe("true"));
+	switchTo("b");
+	expect((await button()).getAttribute("aria-pressed")).toBe("false");
+	switchTo("a");
+	expect((await button()).getAttribute("aria-pressed")).toBe("true");
+	switchTo("team");
+	await waitFor(() => expect(screen.queryByRole("button", { name: "电脑操作" })).toBeNull());
+	switchTo("a", "work");
+	expect(screen.queryByRole("button", { name: "电脑操作" })).toBeNull();
 });

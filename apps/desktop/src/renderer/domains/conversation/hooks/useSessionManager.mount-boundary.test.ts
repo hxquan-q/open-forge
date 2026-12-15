@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +12,7 @@ describe("useSessionManager mount boundary", () => {
 		const newSessionPage = readFileSync(join(here, "../components/new-session/useNewSessionPageModel.ts"), "utf8");
 
 		expect(chatPage).not.toMatch(/from ["'][^"']*useSessionManager["']/);
-		expect(chatPage).toContain("sendMessageFnRef");
+		expect(chatPage).toContain("sendComposerMessageFnRef");
 		expect(newSessionPage).not.toMatch(/from ["'][^"']*useSessionManager["']/);
 		expect(newSessionPage).toContain("openSessionFnRef");
 	});

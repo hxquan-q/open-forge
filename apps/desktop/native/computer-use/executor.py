@@ -54,6 +54,7 @@ class Executor:
         self.input_factory = input_factory
         self.inputs = None
         self.shot = None
+        self.pending_unicode_key_ups = []
 
     def load(self):
         if self.inputs is None:
@@ -70,17 +71,26 @@ class Executor:
                 self.inputs.held.discard((kind, value))
             except OSError as error:
                 failures.append(error)
+        pending, self.pending_unicode_key_ups = self.pending_unicode_key_ups, []
+        for packet in pending:
+            try:
+                self.inputs._raw(packet)
+            except OSError as error:
+                self.pending_unicode_key_ups.append(packet)
+                failures.append(error)
         if failures:
             raise DesktopError("input_release_failed")
 
     def stop(self):
-        self.release()
         self.shot = None
+        self.release()
 
     def run(self, raw, cancelled):
         command = validate_command(raw)
         if cancelled.is_set():
             raise DesktopError("cancelled")
+        if self.pending_unicode_key_ups or (self.inputs is not None and self.inputs.held):
+            raise DesktopError("input_release_failed")
         op = command["op"]
         if op == "restore":
             self.shot = None
@@ -173,9 +183,7 @@ class Executor:
             try:
                 self.inputs._raw(*packets)
             except OSError:
-                for packet in packets[1::2]:
-                    try:
-                        self.inputs._raw(packet)
-                    except OSError:
-                        pass
+                # SendInput may have accepted a prefix, including a down without its up.
+                # Keep every possible release until it is acknowledged, including across stop calls.
+                self.pending_unicode_key_ups.extend(packets[1::2])
                 raise

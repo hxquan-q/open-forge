@@ -38,11 +38,18 @@ const BundleSchema = Type.Object(
 );
 
 export async function verifyBackendResources(root: string): Promise<void> {
+	let manifest: string;
+	try {
+		manifest = await readFile(join(root, "bundle.json"), "utf8");
+	} catch (cause) {
+		const missing = cause instanceof Error && "code" in cause && cause.code === "ENOENT";
+		throw new Error(missing ? "backend_not_bundled" : "backend_integrity_failed", { cause });
+	}
 	let value: unknown;
 	try {
-		value = JSON.parse(await readFile(join(root, "bundle.json"), "utf8"));
-	} catch {
-		throw new Error("backend_not_bundled");
+		value = JSON.parse(manifest);
+	} catch (cause) {
+		throw new Error("backend_integrity_failed", { cause });
 	}
 	if (!Value.Check(BundleSchema, value)) throw new Error("backend_integrity_failed");
 	const bundle: Static<typeof BundleSchema> = value;
@@ -89,12 +96,15 @@ interface BackendClient {
 	callTool: StdioMcpClient["callTool"];
 	close: StdioMcpClient["close"];
 	getPid: StdioMcpClient["getPid"];
+	isClientInitialized: StdioMcpClient["isClientInitialized"];
 }
 
 export class BundledComputerBackend implements ComputerBackend {
 	private client?: BackendClient;
 	private starting?: Promise<BackendClient>;
 	private stopping?: Promise<void>;
+	private needsStop = false;
+	private unconfirmedShutdown = false;
 	constructor(
 		private readonly options: {
 			root: string;
@@ -105,13 +115,19 @@ export class BundledComputerBackend implements ComputerBackend {
 	) {}
 
 	async invoke(command: ComputerBackendCommand, signal?: AbortSignal): Promise<ComputerBackendResult> {
+		signal?.throwIfAborted();
+		if (this.needsStop || this.stopping || this.unconfirmedShutdown) throw new Error("stop_failed");
 		const client = await this.connect();
 		signal?.throwIfAborted();
+		if (this.needsStop || this.stopping || this.unconfirmedShutdown) throw new Error("stop_failed");
+		this.needsStop = true;
 		try {
 			const result = readBackendResult(
 				await client.callTool("computer_action", JSON.parse(JSON.stringify(command)) as McpJsonObject, { signal }),
 			);
 			if (result.code === "input_release_failed") throw new Error("stop_failed");
+			// A completed action reply is sent only after the worker's input cleanup.
+			if (result.code !== "busy") this.needsStop = false;
 			return result;
 		} catch (error) {
 			if (signal?.aborted) await this.interrupt();
@@ -122,10 +138,22 @@ export class BundledComputerBackend implements ComputerBackend {
 	interrupt(): Promise<void> {
 		if (this.stopping) return this.stopping;
 		const operation = (async () => {
-			if (this.starting) await this.starting;
-			if (!this.client) return;
-			const result = readBackendResult(await this.client.callTool("stop", {}));
-			if (!result.ok) throw new Error("stop_failed");
+			await this.starting?.catch(() => undefined);
+			if (this.unconfirmedShutdown) throw new Error("stop_failed");
+			if (!this.client?.isClientInitialized()) {
+				if (this.needsStop) throw new Error("stop_failed");
+				return;
+			}
+			try {
+				const result = readBackendResult(
+					await this.client.callTool("stop", {}, { signal: AbortSignal.timeout(5_000) }),
+				);
+				if (!result.ok) throw new Error(result.code ?? "backend_failed");
+				this.needsStop = false;
+			} catch (cause) {
+				this.needsStop = true;
+				throw new Error("stop_failed", { cause });
+			}
 		})();
 		this.stopping = operation.finally(() => {
 			this.stopping = undefined;
@@ -144,23 +172,23 @@ export class BundledComputerBackend implements ComputerBackend {
 			stopFailure = error;
 		}
 		const pid = client.getPid();
-		await client.close();
-		if (pid) {
-			let exited = false;
-			try {
-				process.kill(pid, 0);
-			} catch (error) {
-				exited = error instanceof Error && "code" in error && error.code === "ESRCH";
-			}
-			if (!exited) throw new Error("stop_failed");
+		let closed = false;
+		try {
+			await client.close();
+			closed = !pid || processExited(pid);
+			if (!closed) throw new Error("stop_failed");
+		} finally {
+			this.client = undefined;
+			this.unconfirmedShutdown ||=
+				this.needsStop || (!closed && (pid ? !processExited(pid) : client.isClientInitialized()));
 		}
-		this.client = undefined;
 		if (stopFailure) throw stopFailure;
 	}
 
 	private connect(): Promise<BackendClient> {
 		if (this.starting) return this.starting;
-		if (this.client) return Promise.resolve(this.client);
+		if (this.client?.isClientInitialized()) return Promise.resolve(this.client);
+		this.client = undefined;
 		const operation = (async () => {
 			await (this.options.verify?.() ?? verifyBackendResources(this.options.root));
 			const client =
@@ -193,5 +221,14 @@ export class BundledComputerBackend implements ComputerBackend {
 			this.starting = undefined;
 		});
 		return this.starting;
+	}
+}
+
+function processExited(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return false;
+	} catch (error) {
+		return error instanceof Error && "code" in error && error.code === "ESRCH";
 	}
 }

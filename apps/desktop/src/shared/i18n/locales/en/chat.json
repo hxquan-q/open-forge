@@ -859,6 +859,13 @@
 			"on": "LLM activity tracking is on: follow AI commands, files and browser activity. Applies to this session only; resets to on after restart.",
 			"off": "LLM activity tracking is off: new activity is not replayed or followed automatically. Applies to this session only; resets to on after restart."
 		},
+		"computerUse": {
+			"label": "Computer use",
+			"on": "Computer use is on. Turning it off affects future messages. To interrupt now, select Stop.",
+			"off": "Let AI view and interact with your Windows desktop in this conversation.",
+			"saving": "Saving computer use settings",
+			"saveFailed": "Could not save computer use settings. Check that computer use is available, then try again."
+		},
 		"toolbar": {
 			"addImage": "Add image",
 			"attachFile": "Attach file reference",

@@ -6,9 +6,9 @@ priority: P1
 owner: desktop
 source: user-request-2026-11-10
 created: 2026-11-10
-updated: 2026-11-12
+updated: 2026-12-15
 related_plan: [PLAN-0031]
-related_tasks: [TASK-0482]
+related_tasks: [TASK-0482, TASK-0637, TASK-0638]
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -52,3 +52,10 @@ related_tasks: [TASK-0482]
 ## 风险与失效条件
 
 全局截图和键鼠可作用于当前桌面中的任意应用；物理桌面上正在进行的用户操作可能与 AI 输入交错，用户应使用暂停/停止控制交接。截图或输入后端失败必须明确返回错误；进程强停不能虚构已完成副作用回滚。依赖分发必须带许可，构建必须在后端缺失时失败。旧版本恢复记录需保留到找回完成，不承诺系统崩溃即时恢复。
+
+## 2026-12-15 修订（取代上文旧入口、授权及观察合同）
+
+- Windows x64 随包后端可用时，只有单 Agent Code 会话输入框提供开关；新会话默认关闭，现有会话保存用户选择，不继承旧全局授权。按钮关闭、团队或 Work 会话的模型工具表不包含电脑操作。开关关闭不撤销已开始回合；未开始的队列重新检查，立即中止用聊天停止。
+- 删除独立控制面及电脑操作托盘/快捷键，不删除桌面互斥、确认停止和释放输入、临时窗口让位及旧数据找回的合同。未能确认停止不得交接。
+- 先以 UIA 快照观察和使用与快照/窗口绑定的元素；截图仍用于不足或自绘界面。引用过期和结果未知不追加动作。不向模型发送密码字段的值。
+- 分阶段验收见 [TASK-0637](../tasks/TASK-0637-computer-use-session-authority.md) 和 [TASK-0638](../tasks/TASK-0638-computer-use-uia-snapshot.md)。

@@ -1,4 +1,5 @@
 // Modified by The Open Forge contributors.
+
 import type { DesktopMcpElicitationRequest } from "@preload/api";
 import type {
 	AppshotAttachment,
@@ -15,6 +16,7 @@ import type { Usage } from "@vetta/ai";
 import type { ContextCompactionEligibility, ContextCompositionReport } from "@vetta/runtime-core";
 import { atom } from "jotai";
 import { selectAtom } from "jotai/utils";
+import type { ComputerUseSessionChoice } from "@/shared/computer-use";
 import { runningSessionPathsAtom } from "./running-sessions-atoms";
 
 export type TeamMemberSummaryEventViewModel = {
@@ -254,18 +256,6 @@ export const attachedImagesAtom = atom<AttachedImage[]>([]);
 export const activeSessionAtom = atom<ActiveSession | null>(null);
 
 /**
- * 当前团队会话语境（BUG-0187）：TeamChatPage 不写 activeSessionAtom（团队会话
- * 没有 activeSession 投影），跨页消费者（computer-use 授权页等）用它知道「当前
- * 语境是哪个团队会话」。由 root-layout 的 useActiveTeamSessionContext 路由跟踪器
- * 写入：团队会话路由激活时记录，进入普通会话面（/、/project、/new-session）时清空。
- */
-export interface ActiveTeamSessionContext {
-	readonly teamId: string;
-	readonly sessionId: string;
-}
-export const activeTeamSessionAtom = atom<ActiveTeamSessionContext | null>(null);
-
-/**
  * 当前会话的 cwd（本地绝对路径或 `ssh://<hostId>/<path>`）。
  * 单独派生一个 atom：消费方只关心目录变化，订阅整个 activeSession 会让流式期间
  * 每条消息都触发一次重渲。
@@ -496,6 +486,7 @@ export const actionButtonHandlersAtom = atom<Map<string, () => void>>(new Map())
 export interface OpenSessionOptions {
 	/** 新建会话输入草稿归属的分键（含空间前缀）；缺省回退到 newSessionInputDraftKey(cwd)。 */
 	newSessionDraftKey?: string;
+	newSessionComputerUseChoice?: symbol;
 	/** 新建会话归属的目标空间；仅当目标 cwd 是默认会话 cwd 时由调用方传入。 */
 	newConversationSpace?: string;
 	/**
@@ -611,6 +602,23 @@ export const sendMessageFnRef: {
 } = {
 	current: null,
 };
+
+/** Direct user submissions only; integrations continue to use sendMessageFnRef. */
+export const sendComposerMessageFnRef: typeof sendMessageFnRef = { current: null };
+
+/** Unsaved Computer Use choices are tied to an explicit new-conversation draft scope. */
+export const computerUseDraftChoicesAtom = atom<ReadonlyMap<string, symbol>>(new Map());
+
+export const computerUseSessionChoicesAtom = atom<ReadonlyMap<string, ComputerUseSessionChoice>>(new Map());
+export const putComputerUseSessionChoiceAtom = atom(
+	null,
+	(get, set, sessionId: string, choice?: ComputerUseSessionChoice) => {
+		const next = new Map(get(computerUseSessionChoicesAtom));
+		if (choice) next.set(sessionId, choice);
+		else next.delete(sessionId);
+		set(computerUseSessionChoicesAtom, next);
+	},
+);
 
 export const abortMessageFnRef: {
 	current: (() => Promise<void>) | null;

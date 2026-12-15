@@ -2,6 +2,7 @@
 import { HOST_PROTOCOL_ERROR_CODES, HostProtocolError } from "@vetta/host-protocol/client";
 import type { SessionEvent } from "@vetta/runtime-core";
 import type { IpcRenderer } from "electron";
+import { COMPUTER_USE_CHANNELS } from "../../shared/computer-use.js";
 import { decodeSessionEvent } from "../../shared/session-event-codec.js";
 import {
 	decodeSessionGlobalEvent,
@@ -204,6 +205,8 @@ export function createSessionApi(ipc: IpcRenderer): Pick<DesktopApi, "session"> 
 			searchSessions: (request, onEvent) => subscribeSessionSearch(ipc, request, onEvent),
 			onSessionsChanged: (handler) => globalEvents.onSessionsChanged(handler),
 			prompt: (sessionId, request, traceContext) => ipc.invoke(CHANNELS.PROMPT, sessionId, request, traceContext),
+			promptFromComposer: (sessionId, request, traceContext, generation) =>
+				ipc.invoke(COMPUTER_USE_CHANNELS.promptFromComposer, sessionId, request, traceContext, generation),
 			continue: async (sessionId) => {
 				await host.call("session.continue", { sessionId });
 			},

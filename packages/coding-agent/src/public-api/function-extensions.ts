@@ -106,9 +106,14 @@ export {
 	readBrowserElementSelectionContext,
 	readBrowserElementSelectionPayload,
 } from "../features/browser-tab/element-selection-capsule.js";
-export type { ComputerUseInput, ComputerUseRequest } from "../features/computer-use/computer-use-contract.js";
+export type {
+	ComputerUseInput,
+	ComputerUseRequest,
+	ComputerUseScopeRequest,
+} from "../features/computer-use/computer-use-contract.js";
 export {
 	COMPUTER_USE_FUNCTION,
+	COMPUTER_USE_SCOPE_FUNCTION,
 	ComputerUseInputSchema,
 	readComputerUseInput,
 } from "../features/computer-use/computer-use-contract.js";

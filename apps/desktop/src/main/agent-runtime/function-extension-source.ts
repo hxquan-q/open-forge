@@ -9,6 +9,7 @@ import {
 	CODING_AGENT_SANDBOX_AUTHORIZATION_FUNCTION,
 	CODING_AGENT_TOOL_APPROVAL_FUNCTION,
 	COMPUTER_USE_FUNCTION,
+	COMPUTER_USE_SCOPE_FUNCTION,
 	type CodingAgentArtifactFunctionRequest,
 	type CodingAgentArtifactFunctionResult,
 } from "@vetta/coding-agent/function-extensions";
@@ -17,7 +18,7 @@ import {
 	type SessionExtensionFunctionSource,
 } from "@vetta/runtime-core/session-extensions";
 import { invokeDesktopBrowserTab } from "../browser-automation/in-app-browser-tab-host.js";
-import type { invokeComputerUse } from "../computer-use/host.js";
+import type { invokeComputerUse, scopeComputerUse } from "../computer-use/host.js";
 import { getDesktopPlanReviewBroker } from "../conversations/plan-review-broker.js";
 import { getDesktopSandboxAuthorizationBroker } from "../conversations/sandbox-authorization-broker.js";
 import { getDesktopUserQuestionBroker } from "../conversations/user-question-broker.js";
@@ -49,6 +50,7 @@ export interface DesktopCodingAgentFunctionSourceOptions {
 	) => Promise<CodingAgentArtifactFunctionResult>;
 	readonly invokeBrowserTab?: typeof invokeDesktopBrowserTab;
 	readonly invokeComputerUse?: typeof invokeComputerUse;
+	readonly scopeComputerUse?: typeof scopeComputerUse;
 }
 
 /** Desktop product composition adapter; Runtime only receives the generic function source. */
@@ -90,6 +92,14 @@ export function createDesktopCodingAgentFunctionSource(
 				return host.invokeComputerUse(request, signal);
 			}),
 	);
+	registry.register(
+		COMPUTER_USE_SCOPE_FUNCTION,
+		options.scopeComputerUse ??
+			(async (request, signal) => {
+				const host = await import("../computer-use/host.js");
+				return host.scopeComputerUse(request, signal);
+			}),
+	);
 	// 应用内 WebView 会话能力由 Desktop 恒常提供；无页面时由 host 返回 no_browser_session。
 	registry.register(CODING_AGENT_BROWSER_TAB_FUNCTION, options.invokeBrowserTab ?? invokeDesktopBrowserTab);
 	const unavailable = new Set<string>();
@@ -119,7 +129,11 @@ export function createDesktopCodingAgentFunctionSource(
 			if (token.id === CODING_AGENT_PLAN_REVIEW_FUNCTION.id) {
 				return readAvailability(token.id, planReviews.isAvailable());
 			}
-			if (token.id === COMPUTER_USE_FUNCTION.id) return process.platform === "win32" && process.arch === "x64";
+			if (token.id === COMPUTER_USE_FUNCTION.id || token.id === COMPUTER_USE_SCOPE_FUNCTION.id)
+				return (
+					(options.invokeComputerUse !== undefined && options.scopeComputerUse !== undefined) ||
+					(process.platform === "win32" && process.arch === "x64")
+				);
 			if (token.id === CODING_AGENT_BROWSER_TAB_FUNCTION.id) {
 				return true;
 			}

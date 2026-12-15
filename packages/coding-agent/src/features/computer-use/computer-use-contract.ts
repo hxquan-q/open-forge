@@ -1,7 +1,7 @@
 // Copyright The Open Forge contributors.
 import { type Static, Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
-import type { RuntimeToolResult } from "@vetta/runtime-core/kernel";
+import type { RuntimeToolResult, SessionInputRequest } from "@vetta/runtime-core/kernel";
 import { defineSessionExtensionFunction } from "@vetta/runtime-core/session-extensions";
 
 const ref = () => Type.String({ minLength: 1 });
@@ -23,8 +23,19 @@ export function readComputerUseInput(input: unknown): ComputerUseInput {
 }
 export interface ComputerUseRequest {
 	readonly sessionId: string;
+	readonly turnId: string;
+	readonly scope: string;
 	readonly input: ComputerUseInput;
 }
+
+export type ComputerUseScopeRequest = { readonly sessionId: string; readonly turnId: string } & (
+	| { readonly action: "admit"; readonly requests: readonly (SessionInputRequest | undefined)[] }
+	| { readonly action: "release" }
+);
+export const COMPUTER_USE_SCOPE_FUNCTION = defineSessionExtensionFunction<ComputerUseScopeRequest, string | undefined>(
+	"coding-agent.computer-use",
+	"scope",
+);
 export const COMPUTER_USE_FUNCTION = defineSessionExtensionFunction<ComputerUseRequest, RuntimeToolResult>(
 	"coding-agent.computer-use",
 	"invoke",

@@ -11,41 +11,33 @@ export function captureExclusionSupported(release: string): boolean {
 }
 
 export class ComputerWindowDisplay implements ComputerDisplay {
-	private revision = 0;
 	constructor(
 		private readonly options: {
 			main: () => BrowserWindow | null;
 			all: () => BrowserWindow[];
-			show: () => void;
-			canHide: () => boolean;
+			canRecallHiddenMain: () => boolean;
 			canExclude: () => boolean;
 		},
 	) {}
 
-	read(): { hidden: boolean; topmost: boolean } {
-		const window = this.options.main();
-		return { hidden: !window?.isVisible(), topmost: window?.isAlwaysOnTop() ?? false };
-	}
-
-	update(value: { hidden?: boolean; topmost?: boolean }): void {
-		const window = this.options.main();
-		if (!window || window.isDestroyed()) throw new Error("window_unavailable");
-		if (value.hidden === true && !this.options.canHide()) throw new Error("recall_unavailable");
-		if (value.hidden !== undefined) this.revision++;
-		if (value.topmost !== undefined) window.setAlwaysOnTop(value.topmost);
-		if (value.hidden === true) window.hide();
-		if (value.hidden === false) this.options.show();
-	}
-
 	yield(): () => void {
-		const revision = this.revision;
 		const main = this.options.main();
-		const visible = this.options.all().filter((window) => !window.isDestroyed() && window.isVisible());
-		for (const window of visible) window.hide();
+		const visible = this.options
+			.all()
+			.filter((window) => !window.isDestroyed() && window.isVisible() && !window.isMinimized());
+		const minimizeMain = main && !this.options.canRecallHiddenMain() && visible.includes(main) ? main : undefined;
+		for (const window of visible) {
+			// Keep the normal taskbar entry available when there is no tray entry to recall a hidden main window.
+			if (window === minimizeMain) window.minimize();
+			else window.hide();
+		}
 		return () => {
 			for (const window of visible) {
-				if (window === main && revision !== this.revision) continue;
-				if (!window.isDestroyed()) window.showInactive();
+				if (window.isDestroyed()) continue;
+				if (window === minimizeMain) {
+					if (!window.isMinimized()) continue;
+				} else if (window.isVisible()) continue;
+				window.showInactive();
 			}
 		};
 	}

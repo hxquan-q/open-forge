@@ -100,8 +100,7 @@ export interface SidebarNavItem {
 		| "/scenes"
 		| "/plugins"
 		| "/agents"
-		| "/weknora"
-		| "/computer-use";
+		| "/weknora";
 	/** 直达设置页某个 tab（`/settings/$tab`）；与 `path` 互斥。 */
 	readonly settingsTab?: string;
 	readonly title?: string;

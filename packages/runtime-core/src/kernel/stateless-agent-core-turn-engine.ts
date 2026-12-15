@@ -125,6 +125,19 @@ export class StatelessAgentCoreTurnEngine implements TurnEnginePort {
 		let initialFrame = request.initialModelCallFrame;
 		let currentFrame = initialFrame;
 		const inputQueue = request.inputQueue;
+		const onAdmitted = async (requests: readonly QueuedSessionInput["request"][]) => {
+			for (const provider of request.snapshot.modelCallProviders ?? []) {
+				if (!provider.onQueuedInputs) continue;
+				request.signal.throwIfAborted();
+				initialFrame = undefined;
+				await provider.onQueuedInputs({
+					sessionId: request.sessionId,
+					turnId: request.turnId,
+					signal: request.signal,
+					requests,
+				});
+			}
+		};
 		const frames = new Map<number, ModelCallFrame>();
 		const messageStability = createMessagePrefixStabilityTracker();
 		const lifecycle = request.snapshot.contextCompositionPublisher
@@ -339,7 +352,7 @@ export class StatelessAgentCoreTurnEngine implements TurnEnginePort {
 			takeSteeringMessages: inputQueue
 				? async () =>
 						inputQueue.takeSteeringInputs
-							? this.consumeQueuedInputs(inputQueue.takeSteeringInputs(), request, identities)
+							? this.consumeQueuedInputs(inputQueue.takeSteeringInputs(), request, identities, onAdmitted)
 							: [...inputQueue.takeSteering()]
 				: undefined,
 			takeContinuationMessages:
@@ -367,7 +380,7 @@ export class StatelessAgentCoreTurnEngine implements TurnEnginePort {
 							// internal：这是内部控制信号，不该出现在面向用户的队列投影里。
 							inputQueue.enqueueFollowUps(policyMessages, { internal: true });
 							return inputQueue.takeFollowUpInputs
-								? this.consumeQueuedInputs(inputQueue.takeFollowUpInputs(), request, identities)
+								? this.consumeQueuedInputs(inputQueue.takeFollowUpInputs(), request, identities, onAdmitted)
 								: [...inputQueue.takeFollowUps()];
 						}
 					: undefined,
@@ -378,6 +391,7 @@ export class StatelessAgentCoreTurnEngine implements TurnEnginePort {
 		inputs: readonly QueuedSessionInput[],
 		request: TurnEngineRequest,
 		identities: WeakMap<object, RuntimeMessageEnvelope>,
+		onAdmitted: (requests: readonly QueuedSessionInput["request"][]) => Promise<void>,
 	): Promise<Message[]> {
 		const preparedInputs = await Promise.all(
 			inputs.map(async (input): Promise<QueuedSessionInput | undefined> => {
@@ -391,10 +405,11 @@ export class StatelessAgentCoreTurnEngine implements TurnEnginePort {
 					queueing: true,
 					modelBinding: request.modelBinding,
 				});
-				return prepared.action === "continue" ? prepared.input : undefined;
+				return prepared.action === "continue" ? { ...prepared.input, request: input.request } : undefined;
 			}),
 		);
 		const admittedInputs = preparedInputs.filter((input): input is QueuedSessionInput => input !== undefined);
+		if (admittedInputs.length > 0) await onAdmitted(admittedInputs.map((input) => input.request));
 		const context = admittedInputs.flatMap((input) => input.context ?? []);
 		if (context.length > 0) await request.appendQueuedContext?.(context);
 		return admittedInputs.flatMap((input) => {

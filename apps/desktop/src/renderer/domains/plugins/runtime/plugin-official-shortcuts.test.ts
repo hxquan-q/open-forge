@@ -32,8 +32,6 @@ describe("createOfficialShortcutsApi", () => {
 			{ id: "switch-space-7", defaultShortcut: "ctrl+7" },
 			{ id: "switch-space-8", defaultShortcut: "ctrl+8" },
 			{ id: "switch-space-9", defaultShortcut: "ctrl+9" },
-			{ id: "computer-use-stop", defaultShortcut: "mod+alt+q" },
-			{ id: "computer-use-recall", defaultShortcut: "mod+alt+v" },
 			{ id: "new-session", defaultShortcut: "mod+n" },
 			{ id: "open-project", defaultShortcut: "mod+o" },
 			{ id: "open-settings", defaultShortcut: "mod+," },

@@ -1,13 +1,17 @@
 // Copyright The Open Forge contributors.
-import type { ModelCallContributionContext } from "@vetta/runtime-core/kernel";
+import type { RuntimeToolDefinition, SessionInputRequest } from "@vetta/runtime-core/kernel";
 import { SessionExtensionComposition, SessionExtensionFunctionRegistry } from "@vetta/runtime-core/session-extensions";
 import { describe, expect, it } from "vitest";
-import { COMPUTER_USE_FUNCTION } from "./computer-use-contract.js";
+import { COMPUTER_USE_FUNCTION, COMPUTER_USE_SCOPE_FUNCTION } from "./computer-use-contract.js";
 import { createComputerUseSessionExtension } from "./computer-use-session-extension.js";
 
+const input: SessionInputRequest = { payload: {}, displayText: "Use the editor" };
+const identity = { sessionId: "session-1", turnId: "turn-1" };
+
 describe("computer use host function extension", () => {
-	it("adds no tools without an explicitly provided host capability", async () => {
+	it("adds no feature without both Desktop host capabilities", async () => {
 		const functions = new SessionExtensionFunctionRegistry();
+		functions.register(COMPUTER_USE_FUNCTION, () => ({ content: [] }));
 		const composition = await SessionExtensionComposition.create({
 			functions,
 			definitions: [createComputerUseSessionExtension()],
@@ -16,59 +20,52 @@ describe("computer use host function extension", () => {
 			expect(composition.features).toEqual([]);
 		} finally {
 			await composition.dispose();
-			await functions.close();
+			functions.close();
 		}
 	});
-	it("preserves session identity, cancellation and tool images through the real extension registry", async () => {
+
+	it("contributes exactly the scoped tools, passes identity and images, and clears the next logical input", async () => {
 		const functions = new SessionExtensionFunctionRegistry();
-		const controller = new AbortController();
-		functions.register(COMPUTER_USE_FUNCTION, async (request, signal) => {
-			expect(request).toEqual({ sessionId: "session-1", input: { action: "observe" } });
-			expect(signal.aborted).toBe(false);
+		const abort = new AbortController();
+		const signal = abort.signal;
+		let issued = false;
+		functions.register(COMPUTER_USE_SCOPE_FUNCTION, (request) => {
+			if (request.action === "release") {
+				issued = false;
+				return undefined;
+			}
+			issued = request.requests.length === 1 && request.requests[0] === input;
+			return issued ? "scope-1" : undefined;
+		});
+		functions.register(COMPUTER_USE_FUNCTION, (request, receivedSignal) => {
+			expect(request).toEqual({ ...identity, scope: "scope-1", input: { action: "observe" } });
+			expect(receivedSignal).toBe(signal);
 			return { content: [{ type: "image" as const, data: "cG5n", mimeType: "image/png" }] };
 		});
 		const composition = await SessionExtensionComposition.create({
 			functions,
 			definitions: [createComputerUseSessionExtension()],
 		});
-		const prepared = await composition.features[0]!.prepare({ signal: controller.signal });
+		const feature = composition.features[0];
+		if (!feature) throw new Error("Missing feature");
+		const prepared = await feature.prepare({ signal });
 		try {
-			const contribution = await prepared.contribute({ signal: controller.signal } as ModelCallContributionContext);
-			const tool = contribution.tools?.[0];
-			expect(tool?.name).toBe("computer_observe");
-			if (!tool) throw new Error("Missing tool");
-			const request = {
-				sessionId: "session-1",
-				turnId: "turn-1",
-				toolCallId: "call-1",
-				input: { action: "observe" },
-				signal: controller.signal,
+			const offer = await prepared.contribute({ signal });
+			expect(offer.tools).toBeUndefined();
+			const provider = offer.modelCallProviders?.[0];
+			const acquire = {
+				sessionId: identity.sessionId,
+				operationId: identity.turnId,
+				signal,
+				reason: "turn" as const,
 			};
-			expect((await tool.execute(request)).content).toEqual([
-				{ type: "image", data: "cG5n", mimeType: "image/png" },
-			]);
-			controller.abort();
-			await expect(tool.execute(request)).rejects.toThrow();
-		} finally {
-			await prepared.dispose();
-			await composition.dispose();
-			await functions.close();
-		}
-	});
-	it("publishes global desktop actions as individual Responses-compatible object tools", async () => {
-		const functions = new SessionExtensionFunctionRegistry();
-		functions.register(COMPUTER_USE_FUNCTION, async () => ({ content: [{ type: "text" as const, text: "ok" }] }));
-		const composition = await SessionExtensionComposition.create({
-			functions,
-			definitions: [createComputerUseSessionExtension()],
-		});
-		const prepared = await composition.features[0]!.prepare({ signal: new AbortController().signal });
-		try {
-			const contribution = await prepared.contribute({
-				signal: new AbortController().signal,
-			} as ModelCallContributionContext);
-			const tools = contribution.tools ?? [];
-			expect(tools.map((tool) => tool.name)).toEqual([
+			const contribution = { ...identity, signal };
+			const disabled = await provider?.bindForTurn?.({ ...acquire, request: structuredClone(input) });
+			expect(await disabled?.contribute(contribution)).toEqual({});
+			await disabled?.releaseTurnBinding?.();
+			const active = await provider?.bindForTurn?.({ ...acquire, request: input });
+			const tools = (await active?.contribute(contribution))?.tools ?? [];
+			expect(tools.map(({ name }) => name)).toEqual([
 				"computer_observe",
 				"computer_click",
 				"computer_press",
@@ -76,10 +73,24 @@ describe("computer use host function extension", () => {
 				"computer_scroll",
 			]);
 			for (const tool of tools) expect(tool.inputSchema).toMatchObject({ type: "object" });
+			const observe: RuntimeToolDefinition | undefined = tools[0];
+			if (!observe) throw new Error("Missing observe");
+			const execution = { ...identity, signal, toolCallId: "call", input: { action: "observe" } };
+			expect((await observe.execute(execution)).content).toEqual([
+				{ type: "image", data: "cG5n", mimeType: "image/png" },
+			]);
+			await active?.onQueuedInputs?.({ ...contribution, requests: [undefined] });
+			expect(await active?.contribute(contribution)).toEqual({});
+			await active?.onQueuedInputs?.({ ...contribution, requests: [input] });
+			expect(issued).toBe(true);
+			await active?.releaseTurnBinding?.();
+			expect(issued).toBe(false);
+			abort.abort();
+			await expect(observe.execute(execution)).rejects.toThrow();
 		} finally {
 			await prepared.dispose();
 			await composition.dispose();
-			await functions.close();
+			functions.close();
 		}
 	});
 });

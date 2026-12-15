@@ -3,137 +3,185 @@
 import { release } from "node:os";
 import { join } from "node:path";
 import { getVettaHomePath } from "@vetta/action-rpc";
-import type { ComputerUseRequest } from "@vetta/coding-agent/function-extensions";
-import { type Disposable, DisposableStore, MutableDisposable, toDisposable } from "@vetta/toolkit";
+import type { ComputerUseRequest, ComputerUseScopeRequest } from "@vetta/coding-agent/function-extensions";
+import type { RuntimePromptOptions } from "@vetta/runtime-core";
 import { app, BrowserWindow } from "electron";
-import { COMPUTER_USE_CHANNELS, type ComputerControl, type ComputerUseState } from "../../shared/computer-use.js";
-import { agentTeamSessionService } from "../agent-teams/team-session-service.js";
+import type { ComputerUseAvailability, ComputerUseSessionChoice } from "../../shared/computer-use.js";
 import { getApplicationCacheService } from "../cache/application-cache-service.js";
 import { getAppLogger } from "../logger.js";
-import { peekSharedRuntime } from "../runtime.js";
-import { getTray, setComputerUseTrayActions } from "../tray-manager.js";
-import { getMainWindow, showMainWindow } from "../window-manager.js";
+import { getTray } from "../tray-manager.js";
+import { getMainWindow } from "../window-manager.js";
 import { resolveComputerUseBackendRoot } from "./backend-root.js";
 import { BundledComputerBackend, verifyBackendResources } from "./bundled-backend.js";
-import { ComputerUseController } from "./controller.js";
 import { ComputerWindowDisplay, captureExclusionSupported } from "./display.js";
-import { createHiddenWindowLedger } from "./hidden-window-ledger.js";
-import { bindComputerUseShortcuts, computerUseShortcutsAvailable } from "./shortcuts.js";
+import { ComputerUseExecution, computerUseFailure } from "./execution.js";
+import { createHiddenWindowLedger, restoreLegacyComputerWindows } from "./hidden-window-ledger.js";
+import { ComputerUseSessionAuthority } from "./session-authority.js";
+import { createComputerUseSessionPreferences } from "./session-preferences.js";
 
 const supported = process.platform === "win32" && process.arch === "x64";
-const resources = new DisposableStore();
-const shortcutBinding = resources.add(new MutableDisposable<Disposable>());
-let shortcutActions: Parameters<typeof bindComputerUseShortcuts>[0] | undefined;
+const authority = new ComputerUseSessionAuthority();
+let preferences: ReturnType<typeof createComputerUseSessionPreferences> | undefined;
+let backend: BundledComputerBackend | undefined;
+let execution: ComputerUseExecution | undefined;
+let availability: Promise<ComputerUseAvailability> | undefined;
+let recovery: Promise<void> | undefined;
 let closing = false;
-let controller: ComputerUseController | undefined;
-let initialized = false;
 
-export function getComputerUseController(): ComputerUseController {
-	if (controller) return controller;
-	const cache = getApplicationCacheService().namespace("computer-use");
-	const root = resolveComputerUseBackendRoot({
+function computerUseStatePath(file: string): string {
+	return join(getVettaHomePath(), "computer-use", file);
+}
+
+function sessionPreferences() {
+	preferences ??= createComputerUseSessionPreferences(computerUseStatePath("session-preferences.json"));
+	return preferences;
+}
+
+function backendRoot(): string {
+	return resolveComputerUseBackendRoot({
 		isPackaged: app.isPackaged,
 		resourcesPath: process.resourcesPath,
 		cwd: process.cwd(),
 	});
-	controller = new ComputerUseController({
-		supported,
-		onChange: () => {
-			void getComputerUseState()
-				.then((state) => {
-					const win = getMainWindow();
-					if (win && !win.isDestroyed()) win.webContents.send(COMPUTER_USE_CHANNELS.changed, state);
-				})
-				.catch((error: unknown) => getAppLogger("computer-use").warn("state broadcast failed", error));
+}
+
+function getBackend(): BundledComputerBackend {
+	if (backend) return backend;
+	const cache = getApplicationCacheService().namespace("computer-use");
+	const root = backendRoot();
+	backend = new BundledComputerBackend({
+		root,
+		cache: cache.rootDir,
+		verify: async () => {
+			await cache.ensure();
+			await verifyBackendResources(root);
 		},
-		backend: new BundledComputerBackend({
-			root,
-			cache: cache.rootDir,
-			verify: async () => {
-				await cache.ensure();
-				await verifyBackendResources(root);
-			},
-		}),
-		ledger: createHiddenWindowLedger(join(getVettaHomePath(), "computer-use", "hidden-windows.json")),
-		display: new ComputerWindowDisplay({
+	});
+	return backend;
+}
+
+function getExecution(): ComputerUseExecution {
+	execution ??= new ComputerUseExecution(
+		getBackend(),
+		new ComputerWindowDisplay({
 			main: getMainWindow,
 			all: () => BrowserWindow.getAllWindows(),
-			show: showMainWindow,
-			canHide: () => Boolean(getTray()) || computerUseShortcutsAvailable(),
+			canRecallHiddenMain: () => Boolean(getTray()),
 			canExclude: () => captureExclusionSupported(release()),
 		}),
-		validateSession: async (subjectId) => {
-			try {
-				// 授权主体有两个 id 空间（BUG-0187）：团队会话 id 先按团队查，
-				// 其余按 runtime 会话校验——把团队会话 id 直接喂 getSessionView
-				// 会得到 undefined，授权按钮「能点、一点报 invalid_session」。
-				if (agentTeamSessionService.isKnownTeamSession(subjectId)) return true;
-				return Boolean(peekSharedRuntime()?.getSessionView(subjectId));
-			} catch {
-				return false;
-			}
-		},
-		resolveSubject: (runtimeSessionId) =>
-			agentTeamSessionService.teamSessionIdForRuntimeSession(runtimeSessionId) ?? runtimeSessionId,
-	});
-	return controller;
+	);
+	return execution;
 }
 
-export async function getComputerUseState(): Promise<ComputerUseState> {
-	const state = await getComputerUseController().state();
-	if (!closing && shortcutActions) {
-		const needed = state.enabled || state.vettaHidden || state.hiddenWindows.length > 0;
-		if (needed && !shortcutBinding.value)
-			shortcutBinding.value = toDisposable(bindComputerUseShortcuts(shortcutActions));
-		if (!needed) shortcutBinding.clear();
+export async function getComputerUseAvailability(): Promise<ComputerUseAvailability> {
+	if (!supported) return { available: false, reason: "unsupported_platform" };
+	if (closing || execution?.stopUnconfirmed) return { available: false, reason: "stop_failed" };
+	availability ??= verifyBackendResources(backendRoot()).then(
+		(): ComputerUseAvailability => ({ available: true }),
+		(error: unknown): ComputerUseAvailability => ({
+			available: false,
+			reason:
+				error instanceof Error && error.message === "backend_not_bundled"
+					? error.message
+					: "backend_integrity_failed",
+		}),
+	);
+	return availability;
+}
+
+export async function registerComputerUseSession(sessionId: string, path: string, eligible: boolean): Promise<void> {
+	if (!supported || !eligible) {
+		authority.forget(sessionId);
+		return;
 	}
-	let sessionName: string | undefined;
-	if (state.sessionId) {
-		// 授权主体可能是团队会话：展示名优先团队会话标题，回落 runtime 会话名。
-		sessionName = agentTeamSessionService.teamSessionName(state.sessionId);
-		if (!sessionName) {
-			try {
-				sessionName = peekSharedRuntime()?.readSessionName(state.sessionId);
-			} catch {
-				/* Recovery controls outlive sessions that have already closed. */
-			}
-		}
+	authority.register(sessionId, path, true, await sessionPreferences().isEnabled(path));
+}
+
+export function forgetComputerUseSession(sessionId: string): void {
+	authority.forget(sessionId);
+}
+
+export function readComputerUseSessionChoice(sessionId: string): ComputerUseSessionChoice | undefined {
+	const choice = authority.get(sessionId);
+	return choice ? { enabled: choice.enabled, generation: choice.generation } : undefined;
+}
+
+export async function setComputerUseSessionChoice(
+	sessionId: string,
+	enabled: boolean,
+): Promise<ComputerUseSessionChoice> {
+	const choice = authority.get(sessionId);
+	if (!choice) throw new Error("unauthorized");
+	if (!enabled) authority.setEnabled(sessionId, false);
+	else {
+		const state = await getComputerUseAvailability();
+		if (!state.available) throw new Error(state.reason);
 	}
-	return { ...state, sessionName, shortcutsAvailable: computerUseShortcutsAvailable() };
+	await sessionPreferences().setEnabled(choice.path, enabled);
+	if (authority.get(sessionId)?.path !== choice.path) throw new Error("unauthorized");
+	authority.setEnabled(sessionId, enabled);
+	return { enabled, generation: authority.get(sessionId)?.generation };
 }
 
-export async function controlComputerUse(command: ComputerControl): Promise<ComputerUseState> {
-	await getComputerUseController().control(command);
-	return getComputerUseState();
+export function computerUseComposerPromptOptions(
+	sessionId: string,
+	generation: string,
+): RuntimePromptOptions | undefined {
+	const onRequestCreated = authority.captureComposerRequest(sessionId, generation);
+	return onRequestCreated ? { onRequestCreated } : undefined;
 }
 
-export function invokeComputerUse(request: ComputerUseRequest, signal: AbortSignal) {
-	return getComputerUseController().execute(request, signal);
+export async function scopeComputerUse(
+	request: ComputerUseScopeRequest,
+	signal: AbortSignal,
+): Promise<string | undefined> {
+	if (request.action === "release") {
+		authority.release(request.sessionId, request.turnId);
+		await execution?.endTurn(request);
+		return undefined;
+	}
+	const scope = authority.admit(request.sessionId, request.turnId, request.requests);
+	await execution?.endTurn(request);
+	if (!scope) return undefined;
+	await recovery;
+	const state = await getComputerUseAvailability();
+	if (!signal.aborted && state.available && authority.allows(request.sessionId, request.turnId, scope)) return scope;
+	authority.release(request.sessionId, request.turnId);
+	return undefined;
 }
 
-export function initializeComputerUseControls(): void {
-	if (initialized || !supported) return;
-	initialized = true;
-	const act = (command: ComputerControl) => {
-		void controlComputerUse(command)
-			.then((state) => {
-				if (state.issue) showMainWindow();
-			})
-			.catch((error: unknown) => {
-				getAppLogger("computer-use").warn("control failed", error);
-				showMainWindow();
-			});
-	};
-	setComputerUseTrayActions({ stop: () => act({ action: "stop" }), restore: () => act({ action: "restore-all" }) });
-	resources.add(toDisposable(() => setComputerUseTrayActions(undefined)));
-	shortcutActions = {
-		"computer-use-stop": () => act({ action: "stop" }),
-		"computer-use-recall": () => act({ action: "display", hidden: false }),
-	};
+export async function invokeComputerUse(request: ComputerUseRequest, signal: AbortSignal) {
+	if (signal.aborted) return computerUseFailure("cancelled");
+	if (!supported) return computerUseFailure("unsupported_platform");
+	if (!authority.allows(request.sessionId, request.turnId, request.scope)) return computerUseFailure("unauthorized");
+	await recovery;
+	const state = await getComputerUseAvailability();
+	if (!state.available) return computerUseFailure(state.reason);
+	if (!authority.allows(request.sessionId, request.turnId, request.scope)) return computerUseFailure("unauthorized");
+	return getExecution().execute(request, signal);
+}
+
+export function initializeComputerUseRecovery(): void {
+	if (!supported || recovery) return;
+	const ledger = createHiddenWindowLedger(computerUseStatePath("hidden-windows.json"));
+	recovery = restoreLegacyComputerWindows(ledger, {
+		invoke: (command, signal) => getBackend().invoke(command, signal),
+	})
+		.catch((error: unknown) => {
+			getAppLogger("computer-use").warn("legacy window recovery incomplete", error);
+		})
+		.then(async () => {
+			try {
+				await backend?.dispose();
+			} catch (error) {
+				getAppLogger("computer-use").warn("legacy recovery backend did not stop cleanly", error);
+			}
+		});
 }
 
 export async function disposeComputerUse(): Promise<void> {
 	closing = true;
-	resources.dispose();
-	await controller?.dispose();
+	await recovery;
+	if (execution) await execution.dispose();
+	else await backend?.dispose();
 }

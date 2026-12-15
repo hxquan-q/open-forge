@@ -51,4 +51,12 @@ describe("runtime computer-use resource contract", () => {
 		await rm(join(f.root, "worker", "executor.py"));
 		await expect(verifyBackendResources(f.root)).rejects.toThrow("backend_integrity_failed");
 	});
+	it("distinguishes a missing bundle from an invalid manifest", async () => {
+		const f = await fixture();
+		const manifest = join(f.root, "bundle.json");
+		await writeFile(manifest, "{");
+		await expect(verifyBackendResources(f.root)).rejects.toThrow("backend_integrity_failed");
+		await rm(manifest);
+		await expect(verifyBackendResources(f.root)).rejects.toThrow("backend_not_bundled");
+	});
 });

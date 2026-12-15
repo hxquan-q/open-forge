@@ -238,6 +238,17 @@ class ExecutorTests(unittest.TestCase):
         self.call({"action": "type", "text": "你好"})
         self.assertEqual(self.native.typed_units, [ord("你"), ord("好")])
 
+    def test_partial_unicode_input_does_not_acknowledge_stop_until_key_ups_succeed(self):
+        with patch.object(self.native, "_raw", side_effect=OSError("SendInput failed")):
+            with self.assertRaisesRegex(DesktopError, "input_release_failed"):
+                self.call({"action": "type", "text": "你好"})
+            with self.assertRaisesRegex(DesktopError, "input_release_failed"):
+                self.engine.stop()
+            with self.assertRaisesRegex(DesktopError, "input_release_failed"):
+                self.call({"action": "press", "keys": "tab"})
+        self.engine.stop()
+        self.assertTrue(self.call({"action": "press", "keys": "tab"})["ok"])
+
     def test_cancellation_releases_held_keys_before_returning(self):
         self.native.cancel_during_press = self.cancelled
         with self.assertRaisesRegex(DesktopError, "cancelled"):

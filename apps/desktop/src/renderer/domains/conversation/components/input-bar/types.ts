@@ -28,6 +28,8 @@ export interface ConnectedInputBarProps {
 	cwdOverride?: string;
 	/** Current new-session mode when there is not yet a persisted session. */
 	workspaceMode?: WorkspaceMode;
+	/** Explicit draft scope; null for a draft that cannot control the desktop. */
+	computerUseDraftKey?: string | null;
 	/**
 	 * 命令区展开 / 收起时回调。命令区向上生长，宿主可以据此腾出空间
 	 * （新会话页把整条输入栏下移，避免下方留白过大）。
@@ -143,15 +145,21 @@ export interface InputBarHotTrackingModel {
 	readonly onToggle: () => void;
 }
 
+export interface InputBarComputerUseModel extends InputBarHotTrackingModel {
+	readonly pending: boolean;
+}
+
 export type InputBarLeadingTool =
 	| { readonly kind: "execution-mode"; readonly model: ExecutionModeSelectorViewProps }
 	| { readonly kind: "hot-tracking"; readonly model: InputBarHotTrackingModel };
-export type InputBarTrailingTool = {
-	readonly kind: "context-usage";
-	readonly model: ContextRingModel;
-	/** Optional composition slot for hosts that need to extend the context ring. */
-	readonly render?: (model: ContextRingModel) => ReactNode;
-};
+export type InputBarTrailingTool =
+	| { readonly kind: "computer-use"; readonly model: InputBarComputerUseModel }
+	| {
+			readonly kind: "context-usage";
+			readonly model: ContextRingModel;
+			/** Optional composition slot for hosts that need to extend the context ring. */
+			readonly render?: (model: ContextRingModel) => ReactNode;
+	  };
 
 export interface InputBarModel {
 	dropZone: Omit<SessionDropZoneViewProps, "children" | "className">;

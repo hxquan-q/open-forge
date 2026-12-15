@@ -28,6 +28,7 @@ import type {
 	SessionStateSnapshot,
 	SettingsPatch,
 } from "@vetta/runtime-core";
+import type { ComputerUseSessionChoice } from "../../shared/computer-use.js";
 import type { DesktopMcpAppResourceRead, DesktopMcpAppSurface, DesktopMcpAppToolCall } from "../../shared/mcp-app.js";
 import type {
 	DesktopMcpElicitationRequest,
@@ -211,6 +212,7 @@ export interface DesktopSessionApi {
 		agentProfileId?: string;
 		agentMode?: AgentMode;
 		capabilityProfile?: "work" | "coding";
+		computerUseChoice?: ComputerUseSessionChoice;
 	}>;
 	listProjects(): Promise<ProjectInfo[]>;
 	listSessions(cwd: string): Promise<DesktopSessionHistoryInfo[]>;
@@ -237,6 +239,13 @@ export interface DesktopSessionApi {
 		sessionId: string,
 		request: PromptRequest,
 		traceContext?: DesktopSessionTraceContext,
+	): Promise<RuntimeTurnPromptOutcome>;
+	/** Reserved for direct submissions from the single-Agent chat composer, never a plugin bridge. */
+	promptFromComposer(
+		sessionId: string,
+		request: PromptRequest,
+		traceContext: DesktopSessionTraceContext | undefined,
+		generation: string,
 	): Promise<RuntimeTurnPromptOutcome>;
 	continue(sessionId: string): Promise<void>;
 	/** 失败/中断后的显式续跑：kernel 重跑最后一轮并丢弃失败的助手尝试；忙碌时拒绝。 */

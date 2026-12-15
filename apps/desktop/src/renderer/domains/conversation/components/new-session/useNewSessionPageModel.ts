@@ -25,7 +25,7 @@ import {
 	pendingSessionCreationAtom,
 	promptAttachmentAtom,
 	readSessionManagerFn,
-	sendMessageFnRef,
+	sendComposerMessageFnRef,
 	sessionExecutionModeAtom,
 	switchSessionInputDraftScope,
 } from "@shared/store/atoms";
@@ -95,6 +95,7 @@ interface NewSessionPageModel {
 	projectTakenNames: readonly string[];
 	/** 选中的会话对象：团队（`team:`）、单个智能体（`agent:`）或未选（普通对话）。 */
 	targetKey: NewSessionTargetKey | null;
+	computerUseDraftKey: string | null;
 	/** 插件上下文区：由选中的目标或输入框里提到的能力唤起。 */
 	contextBlock: NewSessionContextBlockModel;
 	teamComposer: { readonly model: TeamChatViewModel | null; readonly actions: TeamChatActions | null };
@@ -127,6 +128,7 @@ export function useNewSessionPageModel(): NewSessionPageModel {
 	const selectedWorkerTeamId = isWorkerTeam(agentTeamDocument, selectedTeamId) ? selectedTeamId : null;
 	const selectedTeamKey = isTeamTarget(targetKey) && !selectedWorkerTeamId ? targetKey : null;
 	const selectedAgentProfileId = parseAgentTargetKey(targetKey);
+	const selectedAgent = agentTeamDocument?.agents.find(({ id }) => id === selectedAgentProfileId);
 	// 项目选择器只覆盖页面本地上下文，不切路由：草稿按 `new:${routeCwd}` 隔离，
 	// 换项目若走路由就会把用户已经打好的正文换走。
 	const projectSelection = useNewSessionProjectSelection(decodedCwd);
@@ -163,8 +165,8 @@ export function useNewSessionPageModel(): NewSessionPageModel {
 	const openSession = useCallback<NonNullable<(typeof openSessionFnRef)["current"]>>(async (...args) => {
 		await readSessionManagerFn(openSessionFnRef, "openSession")?.(...args);
 	}, []);
-	const sendMessage = useCallback<NonNullable<(typeof sendMessageFnRef)["current"]>>(async (...args) => {
-		return await readSessionManagerFn(sendMessageFnRef, "sendMessage")?.(...args);
+	const sendMessage = useCallback<NonNullable<(typeof sendComposerMessageFnRef)["current"]>>(async (...args) => {
+		return await readSessionManagerFn(sendComposerMessageFnRef, "sendComposerMessage")?.(...args);
 	}, []);
 	const abortMessage = useCallback(async () => {
 		await readSessionManagerFn(abortMessageFnRef, "abortMessage")?.();
@@ -353,6 +355,8 @@ export function useNewSessionPageModel(): NewSessionPageModel {
 		projectSelection: projectSelection.selection,
 		projectTakenNames: projectSelection.takenNames,
 		targetKey,
+		computerUseDraftKey:
+			selectedTeamId || (selectedAgentProfileId && (!selectedAgent || selectedAgent.lifecycle)) ? null : draftKey,
 		teamComposer: { model: teamDraft.model, actions: teamDraft.actions },
 		panelTitle: activityOpen ? t("chat:chatView.panelButton.open") : t("chat:chatView.panelButton.closed"),
 		pinTitle: pinned ? t("chat:chatView.pinButton.pinned") : t("chat:chatView.pinButton.unpinned"),
