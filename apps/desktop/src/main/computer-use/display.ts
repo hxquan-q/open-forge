@@ -13,38 +13,46 @@ export function captureExclusionSupported(release: string): boolean {
 export class ComputerWindowDisplay implements ComputerDisplay {
 	constructor(
 		private readonly options: {
-			main: () => BrowserWindow | null;
 			all: () => BrowserWindow[];
-			canRecallHiddenMain: () => boolean;
 			canExclude: () => boolean;
 		},
 	) {}
 
-	yield(): () => void {
-		const main = this.options.main();
-		const visible = this.options
-			.all()
-			.filter((window) => !window.isDestroyed() && window.isVisible() && !window.isMinimized());
-		const minimizeMain = main && !this.options.canRecallHiddenMain() && visible.includes(main) ? main : undefined;
-		for (const window of visible) {
-			// Keep the normal taskbar entry available when there is no tray entry to recall a hidden main window.
-			if (window === minimizeMain) window.minimize();
-			else window.hide();
-		}
-		return () => {
-			for (const window of visible) {
-				if (window.isDestroyed()) continue;
-				if (window === minimizeMain) {
-					if (!window.isMinimized()) continue;
-				} else if (window.isVisible()) continue;
-				window.showInactive();
-			}
+	yield(onRecall: () => void): () => void {
+		const windows = this.options.all().filter((window) => !window.isDestroyed());
+		const owned = new Set<BrowserWindow>();
+		const recalled = (window: BrowserWindow) => {
+			owned.delete(window); // The user now owns this window's display state, even if minimized again later.
+			onRecall();
 		};
+		const listeners = windows.map((window) => ({ window, notify: () => recalled(window) }));
+		const restore = () => {
+			for (const { window, notify } of listeners) {
+				window.removeListener("restore", notify);
+				window.removeListener("focus", notify);
+			}
+			for (const window of owned) if (!window.isDestroyed() && window.isMinimized()) window.showInactive();
+			owned.clear();
+		};
+		try {
+			for (const { window, notify } of listeners) {
+				window.on("restore", notify);
+				window.on("focus", notify);
+				if (window.isVisible() && !window.isMinimized()) {
+					owned.add(window);
+					window.minimize();
+				}
+			}
+			return restore;
+		} catch (error) {
+			restore();
+			throw error;
+		}
 	}
-	exclude(): () => void {
+	exclude(): (() => void) | undefined {
 		// Older Windows cannot exclude a window from capture without blacking it out,
-		// so fall back to the input-surface yield: the screenshot and the input must match either way.
-		if (!this.options.canExclude()) return this.yield();
+		// and a read-only screenshot must never minimize Vetta to work around this.
+		if (!this.options.canExclude()) return undefined;
 		const windows = this.options.all().filter((window) => !window.isDestroyed());
 		for (const window of windows) window.setContentProtection(true);
 		return () => {

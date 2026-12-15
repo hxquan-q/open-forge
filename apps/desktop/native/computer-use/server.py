@@ -14,7 +14,7 @@ from executor import Executor
 from uia_snapshot import WindowsUia
 from windows import DesktopError, Windows
 
-WORKER_PROTOCOL = 2
+WORKER_PROTOCOL = 3
 
 
 def run_native(operation, *args):

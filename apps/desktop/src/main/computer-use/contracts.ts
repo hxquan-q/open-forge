@@ -4,11 +4,13 @@ import type { ComputerWindow } from "../../shared/computer-use.js";
 
 export type ComputerBackendCommand =
 	| { readonly op: "restore"; readonly target: ComputerWindow }
+	| { readonly op: "prepare_input"; readonly input: ComputerUseInput }
 	| { readonly op: "execute"; readonly input: ComputerUseInput };
 export interface ComputerBackendResult {
 	readonly ok: boolean;
 	readonly code?: string;
 	readonly text?: string;
+	readonly needsYield?: boolean;
 	readonly image?: { readonly data: string; readonly mimeType: "image/png" };
 }
 export interface ComputerBackend {
@@ -22,8 +24,8 @@ export interface HiddenWindowLedger {
 	save(windows: readonly ComputerWindow[]): Promise<void>;
 }
 export interface ComputerDisplay {
-	/** Temporarily removes Vetta from the physical input surface; restoring must not steal focus. */
-	yield(): () => void;
+	/** Only minimizes visible Vetta windows, and notifies the owner on user recall. */
+	yield(onRecall: () => void): () => void;
 	/** Temporarily removes Vetta from screen capture while it stays visible on screen, so observations match the input surface. */
-	exclude(): () => void;
+	exclude(): (() => void) | undefined;
 }

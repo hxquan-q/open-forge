@@ -8,7 +8,7 @@ source: user-request-2026-11-10
 created: 2026-11-10
 updated: 2026-12-15
 related_plan: [PLAN-0031]
-related_tasks: [TASK-0482, TASK-0637, TASK-0638]
+related_tasks: [TASK-0482, TASK-0637, TASK-0638, TASK-0639]
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -59,3 +59,5 @@ related_tasks: [TASK-0482, TASK-0637, TASK-0638]
 - 删除独立控制面及电脑操作托盘/快捷键，不删除桌面互斥、确认停止和释放输入、临时窗口让位及旧数据找回的合同。未能确认停止不得交接。
 - 先以 UIA 快照观察和使用与快照/窗口绑定的元素；截图仍用于不足或自绘界面。引用过期和结果未知不追加动作。不向模型发送密码字段的值。
 - 分阶段验收见 [TASK-0637](../tasks/TASK-0637-computer-use-session-authority.md) 和 [TASK-0638](../tasks/TASK-0638-computer-use-uia-snapshot.md)。
+
+下一轮以 [TASK-0639](../tasks/TASK-0639-computer-use-native-flows.md) 为准：可在 Vetta 前台观察桌面快捷方式和任务栏搜索，原生双击后必须重新观察验证；未确认焦点不输入，用户从任务栏召回时停止允许当前回合输入。回退只走受控 GUI；图片以工具结果交给模型，缺图改用 UIA 或说明限制。

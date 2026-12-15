@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { ContextCompositionSectionInput } from "../context-composition/contracts.js";
 import { runtimeObservationFailure } from "../observation/index.js";
 import type {
@@ -39,9 +40,15 @@ export async function resolveModelCallFrame(
 
 		const callInstructions = contributions.flatMap((contribution) => contribution.instructions ?? []);
 		const callInstructionIds = new Set(callInstructions.map(({ id }) => id));
+		const restrictions = contributions.flatMap((contribution) =>
+			contribution.onlyContributedTools ? [new Set(contribution.tools?.map(({ name }) => name))] : [],
+		);
+		const allowed = (tool: RuntimeToolDefinition) => restrictions.every((names) => names.has(tool.name));
 		const candidateWithoutLayout = createModelCallFrame(
 			[...snapshot.instructions, ...callInstructions],
-			[...snapshot.tools.values(), ...contributions.flatMap((contribution) => contribution.tools ?? [])],
+			[...snapshot.tools.values(), ...contributions.flatMap((contribution) => contribution.tools ?? [])].filter(
+				allowed,
+			),
 		);
 		const candidate = withPromptCacheLayout(
 			candidateWithoutLayout,
@@ -66,7 +73,7 @@ export async function resolveModelCallFrame(
 		context.signal.throwIfAborted();
 		const composedFrame = createModelCallFrame(
 			composed.instructions,
-			[...composed.tools.values()],
+			[...composed.tools.values()].filter(allowed),
 			composed.contextCompositionSections,
 			composed.promptCacheKey,
 		);

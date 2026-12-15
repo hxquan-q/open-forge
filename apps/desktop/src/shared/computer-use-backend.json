@@ -1,5 +1,5 @@
 {
-  "protocol": 2,
+  "protocol": 3,
   "platform": "win32-x64",
   "pythonVersion": "3.12.10",
   "requiredFiles": [

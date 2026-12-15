@@ -8,7 +8,7 @@ owner: desktop
 created: 2026-11-10
 updated: 2026-12-15
 related_requirement: [REQ-0033]
-related_tasks: [TASK-0482, TASK-0637, TASK-0638]
+related_tasks: [TASK-0482, TASK-0637, TASK-0638, TASK-0639]
 depends_on: []
 ---
 <!-- Copyright The Open Forge contributors. -->
@@ -56,3 +56,7 @@ Windows 原生窗口管理与 Vetta 显示由 Desktop 所有。任意 Python run
 2. [TASK-0638](../tasks/TASK-0638-computer-use-uia-snapshot.md)：第一阶段合同验证后，接入有采集预算的 UIA、窗口与快照域内稳定元素引用、明确窗口的操作及截图兜底。旧引用/未知结果不继续输入，不向模型返回密码值。不做剪贴板、区域截图和后台输入。
 
 风险集中在将旧授权和输入生命周期分别迁移，而不是沿用整套 UI 状态机。新开关偏好不从旧授权迁移；回滚不删除旧兼容记录，不需要还原用户业务文件。写入范围重叠，两个阶段串行。实现时同步 ADR-0154，验证以 Task 为准；真实桌面与大规模测试须另获许可。
+
+## 下一轮：Windows 实测反馈
+
+[TASK-0639](../tasks/TASK-0639-computer-use-native-flows.md) 按原生双击与宿主边界 → 桌面/任务栏与连续输入 → 引用、图片与结果三批串行推进。验收使用假 Win32/UIA、Electron 显示边界、假 Provider 请求；真实桌面单独验收。本轮不运行 impact/changed 或全量测试。

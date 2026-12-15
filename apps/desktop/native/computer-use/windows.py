@@ -9,6 +9,7 @@ import secrets
 INSTANCE_PROPERTY = "OpenForge.ComputerUse.WindowInstance.v1"
 ENUM_WINDOWS_PROC = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
 WINDOW_LIMIT = 64
+TASKBAR_CLASSES = {"Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
 
 
 class DesktopError(Exception):
@@ -20,6 +21,12 @@ class Placement(C.Structure):
                 ("minPosition", W.POINT), ("maxPosition", W.POINT), ("normalPosition", W.RECT)]
 
 
+class GuiThreadInfo(C.Structure):
+    _fields_ = [("cbSize", W.DWORD), ("flags", W.DWORD), ("hwndActive", W.HWND), ("hwndFocus", W.HWND),
+                ("hwndCapture", W.HWND), ("hwndMenuOwner", W.HWND), ("hwndMoveSize", W.HWND),
+                ("hwndCaret", W.HWND), ("rcCaret", W.RECT)]
+
+
 class Windows:
     def __init__(self, host_pid=None):
         self.host_pid = host_pid
@@ -28,6 +35,13 @@ class Windows:
         self.imm = C.WinDLL("imm32", use_last_error=True)
         self.user.GetForegroundWindow.argtypes = []
         self.user.GetForegroundWindow.restype = W.HWND
+        self.user.GetShellWindow.argtypes = []
+        self.user.GetShellWindow.restype = W.HWND
+        self.user.FindWindowW.argtypes = [W.LPCWSTR, W.LPCWSTR]
+        self.user.FindWindowW.restype = W.HWND
+        self.user.FindWindowExW.argtypes = [W.HWND, W.HWND, W.LPCWSTR, W.LPCWSTR]
+        self.user.FindWindowExW.restype = W.HWND
+        self.user.GetGUIThreadInfo.argtypes = [W.DWORD, C.POINTER(GuiThreadInfo)]
         self.imm.ImmGetDefaultIMEWnd.argtypes = [W.HWND]
         self.imm.ImmGetDefaultIMEWnd.restype = W.HWND
         self.user.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM, W.UINT, W.UINT, C.POINTER(C.c_size_t)]
@@ -66,6 +80,11 @@ class Windows:
         title = C.create_unicode_buffer(4096)
         self.user.GetWindowTextW(hwnd, title, len(title))
         return title.value
+
+    def window_class(self, hwnd):
+        cls = C.create_unicode_buffer(256)
+        self.user.GetClassNameW(hwnd, cls, len(cls))
+        return cls.value
 
     def process_exe(self, process):
         path, length = C.create_unicode_buffer(4096), W.DWORD(4096)
@@ -134,8 +153,7 @@ class Windows:
             if not self.kernel.GetProcessTimes(process, C.byref(creation), C.byref(exit_time), C.byref(kernel), C.byref(user)):
                 raise DesktopError("window_access_denied")
             path = self.process_exe(process)
-            title, cls = self.window_title(hwnd), C.create_unicode_buffer(256)
-            self.user.GetClassNameW(hwnd, cls, len(cls))
+            title, cls = self.window_title(hwnd), self.window_class(hwnd)
             placement = Placement()
             placement.length = C.sizeof(placement)
             if not self.user.GetWindowPlacement(hwnd, C.byref(placement)):
@@ -143,9 +161,9 @@ class Windows:
             started = str((creation.dwHighDateTime << 32) | creation.dwLowDateTime)
             if self.user.GetPropW(hwnd, INSTANCE_PROPERTY) != instance:
                 raise DesktopError("stale_target")
-            fields = [str(hwnd), pid.value, started, cls.value, path.lower(), str(instance)]
+            fields = [str(hwnd), pid.value, started, cls, path.lower(), str(instance)]
             return {"id": hashlib.sha256(json.dumps(fields).encode()).hexdigest()[:32],
-                    "hwnd": str(hwnd), "pid": pid.value, "started": started, "instance": str(instance), "className": cls.value,
+                    "hwnd": str(hwnd), "pid": pid.value, "started": started, "instance": str(instance), "className": cls,
                     "exe": path, "title": title, "hidden": not bool(self.user.IsWindowVisible(hwnd)),
                     "showCommand": placement.showCmd}
         finally:
@@ -170,10 +188,38 @@ class Windows:
             raise DesktopError("no_external_window")
         return self.identity(hwnd)
 
+    def shell_handle(self, surface):
+        if surface == "taskbar":
+            return self.user.FindWindowW("Shell_TrayWnd", None)
+        shell = self.user.GetShellWindow()
+        if not shell:
+            return None
+        view = self.user.FindWindowExW(shell, None, "SHELLDLL_DefView", None)
+        if view:
+            return view
+        # Explorer can reparent the desktop icon view under a WorkerW (e.g. slideshow).
+        worker = None
+        for _ in range(WINDOW_LIMIT):
+            worker = self.user.FindWindowExW(None, worker, "WorkerW", None)
+            if not worker:
+                break
+            view = self.user.FindWindowExW(worker, None, "SHELLDLL_DefView", None)
+            if view:
+                return view
+        return shell
+
+    def shell_target(self, surface):
+        hwnd = self.shell_handle(surface)
+        if not hwnd:
+            raise DesktopError("shell_surface_unavailable")
+        return {**self.observation_target(hwnd), "surface": surface, "title": surface}
+
     def validate_observation_target(self, target, require_foreground=False):
         hwnd = int(target["hwnd"])
         try:
             actual = self.validate(target)
+            if "surface" in target and self.shell_handle(target["surface"]) != hwnd:
+                raise DesktopError("stale_reference")
             if self.belongs_to_host(hwnd) or actual["hidden"] or (require_foreground and (
                 self.user.IsIconic(hwnd) or self.user.GetForegroundWindow() != hwnd
             )):
@@ -214,8 +260,41 @@ class Windows:
 
     def guard_input_target(self, point=None):
         hwnd = self.user.GetForegroundWindow() if point is None else self.user.WindowFromPoint(W.POINT(*point))
-        if not hwnd or self.belongs_to_host(hwnd) or self.belongs_to_host(self.user.GetAncestor(hwnd, 2)):
+        if not hwnd or self.needs_pointer_yield(hwnd):
             raise DesktopError("stale_reference")
+
+    def pointer_needs_yield(self, point):
+        hwnd = self.user.WindowFromPoint(W.POINT(*point))
+        if not hwnd:
+            raise DesktopError("stale_reference")
+        return self.needs_pointer_yield(hwnd)
+
+    def needs_pointer_yield(self, hwnd):
+        root = self.user.GetAncestor(hwnd, 2)
+        return self.belongs_to_host(hwnd) or self.belongs_to_host(root) or (
+            self.belongs_to_host(self.user.GetForegroundWindow()) and self.window_class(root or hwnd) in TASKBAR_CLASSES
+        )
+
+    def keyboard_focus(self, create):
+        hwnd = self.user.GetForegroundWindow()
+        try:
+            if not hwnd or self.belongs_to_host(hwnd) or self.user.IsIconic(hwnd):
+                raise DesktopError("no_safe_keyboard_target")
+            target = self.identity(hwnd, create=create)
+            if target["hidden"]:
+                raise DesktopError("no_safe_keyboard_target")
+            pid = W.DWORD()
+            thread = self.user.GetWindowThreadProcessId(hwnd, C.byref(pid))
+            gui = GuiThreadInfo(cbSize=C.sizeof(GuiThreadInfo))
+            if not thread or not self.user.GetGUIThreadInfo(thread, C.byref(gui)) or gui.hwndActive != hwnd:
+                raise DesktopError("no_safe_keyboard_target")
+            focused = gui.hwndFocus
+            if (not focused or self.belongs_to_host(focused) or self.user.GetAncestor(focused, 2) != hwnd
+                    or self.user.GetForegroundWindow() != hwnd):
+                raise DesktopError("no_safe_keyboard_target")
+            return target["id"], focused, thread
+        except (DesktopError, OSError) as error:
+            raise DesktopError("no_safe_keyboard_target") from error
 
     def screen_windows(self):
         surface = []

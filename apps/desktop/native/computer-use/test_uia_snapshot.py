@@ -198,7 +198,7 @@ class SnapshotTests(unittest.TestCase):
         text = self.run_action("snapshot")["text"]
         self.assertIn("Snapshot truncated", text)
         self.assertLessEqual(self.uia.reads, MAX_NODES)
-        self.assertLessEqual(len(text.splitlines()), MAX_LINES + 2)
+        self.assertLessEqual(len(text.splitlines()), MAX_LINES + 3)  # Includes the keyboard target metadata line.
 
     def test_monotonic_budget_stops_more_provider_reads(self):
         elapsed = iter(i * 0.025 for i in range(1000))

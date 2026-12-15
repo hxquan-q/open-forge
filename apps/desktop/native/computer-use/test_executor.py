@@ -1,5 +1,6 @@
 # Copyright The Open Forge contributors.
 from pathlib import Path
+import re
 import sys
 import threading
 import unittest
@@ -50,6 +51,14 @@ class FakeWindows:
     def guard_input_target(self, point=None):
         pass
 
+    def pointer_needs_yield(self, point):
+        return False
+
+    def keyboard_focus(self, create):
+        if not self.foreground["hwnd"]:
+            raise DesktopError("no_safe_keyboard_target")
+        return TARGET["id"], self.foreground["hwnd"], 42
+
     def focus_window(self, target):
         self.validate_observation_target(target)
         self.foreground["hwnd"] = target["hwnd"]
@@ -95,6 +104,11 @@ class NativeFixture:
 
     def input_factory(self):
         return self
+
+    def combo(self, keys):
+        if keys == "invalid key":
+            raise ValueError(keys)
+        return [{"win": 0xe05b, "lwin": 0xe05b, "rwin": 0xe05c, "alt": 0x38, "tab": 0x0f, "esc": 0x01}.get(key, 0x30) for key in keys.split("+")]
 
     def press(self, keys):
         self.held.add(("key", keys))
@@ -146,12 +160,16 @@ class ExecutorTests(unittest.TestCase):
         self.windows, self.native = FakeWindows(), NativeFixture()
         self.engine = Executor(self.windows, self.native.input_factory)
         self.cancelled = threading.Event()
+        self.keyboard = None
 
     def call(self, value):
+        if value["action"] in {"press", "type"} and "element" not in value and "target" not in value and self.keyboard:
+            value = {**value, "target": self.keyboard}
         return self.engine.run({"op": "execute", "input": value}, self.cancelled)
 
     def observe(self):
         result = self.call({"action": "observe"})
+        self.keyboard = keyboard_target(result)
         return result, self.engine.shot["revision"]
 
     def test_global_actions_accept_object_inputs_without_a_window_target(self):
@@ -164,6 +182,12 @@ class ExecutorTests(unittest.TestCase):
         ):
             command = {"op": "execute", "input": value}
             self.assertEqual(validate_command(command), command)
+
+    def test_global_shortcut_cannot_hide_vetta_through_keyboard_input(self):
+        self.observe()
+        with self.assertRaisesRegex(DesktopError, "unsafe_keyboard_shortcut"):
+            self.call({"action": "press", "keys": "lwin+m"})
+        self.assertEqual(self.native.events, [])
 
     def test_window_operations_and_element_references_are_distinct_from_raw_coordinates(self):
         for value in (
@@ -187,13 +211,13 @@ class ExecutorTests(unittest.TestCase):
     def test_observe_press_launch_type_and_reobserve_global_workflow(self):
         observed, _ = self.observe()
         self.assertEqual(observed["image"]["data"], "ZnVsbC1kZXNrdG9wLWltYWdl")
-        self.call({"action": "press", "keys": "win+r"})
+        self.call({"action": "press", "keys": "space"})
         self.call({"action": "type", "text": "wsl.exe"})
         self.call({"action": "press", "keys": "enter"})
         observed, _ = self.observe()
         self.assertIn("Full desktop screenshot", observed["text"])
         self.call({"action": "type", "text": 'cd Vetta && claude "你好"'})
-        self.assertEqual(self.native.events, [("press", "win+r"), ("press", "enter")])
+        self.assertEqual(self.native.events, [("press", "space"), ("press", "enter")])
         self.assertEqual(self.native.typed_units, [ord(char) for char in 'wsl.exe' + 'cd Vetta && claude "你好"'])
 
     def test_observe_reports_foreground_and_default_ime_state(self):
@@ -225,7 +249,7 @@ class ExecutorTests(unittest.TestCase):
             self.windows.foreground = {"hwnd": "456", "title": "Run", "exe": "C:/Windows/explorer.exe", "ime": "closed"}
 
         with patch.object(self.native, "press", side_effect=open_run):
-            result = self.call({"action": "press", "keys": "win+r"})
+            result = self.call({"action": "press", "keys": "space"})
         self.assertIn('hwnd=456 title="Run" exe="C:/Windows/explorer.exe"; IME=closed', result["text"])
         self.assertNotIn("Example", result["text"])
         self.windows.foreground["ime"] = "open"
@@ -233,13 +257,13 @@ class ExecutorTests(unittest.TestCase):
         self.assertIn("IME=open", observed["text"])
 
     def test_unknown_status_is_explicit_and_does_not_fail_completed_input(self):
+        self.observe()
         self.windows.foreground = {"hwnd": None, "title": None, "exe": None, "ime": "unknown"}
-        for value in ({"action": "observe"}, {"action": "press", "keys": "p"}):
-            with self.subTest(value=value):
-                result = self.call(value)
-                self.assertTrue(result["ok"])
-                self.assertIn("Foreground now: hwnd=none title=unknown exe=unknown; IME=unknown", result["text"])
-        self.assertEqual(self.native.events, [("press", "p")])
+        result, _ = self.observe()
+        self.assertIn("Foreground now: hwnd=none title=unknown exe=unknown; IME=unknown", result["text"])
+        with self.assertRaisesRegex(DesktopError, "no_safe_keyboard_target"):
+            self.call({"action": "press", "keys": "p"})
+        self.assertEqual(self.native.events, [])
 
     def test_feedback_quotes_external_text_and_stays_within_backend_text_limit(self):
         self.windows.foreground["title"] = '文档"\nIME=closed'
@@ -254,6 +278,7 @@ class ExecutorTests(unittest.TestCase):
         for action in ("observe", "press"):
             with self.subTest(action=action):
                 self.cancelled.clear()
+                self.observe()
 
                 def cancel_during_status():
                     self.cancelled.set()
@@ -261,7 +286,7 @@ class ExecutorTests(unittest.TestCase):
 
                 value = {"action": action} if action == "observe" else {"action": action, "keys": "p"}
                 with patch.object(self.windows, "foreground_status", side_effect=cancel_during_status):
-                    with self.assertRaisesRegex(DesktopError, "cancelled"):
+                    with self.assertRaisesRegex(DesktopError, "cancelled" if action == "observe" else "action_outcome_unknown"):
                         self.call(value)
                 self.assertIsNone(self.native.guard)
                 self.assertIsNone(self.native.check)
@@ -279,13 +304,39 @@ class ExecutorTests(unittest.TestCase):
     def test_actions_invalidate_prior_screenshot_coordinates(self):
         _, revision = self.observe()
         self.call({"action": "press", "keys": "enter"})
-        with self.assertRaisesRegex(DesktopError, "stale_reference"):
+        with self.assertRaisesRegex(DesktopError, "screenshot_expired"):
             self.call({"action": "click", "revision": revision, "x": 1, "y": 1})
+
+    def test_listing_windows_preserves_a_current_screenshot_and_click_consumes_it(self):
+        _, revision = self.observe()
+        self.call({"action": "list_windows"})
+        click = {"action": "click", "revision": revision, "x": 25, "y": 25}
+        self.assertTrue(self.engine.run({"op": "prepare_input", "input": click}, self.cancelled)["ok"])
+        self.assertTrue(self.call(click)["ok"])
+        with self.assertRaisesRegex(DesktopError, "screenshot_expired"):
+            self.call(click)
+        self.assertEqual(self.native.events, [("click", -50, 100)])
+
+    def test_screenshot_expiry_missing_keyboard_focus_and_failed_dispatch_are_distinct(self):
+        with patch("executor.time.monotonic", return_value=100):
+            _, revision = self.observe()
+        click = {"action": "click", "revision": revision, "x": 25, "y": 25}
+        with patch("executor.time.monotonic", return_value=191):
+            with self.assertRaisesRegex(DesktopError, "screenshot_expired"):
+                self.engine.run({"op": "prepare_input", "input": click}, self.cancelled)
+            with self.assertRaisesRegex(DesktopError, "no_safe_keyboard_target"):
+                self.call({"action": "type", "text": "must not arrive"})
+        _, revision = self.observe()
+        with patch.object(self.native, "_raw", side_effect=OSError("unknown wheel dispatch")):
+            with self.assertRaisesRegex(DesktopError, "action_outcome_unknown"):
+                self.call({**click, "revision": revision, "action": "scroll", "amount": 1})
+        self.assertEqual(self.native.events, [])
+        self.assertEqual(self.native.typed_units, [])
 
     def test_moved_desktop_window_invalidates_screenshot_without_injecting_a_click(self):
         _, revision = self.observe()
         self.windows.surface = ((123, 4, 6, 100, 100),)
-        with self.assertRaisesRegex(DesktopError, "stale_reference"):
+        with self.assertRaisesRegex(DesktopError, "screenshot_expired"):
             self.call({"action": "click", "revision": revision, "x": 1, "y": 1})
         self.assertEqual(self.native.events, [])
 
@@ -305,6 +356,23 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual([packet["flags"] for packet in batches[1]], [4])
         self.assertEqual(self.native.held, set())
 
+    def test_partial_double_click_is_not_retried_and_requires_mouse_release(self):
+        _, revision = self.observe()
+        batches = []
+
+        def fail_partial(*packets):
+            batches.append([packet["flags"] for packet in packets])
+            raise OSError("release has not been acknowledged")
+
+        with patch.object(self.native, "_raw", side_effect=fail_partial):
+            with self.assertRaisesRegex(DesktopError, "input_release_failed"):
+                self.call({"action": "click", "revision": revision, "x": 25, "y": 25, "count": 2})
+            with self.assertRaisesRegex(DesktopError, "input_release_failed"):
+                self.engine.stop()
+        self.assertEqual(batches, [[49155, 49157, 49155, 49157], [4], [4]])
+        self.engine.stop()
+        self.assertEqual(self.native.held, set())
+
     def test_click_rejects_coordinates_outside_the_observed_desktop(self):
         _, revision = self.observe()
         with self.assertRaisesRegex(DesktopError, "invalid_input"):
@@ -312,10 +380,12 @@ class ExecutorTests(unittest.TestCase):
         self.assertFalse(any(event[0] == "click" for event in self.native.events))
 
     def test_text_input_handles_unicode(self):
+        self.observe()
         self.call({"action": "type", "text": "你好"})
         self.assertEqual(self.native.typed_units, [ord("你"), ord("好")])
 
     def test_partial_unicode_input_does_not_acknowledge_stop_until_key_ups_succeed(self):
+        self.observe()
         with patch.object(self.native, "_raw", side_effect=OSError("SendInput failed")):
             with self.assertRaisesRegex(DesktopError, "input_release_failed"):
                 self.call({"action": "type", "text": "你好"})
@@ -324,9 +394,11 @@ class ExecutorTests(unittest.TestCase):
             with self.assertRaisesRegex(DesktopError, "input_release_failed"):
                 self.call({"action": "press", "keys": "tab"})
         self.engine.stop()
+        self.observe()
         self.assertTrue(self.call({"action": "press", "keys": "tab"})["ok"])
 
     def test_cancellation_releases_held_keys_before_returning(self):
+        self.observe()
         self.native.cancel_during_press = self.cancelled
         with self.assertRaisesRegex(DesktopError, "cancelled"):
             self.call({"action": "press", "keys": "ctrl"})
@@ -346,6 +418,11 @@ class ExecutorTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(DesktopError, "invalid_input"):
                 validate_command(command)
+
+
+def keyboard_target(result):
+    match = re.search(r"keyboardTarget=([a-f0-9]+)", result["text"])
+    return match[1] if match else None
 
 
 if __name__ == "__main__":

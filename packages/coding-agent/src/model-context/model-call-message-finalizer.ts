@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { AgentMessage } from "@vetta/agent-core";
 import type { Message, TextContent } from "@vetta/ai";
 import type {
@@ -10,6 +11,7 @@ import type {
 	RuntimeSnapshotAcquireContext,
 } from "@vetta/runtime-core/kernel";
 import { CODING_IMAGE_CONFIGURATION, type CodingImageConfiguration } from "@vetta/runtime-tools";
+import { COMPUTER_OBSERVE_TOOL } from "../features/computer-use/computer-use-contract.js";
 import { applyImageBudget } from "./image-budget.js";
 import {
 	type ModelInputImageProcessor,
@@ -92,8 +94,27 @@ export class CodingAgentModelCallMessageFinalizer implements ModelCallMessageFin
 				this.settings?.getImageRequestLowWatermarkBytes?.(),
 		}).filter(isRuntimeMessage);
 		const block = this.boundConfiguration?.blockImages ?? this.settings?.getBlockImages?.();
-		return block === true ? budgeted.map(blockImages) : budgeted;
+		const supportsImages = input.modelBinding.model.input.includes("image");
+		return budgeted.map((message) =>
+			projectComputerScreenshot(block === true ? blockImages(message) : message, supportsImages),
+		);
 	}
+}
+
+function projectComputerScreenshot(message: Message, supportsImages: boolean): Message {
+	if (message.role !== "toolResult" || message.toolName !== COMPUTER_OBSERVE_TOOL || message.isError) return message;
+	if (supportsImages && message.content.some((item) => item.type === "image")) return message;
+	const reason = supportsImages ? "" : " The selected model does not accept images.";
+	return {
+		...message,
+		content: [
+			...message.content.filter((item) => item.type !== "image"),
+			{
+				type: "text",
+				text: `The screenshot was not sent in this model request.${reason} Do not use its coordinates. There is no screenshot file. Use computer_snapshot (UIA) or report the limitation.`,
+			},
+		],
+	};
 }
 
 function isRuntimeMessage(message: AgentMessage): message is Message {

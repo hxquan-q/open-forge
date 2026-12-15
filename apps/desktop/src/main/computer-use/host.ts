@@ -9,8 +9,6 @@ import { app, BrowserWindow } from "electron";
 import type { ComputerUseAvailability, ComputerUseSessionChoice } from "../../shared/computer-use.js";
 import { getApplicationCacheService } from "../cache/application-cache-service.js";
 import { getAppLogger } from "../logger.js";
-import { getTray } from "../tray-manager.js";
-import { getMainWindow } from "../window-manager.js";
 import { resolveComputerUseBackendRoot } from "./backend-root.js";
 import { BundledComputerBackend, verifyBackendResources } from "./bundled-backend.js";
 import { ComputerWindowDisplay, captureExclusionSupported } from "./display.js";
@@ -64,9 +62,7 @@ function getExecution(): ComputerUseExecution {
 	execution ??= new ComputerUseExecution(
 		getBackend(),
 		new ComputerWindowDisplay({
-			main: getMainWindow,
 			all: () => BrowserWindow.getAllWindows(),
-			canRecallHiddenMain: () => Boolean(getTray()),
 			canExclude: () => captureExclusionSupported(release()),
 		}),
 	);

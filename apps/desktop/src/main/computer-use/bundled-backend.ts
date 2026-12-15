@@ -14,6 +14,7 @@ const BackendResultSchema = Type.Object(
 		ok: Type.Boolean(),
 		code: Type.Optional(Type.String({ maxLength: 128 })),
 		text: Type.Optional(Type.String({ maxLength: 70_000 })),
+		needsYield: Type.Optional(Type.Boolean()),
 		image: Type.Optional(
 			Type.Object(
 				{

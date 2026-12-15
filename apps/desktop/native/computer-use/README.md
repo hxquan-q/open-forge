@@ -17,7 +17,8 @@ selection without importing the source. It checks the original hashes and omits 
 launch, arbitrary code, focus/physical fallback helpers, memory, skill loading and template APIs.
 Update the reviewed snapshot and lock deliberately before regenerating; do not hand-edit generated
 primitive files. Product behavior belongs in `executor.py`, `windows.py` and `server.py`. The worker
-captures the virtual desktop and sends global keyboard/mouse input; it does not select or bind a target window.
+captures the virtual desktop and supports explicit shell surfaces. Protocol 3 preflights physical input
+before the host minimizes Vetta; the worker revalidates screen references and actual foreground focus before dispatch.
 
 Runtime mutable COM-generated code goes only into the host-provided application cache, not the
 installed resources, system Python or a WinHands user directory. The backend starts with `-I -B`,
@@ -25,7 +26,7 @@ uses an isolated `_pth`, and never loads user site packages or upstream `server.
 
 ## Foreground and IME feedback
 
-Every successful observe/click/press/type/scroll result includes a read-only snapshot in its existing
+Every successful observe/click/press/type/scroll result includes read-only foreground feedback in its existing
 `text` field, for example:
 
 ```text
@@ -33,9 +34,10 @@ Foreground now: hwnd=123 title="Document" exe="C:/editor.exe"; IME=open (foregro
 ```
 
 The foreground is sampled after the input or screenshot, before Desktop restores Vetta's display;
-it is current context, not proof of which window received earlier keystrokes, a bound target, or
-control-level focus. OS-owned title/path strings are JSON-quoted. No window is activated or marked,
-and no input language or IME state is changed.
+it is context, not proof of which window received earlier keystrokes or that the goal succeeded.
+A separate keyboard target is issued by observations and binds one external foreground window and
+its focused HWND. Coordinates belong to one inline screenshot; a native double click sends both click
+pairs in a single batch. OS-owned strings are JSON-quoted, and input language and double-click settings are unchanged.
 
 `IME=open` / `closed` comes from `ImmGetDefaultIMEWnd(foreground)` and a read-only
 `WM_IME_CONTROL / IMC_GETOPENSTATUS` query with a 100 ms message timeout. This is the foreground
@@ -50,7 +52,7 @@ and held-input release still take precedence.
 
 - `test_executor.py` uses fake virtual-screen and input adapters and exercises global observe/click/press/type/scroll, fresh feedback, input release and pause/stop cancellation.
 - `test_windows.py` uses fake Win32/imm32 calls for read-only foreground/IME feedback (including pointer-sized handles, timeouts and unavailable state), legacy hidden-window recovery and virtual-screen capture geometry.
-- `test_server.py` exercises the real private protocol, Executor and Windows adapter with fake OS/input boundaries, including observe→press→type→observe feedback and stop/release acknowledgements.
+- `test_server.py` exercises the real private protocol, Executor and Windows adapter with fake OS/UIA/input boundaries, including desktop double click, taskbar search, focus change, and stop/release acknowledgements.
 - `scripts/verify-computer-use-backend.mjs` in the desktop app verifies the bundled interpreter, dependency imports and private MCP protocol without capturing a real screen or injecting input.
 
 Real desktop compatibility is a separate authorized acceptance step. See the app's

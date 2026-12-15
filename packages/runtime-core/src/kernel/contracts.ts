@@ -405,6 +405,8 @@ export interface ModelCallContributionContext {
 export interface ModelCallContribution {
 	readonly instructions?: readonly InstructionBlock[];
 	readonly tools?: readonly RuntimeToolDefinition[];
+	/** Restrict both the model surface and dispatch to this contribution's tools for this call. */
+	readonly onlyContributedTools?: true;
 }
 
 export interface ModelCallContributionProvider {

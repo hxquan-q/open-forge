@@ -1,5 +1,7 @@
+// Modified by The Open Forge contributors.
 import type { ImageContent, Message, TextContent } from "@vetta/ai";
 import type { CodingImageResizeConfiguration } from "@vetta/runtime-tools";
+import { COMPUTER_OBSERVE_TOOL } from "../features/computer-use/computer-use-contract.js";
 
 export interface ModelInputImage {
 	readonly data: string;
@@ -56,6 +58,11 @@ export async function normalizeModelInputImages(
 	const result: Message[] = [];
 	for (const message of messages) {
 		signal.throwIfAborted();
+		// The worker already bounded this image, and its published coordinates describe these exact pixels.
+		if (message.role === "toolResult" && message.toolName === COMPUTER_OBSERVE_TOOL) {
+			result.push(message);
+			continue;
+		}
 		if (message.role !== "user" && message.role !== "toolResult") {
 			result.push(message);
 			continue;

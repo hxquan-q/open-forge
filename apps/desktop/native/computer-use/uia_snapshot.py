@@ -5,7 +5,7 @@ import unicodedata
 import uuid
 from dataclasses import dataclass
 
-from windows import DesktopError
+from windows import DesktopError, TASKBAR_CLASSES
 
 MAX_NODES = 256
 MAX_LINES = 120
@@ -13,6 +13,7 @@ MAX_DEPTH = 12
 SNAPSHOT_SECONDS = 1.2
 REFERENCE_SECONDS = 90
 UIA_E_NOTSUPPORTED = 0x80040204
+TASKBAR_SEARCH_IDS = frozenset({"searchbutton", "searchbox", "searchboxbutton"})
 STALE_ELEMENT_CODES = frozenset({0x80040201, 0x80010108})  # UIA_E_ELEMENTNOTAVAILABLE, RPC_E_DISCONNECTED
 TARGET_ROLES = frozenset({"button", "check box", "combo box", "data item", "document", "edit", "hyperlink",
     "list", "list item", "menu item", "radio button", "scroll bar", "slider", "split button", "spinner",
@@ -34,6 +35,7 @@ class Element:
     enabled: bool
     offscreen: bool
     focused: bool
+    automation_id: str = ""
 
 
 class BudgetExceeded(Exception):
@@ -141,8 +143,13 @@ class UiSnapshots:
         _, target, root, refs, _ = saved
         if value["element"] not in refs:
             raise DesktopError("stale_reference")
-        self.windows.validate_observation_target(target, require_foreground=True)
+        # Only the explicit taskbar entry surface can invoke a UIA control while Vetta is in front.
+        taskbar = target.get("surface") == "taskbar" or target["className"] in TASKBAR_CLASSES
+        foreground = target.get("surface") != "taskbar"
+        self.windows.validate_observation_target(target, require_foreground=foreground)
         node, previous = refs[value["element"]]
+        if taskbar and (value["action"] != "click" or previous.automation_id.lower() not in TASKBAR_SEARCH_IDS):
+            raise DesktopError("uia_pattern_unavailable")
         budget = ScanBudget(cancelled, self.clock)
         try:
             current = budget.read(self.api.describe, node, budget.checkpoint)
@@ -169,7 +176,7 @@ class UiSnapshots:
             hresult = getattr(error, "hresult", 0)
             stale = isinstance(hresult, int) and (hresult & 0xffffffff) in STALE_ELEMENT_CODES
             raise DesktopError("stale_reference" if stale else "uia_unavailable") from error
-        self.windows.validate_observation_target(target, require_foreground=True)
+        self.windows.validate_observation_target(target, require_foreground=foreground)
         if cancelled.is_set():
             raise DesktopError("cancelled")
         try:
@@ -240,7 +247,9 @@ class WindowsUia:
         offscreen = bool(control.IsOffscreen)
         check()
         focused = bool(control.HasKeyboardFocus)
-        return Element(rid, role, name, (rect.left, rect.top, rect.right, rect.bottom), password, enabled, offscreen, focused)
+        check()
+        automation_id = (control.AutomationId or "")[:128]
+        return Element(rid, role, name, (rect.left, rect.top, rect.right, rect.bottom), password, enabled, offscreen, focused, automation_id)
 
     def child(self, control):
         return control.GetFirstChildControl()

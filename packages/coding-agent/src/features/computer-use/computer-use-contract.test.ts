@@ -6,7 +6,11 @@ describe("computer use structured boundary", () => {
 	it("accepts global desktop observation and input actions without arbitrary code", () => {
 		expect(readComputerUseInput({ action: "observe" })).toEqual({ action: "observe" });
 		expect(readComputerUseInput({ action: "click", revision: "screen-1", x: 10, y: 20 }).action).toBe("click");
-		expect(readComputerUseInput({ action: "type", text: "hello" }).action).toBe("type");
+		expect(readComputerUseInput({ action: "type", text: "hello", target: "observed-focus" })).toEqual({
+			action: "type",
+			text: "hello",
+			target: "observed-focus",
+		});
 	});
 	it.each([
 		{ action: "run", code: "print(1)" },

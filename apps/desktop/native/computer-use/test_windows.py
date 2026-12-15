@@ -32,6 +32,7 @@ class NativeUser:
     def EnumWindows(self, callback, _): return callback(self.foreground, 0)
     def GetWindowRect(self, _, value): value._obj.right = 100; value._obj.bottom = 80; return True
     def GetWindowThreadProcessId(self, _, pid): pid._obj.value = 9; return self.thread_id
+    def GetGUIThreadInfo(self, _thread, info): info._obj.hwndActive = self.foreground; info._obj.hwndFocus = self.foreground; return True
     def GetWindowTextW(self, _, value, _size): value.value = self.title
     def GetClassNameW(self, _, value, _size): value.value = "Editor"
     def GetWindowPlacement(self, _, value): value._obj.showCmd = 3; return True
