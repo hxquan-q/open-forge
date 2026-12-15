@@ -7,6 +7,8 @@ import json
 import secrets
 
 INSTANCE_PROPERTY = "OpenForge.ComputerUse.WindowInstance.v1"
+ENUM_WINDOWS_PROC = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+WINDOW_LIMIT = 64
 
 
 class DesktopError(Exception):
@@ -19,7 +21,8 @@ class Placement(C.Structure):
 
 
 class Windows:
-    def __init__(self):
+    def __init__(self, host_pid=None):
+        self.host_pid = host_pid
         self.user = C.WinDLL("user32", use_last_error=True)
         self.kernel = C.WinDLL("kernel32", use_last_error=True)
         self.imm = C.WinDLL("imm32", use_last_error=True)
@@ -31,6 +34,14 @@ class Windows:
         self.user.SendMessageTimeoutW.restype = W.LPARAM
         for name in ("IsWindow", "IsWindowVisible"):
             getattr(self.user, name).argtypes = [W.HWND]
+        self.user.IsIconic.argtypes = [W.HWND]
+        self.user.SetForegroundWindow.argtypes = [W.HWND]
+        self.user.EnumWindows.argtypes = [ENUM_WINDOWS_PROC, W.LPARAM]
+        self.user.WindowFromPoint.argtypes = [W.POINT]
+        self.user.WindowFromPoint.restype = W.HWND
+        self.user.GetAncestor.argtypes = [W.HWND, W.UINT]
+        self.user.GetAncestor.restype = W.HWND
+        self.user.GetWindowRect.argtypes = [W.HWND, C.POINTER(W.RECT)]
         self.user.GetWindowPlacement.argtypes = [W.HWND, C.POINTER(Placement)]
         self.user.GetWindowThreadProcessId.argtypes = [W.HWND, C.POINTER(W.DWORD)]
         self.user.GetWindowThreadProcessId.restype = W.DWORD
@@ -146,6 +157,88 @@ class Windows:
             raise DesktopError("stale_target")
         return actual
 
+    def belongs_to_host(self, hwnd):
+        if not hwnd or self.host_pid is None:
+            return False
+        pid = W.DWORD()
+        self.user.GetWindowThreadProcessId(hwnd, C.byref(pid))
+        return pid.value == self.host_pid
+
+    def observation_target(self, hwnd=None):
+        hwnd = int(hwnd) if hwnd is not None else self.user.GetForegroundWindow()
+        if not hwnd or self.belongs_to_host(hwnd) or not self.user.IsWindowVisible(hwnd) or self.user.IsIconic(hwnd):
+            raise DesktopError("no_external_window")
+        return self.identity(hwnd)
+
+    def validate_observation_target(self, target, require_foreground=False):
+        hwnd = int(target["hwnd"])
+        try:
+            actual = self.validate(target)
+            if self.belongs_to_host(hwnd) or actual["hidden"] or (require_foreground and (
+                self.user.IsIconic(hwnd) or self.user.GetForegroundWindow() != hwnd
+            )):
+                raise DesktopError("stale_reference")
+            return actual
+        except DesktopError as error:
+            raise DesktopError("stale_reference") from error
+
+    def list_windows(self):
+        targets = []
+        visited = 0
+
+        @ENUM_WINDOWS_PROC
+        def collect(hwnd, _):
+            nonlocal visited
+            visited += 1
+            if self.user.IsWindowVisible(hwnd) and not self.belongs_to_host(hwnd):
+                try:
+                    targets.append(self.identity(hwnd))
+                except DesktopError:
+                    pass
+            return visited < 256 and len(targets) < WINDOW_LIMIT
+
+        self.user.EnumWindows(collect, 0)
+        return targets
+
+    def focus_window(self, target):
+        self.validate_observation_target(target)
+        hwnd = int(target["hwnd"])
+        if self.user.GetForegroundWindow() == hwnd and not self.user.IsIconic(hwnd):
+            return
+        minimized = bool(self.user.IsIconic(hwnd))
+        if minimized:
+            self.user.ShowWindow(hwnd, 9)  # SW_RESTORE
+        accepted = self.user.SetForegroundWindow(hwnd)
+        if self.user.GetForegroundWindow() != hwnd or self.user.IsIconic(hwnd):
+            raise DesktopError("action_outcome_unknown" if minimized or accepted else "focus_failed")
+
+    def guard_input_target(self, point=None):
+        hwnd = self.user.GetForegroundWindow() if point is None else self.user.WindowFromPoint(W.POINT(*point))
+        if not hwnd or self.belongs_to_host(hwnd) or self.belongs_to_host(self.user.GetAncestor(hwnd, 2)):
+            raise DesktopError("stale_reference")
+
+    def screen_windows(self):
+        surface = []
+        visited = 0
+
+        @ENUM_WINDOWS_PROC
+        def collect(hwnd, _):
+            nonlocal visited
+            visited += 1
+            if self.user.IsWindowVisible(hwnd) and not self.user.IsIconic(hwnd) and not self.belongs_to_host(hwnd):
+                rect = W.RECT()
+                if self.user.GetWindowRect(hwnd, C.byref(rect)):
+                    surface.append((int(hwnd), rect.left, rect.top, rect.right, rect.bottom))
+            return visited < 256
+
+        self.user.EnumWindows(collect, 0)
+        return tuple(surface)
+
+    @staticmethod
+    def flush_capture_surface():
+        # Finish the composition update requested by the host's capture exclusion.
+        C.WinDLL("dwmapi").DwmFlush()
+
     def restore(self, target):
         actual = self.validate(target)
         if target["hidden"] or not actual["hidden"]:
@@ -154,19 +247,24 @@ class Windows:
         if not self.user.IsWindowVisible(int(target["hwnd"])):
             raise DesktopError("restore_failed")
 
-    def desktop_screenshot(self):
-        from PIL import ImageGrab
+    def desktop_bounds(self):
         left, top = self.user.GetSystemMetrics(76), self.user.GetSystemMetrics(77)
         width, height = self.user.GetSystemMetrics(78), self.user.GetSystemMetrics(79)
         if not (0 < width <= 16384 and 0 < height <= 16384 and width * height <= 32_000_000):
             raise DesktopError("capture_unavailable")
+        return left, top, left + width, top + height
+
+    def desktop_screenshot(self):
+        from PIL import ImageGrab
+        left, top, right, bottom = self.desktop_bounds()
         try:
+            self.flush_capture_surface()
             image = ImageGrab.grab(all_screens=True).convert("RGB")
         except OSError as error:
             raise DesktopError("capture_unavailable") from error
-        if image.size != (width, height):
+        if image.size != (right - left, bottom - top) or self.desktop_bounds() != (left, top, right, bottom):
             raise DesktopError("capture_unavailable")
         image.thumbnail((1600, 1600))
         buffer = io.BytesIO()
         image.save(buffer, "PNG")
-        return buffer.getvalue(), (left, top, left + width, top + height), image.size
+        return buffer.getvalue(), (left, top, right, bottom), image.size

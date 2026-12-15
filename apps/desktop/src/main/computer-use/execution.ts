@@ -85,7 +85,9 @@ export class ComputerUseExecution {
 		let restore: (() => void) | undefined;
 		try {
 			signal.throwIfAborted();
-			restore = input.action === "observe" ? this.display.exclude() : this.display.yield();
+			if (input.action === "observe") restore = this.display.exclude();
+			else if (["press", "type", "click", "scroll"].includes(input.action) && !("element" in input))
+				restore = this.display.yield();
 			const result = await this.backend.invoke({ op: "execute", input }, signal);
 			signal.throwIfAborted();
 			if (!result.ok) return computerUseFailure(result.code ?? "backend_failed");

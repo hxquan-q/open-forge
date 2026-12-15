@@ -30,7 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0638` | `ready` | PLAN-0031 | [Windows UIA 快照、元素动作与截图兜底](TASK-0638-computer-use-uia-snapshot.md)：在 TASK-0637 验证后串行开始。 |
+| `TASK-0638` | `verifying` | PLAN-0031 | [Windows UIA 快照、元素动作与截图兜底](TASK-0638-computer-use-uia-snapshot.md)：原生 48/48、打包 6/6、Desktop 58/58、Coding Agent 与 Runtime 19/19、完整 check 通过；实机验收待用户。 |
 | `TASK-0637` | `verifying` | PLAN-0031 | [单 Agent Code 会话电脑操作的可信开关与停止](TASK-0637-computer-use-session-authority.md)：Desktop 86/86、Coding Agent 与 Runtime 19/19、原生 32/32、完整 check 通过；实机验收待用户。 |
 | `TASK-0636` | `done` | — | [eform 正式团队 v2：原型门禁前移与硬化改造](TASK-0636-eform-craft-v2-prototype-gate.md)：需求交可部署原型 → 部署自动部署 → 用户验收硬门禁（退回循环）→ 硬化前置澄清 → 在原型上换数据层 → 完整测试 → 极简执行单；Git 写操作归部署、菜单只注册一次；preset 0.3.0，合同 40/40、类型/构建/制品/根 check 通过；用户 2026-12-14 实跑验收通过。 |
 | `TASK-0634` | `done` | — | [插件正文相对链接落地为绝对路径](TASK-0634-plugin-prompt-resource-links.md)：BUG-0228；先红后绿 28/28、类型与 quick 通过；121003 实跑中两段团队主控用绝对路径直接 Read 到 `operating-contract.md`，18 段会话无全盘搜索，验收通过。 |

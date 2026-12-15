@@ -66,14 +66,32 @@ describe("computer use host function extension", () => {
 			const active = await provider?.bindForTurn?.({ ...acquire, request: input });
 			const tools = (await active?.contribute(contribution))?.tools ?? [];
 			expect(tools.map(({ name }) => name)).toEqual([
+				"computer_snapshot",
 				"computer_observe",
+				"computer_list_windows",
+				"computer_focus_window",
 				"computer_click",
 				"computer_press",
 				"computer_type",
 				"computer_scroll",
 			]);
 			for (const tool of tools) expect(tool.inputSchema).toMatchObject({ type: "object" });
-			const observe: RuntimeToolDefinition | undefined = tools[0];
+			const click = tools.find(({ name }) => name === "computer_click");
+			expect(click?.validateInput?.({ snapshotId: "tree", element: 1 })).toEqual({
+				action: "click",
+				snapshotId: "tree",
+				element: 1,
+			});
+			expect(click?.validateInput?.({ revision: "image", x: 30, y: 30 })).toEqual({
+				action: "click",
+				revision: "image",
+				x: 30,
+				y: 30,
+			});
+			expect(() =>
+				click?.validateInput?.({ snapshotId: "tree", element: 1, revision: "image", x: 30, y: 30 }),
+			).toThrow("Invalid computer_use input");
+			const observe: RuntimeToolDefinition | undefined = tools.find(({ name }) => name === "computer_observe");
 			if (!observe) throw new Error("Missing observe");
 			const execution = { ...identity, signal, toolCallId: "call", input: { action: "observe" } };
 			expect((await observe.execute(execution)).content).toEqual([

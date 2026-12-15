@@ -15,12 +15,12 @@ async function fixture() {
 	const root = await mkdtemp(join(tmpdir(), "computer-use-pack-")); roots.push(root);
 	const source = join(root, "source");
 	await mkdir(join(source, "vendor", "winhands"), { recursive: true });
-	for (const name of ["server.py", "executor.py", "windows.py"]) await writeFile(join(source, name), "# test worker\n");
+	for (const name of ["server.py", "executor.py", "uia_snapshot.py", "windows.py"]) await writeFile(join(source, name), "# test worker\n");
 	for (const name of ["__init__.py", "uia.py", "inputs.py", "LICENSE"]) await writeFile(join(source, "vendor", "winhands", name), "test primitive\n");
 	const zip = new AdmZip();
 	for (const name of COMPUTER_USE_BUNDLE_CONTRACT.requiredFiles.filter((file) => file.startsWith("runtime/")).map((file) => file.slice("runtime/".length))) zip.addFile(name, Buffer.from("fixture " + name));
 	const archive = zip.toBuffer();
-	const manifest = { protocol: 1, platform: "win32-x64", pythonVersion: "3.12.10", archives: [{ id: "python", filename: "python.zip", url: "https://fixture.invalid/python.zip", sha256: createHash("sha256").update(archive).digest("hex"), destination: "runtime" }] };
+	const manifest = { protocol: COMPUTER_USE_BUNDLE_CONTRACT.protocol, platform: "win32-x64", pythonVersion: "3.12.10", archives: [{ id: "python", filename: "python.zip", url: "https://fixture.invalid/python.zip", sha256: createHash("sha256").update(archive).digest("hex"), destination: "runtime" }] };
 	await writeFile(join(source, "dependencies.json"), JSON.stringify(manifest));
 	const target = join(root, "bundle");
 	const options = { platformTag: "win32-x64", source, target, downloadRoot: join(root, "downloads"), fetchImpl: async () => new Response(archive), log: () => {} };

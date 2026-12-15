@@ -17,6 +17,7 @@ class FakeWindows:
         self.image = b"full-desktop-image"
         self.events = []
         self.foreground = {"hwnd": "123", "title": "Example", "exe": "C:/editor.exe", "ime": "open"}
+        self.surface = ((123, 0, 0, 100, 100),)
 
     def foreground_status(self):
         return dict(self.foreground)
@@ -24,8 +25,34 @@ class FakeWindows:
     def list(self):
         return [TARGET]
 
+    def list_windows(self):
+        return [TARGET]
+
+    def observation_target(self, hwnd=None):
+        if hwnd is not None and str(hwnd) != TARGET["hwnd"]:
+            raise DesktopError("stale_reference")
+        return dict(TARGET)
+
+    def validate_observation_target(self, target, require_foreground=False):
+        if target != TARGET or (require_foreground and self.foreground["hwnd"] != target["hwnd"]):
+            raise DesktopError("stale_reference")
+        return dict(TARGET)
+
     def desktop_screenshot(self):
-        return self.image, (-100, 50, 900, 1050), (500, 500)
+        return self.image, self.desktop_bounds(), (500, 500)
+
+    def desktop_bounds(self):
+        return -100, 50, 900, 1050
+
+    def screen_windows(self):
+        return self.surface
+
+    def guard_input_target(self, point=None):
+        pass
+
+    def focus_window(self, target):
+        self.validate_observation_target(target)
+        self.foreground["hwnd"] = target["hwnd"]
 
     def restore(self, target):
         if target["id"] != TARGET["id"]:
@@ -82,13 +109,21 @@ class NativeFixture:
     def key_input(self, value, up=False):
         return ("key", value, up)
 
-    def mouse_input(self, **value):
-        return value
+    def mouse_input(self, dx=0, dy=0, flags=0, data=0):
+        return {"dx": dx, "dy": dy, "flags": flags, "data": data}
 
     def _raw(self, *values):
         for value in values:
             if isinstance(value, tuple) and value and value[0] == "key":
                 self.events.append(("release", value))
+            elif isinstance(value, dict):
+                x, y = -100 + value["dx"] * 1000 // 65536, 50 + value["dy"] * 1000 // 65536
+                if value["flags"] & 2:
+                    self.events.append(("click", x, y))
+                elif value["flags"] & 2048:
+                    self.events.extend([("move", x, y), ("wheel", value["data"] // 120)])
+                elif value["flags"] == 4:
+                    self.events.append(("release", "left"))
             elif isinstance(value, InputRecord):
                 key = value.u.ki
                 if key.dwFlags & 4 and not key.dwFlags & 2:
@@ -129,6 +164,25 @@ class ExecutorTests(unittest.TestCase):
         ):
             command = {"op": "execute", "input": value}
             self.assertEqual(validate_command(command), command)
+
+    def test_window_operations_and_element_references_are_distinct_from_raw_coordinates(self):
+        for value in (
+            {"action": "snapshot"},
+            {"action": "snapshot", "window": "window-1"},
+            {"action": "list_windows"},
+            {"action": "focus_window", "window": "window-1"},
+            {"action": "click", "snapshotId": "tree", "element": 1},
+            {"action": "type", "snapshotId": "tree", "element": 1, "text": "example"},
+            {"action": "scroll", "snapshotId": "tree", "element": 1, "amount": -1},
+        ):
+            self.assertEqual(validate_command({"op": "execute", "input": value})["input"], value)
+        for value in (
+            {"action": "click", "element": 1},
+            {"action": "click", "snapshotId": "tree", "element": 1, "revision": "screen", "x": 10, "y": 20},
+            {"action": "click", "snapshotId": "tree", "element": True},
+        ):
+            with self.assertRaisesRegex(DesktopError, "invalid_input"):
+                validate_command({"op": "execute", "input": value})
 
     def test_observe_press_launch_type_and_reobserve_global_workflow(self):
         observed, _ = self.observe()
@@ -227,6 +281,29 @@ class ExecutorTests(unittest.TestCase):
         self.call({"action": "press", "keys": "enter"})
         with self.assertRaisesRegex(DesktopError, "stale_reference"):
             self.call({"action": "click", "revision": revision, "x": 1, "y": 1})
+
+    def test_moved_desktop_window_invalidates_screenshot_without_injecting_a_click(self):
+        _, revision = self.observe()
+        self.windows.surface = ((123, 4, 6, 100, 100),)
+        with self.assertRaisesRegex(DesktopError, "stale_reference"):
+            self.call({"action": "click", "revision": revision, "x": 1, "y": 1})
+        self.assertEqual(self.native.events, [])
+
+    def test_coordinate_click_sends_one_absolute_batch_and_releases_after_a_partial_send(self):
+        _, revision = self.observe()
+        batches = []
+
+        def fail_batch(*packets):
+            batches.append(packets)
+            if len(batches) == 1:
+                raise OSError("only the down packet was sent")
+
+        with patch.object(self.native, "_raw", side_effect=fail_batch):
+            with self.assertRaisesRegex(DesktopError, "action_outcome_unknown"):
+                self.call({"action": "click", "revision": revision, "x": 25, "y": 25})
+        self.assertEqual([packet["flags"] for packet in batches[0]], [49155, 49157])
+        self.assertEqual([packet["flags"] for packet in batches[1]], [4])
+        self.assertEqual(self.native.held, set())
 
     def test_click_rejects_coordinates_outside_the_observed_desktop(self):
         _, revision = self.observe()

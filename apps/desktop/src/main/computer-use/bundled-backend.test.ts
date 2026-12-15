@@ -3,6 +3,7 @@
 import type { McpToolCallResult } from "@vetta/runtime-mcp";
 import type { StdioMcpClient } from "@vetta/runtime-node/mcp";
 import { describe, expect, it, vi } from "vitest";
+import contract from "../../shared/computer-use-backend.json";
 import { BundledComputerBackend, readBackendResult } from "./bundled-backend.js";
 
 const result = (value: unknown): McpToolCallResult => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
@@ -10,7 +11,7 @@ function fixture() {
 	const client = {
 		initialize: vi.fn(async () => ({
 			protocolVersion: "2024-11-05",
-			serverInfo: { name: "vetta-computer-use", version: "1.0.0" },
+			serverInfo: { name: "vetta-computer-use", version: `${contract.protocol}.0.0` },
 		})),
 		callTool: vi.fn<StdioMcpClient["callTool"]>(async () => result({ ok: true, text: "ok" })),
 		close: vi.fn(async () => {}),

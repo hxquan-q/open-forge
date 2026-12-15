@@ -12,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import server
 from test_executor import FakeWindows, NativeFixture
+from test_uia_snapshot import FakeUia, Node
 from test_windows import native_fixture
 
 
@@ -60,6 +61,75 @@ class BlockingNative(NativeFixture):
 
 
 class ServerProtocolTests(unittest.TestCase):
+    def test_native_exception_is_returned_as_data_without_retaining_its_owned_objects(self):
+        dropped = []
+
+        class NativeObject:
+            def __del__(self):
+                dropped.append(threading.get_ident())
+
+        def fail():
+            native_object = NativeObject()
+            try:
+                raise RuntimeError(native_object)
+            except RuntimeError as provider_error:
+                raise server.DesktopError("uia_unavailable") from provider_error
+
+        owner = threading.get_ident()
+        self.assertEqual(server.run_native(fail), {"ok": False, "code": "uia_unavailable"})
+        self.assertEqual(dropped, [owner])
+
+    def test_stop_waits_for_uia_and_disposes_automation_in_the_worker_thread(self):
+        inputs, output, errors = InputPipe(), ProtocolOutput(), io.StringIO()
+        entered, deliver = threading.Event(), threading.Event()
+        thread_ids = []
+
+        class BlockingUia(FakeUia):
+            def describe(self, node, check):
+                thread_ids.append(threading.get_ident())
+                entered.set()
+                if not deliver.wait(timeout=4):
+                    raise RuntimeError("Fixture UIA call was not released")
+                return super().describe(node, check)
+
+            def close(self):
+                thread_ids.append(threading.get_ident())
+                super().close()
+
+        def factory():
+            thread_ids.append(threading.get_ident())
+            return BlockingUia(Node(1, "Example", "window"))
+
+        def action(request_id, name="computer_action"):
+            inputs.send({"id": request_id, "method": "tools/call", "params": {
+                "name": name, "arguments": {"op": "execute", "input": {"action": "snapshot"}},
+            }})
+
+        def next_result():
+            reply = output.messages.get(timeout=5)
+            return reply["id"], json.loads(reply["result"]["content"][0]["text"])
+
+        with patch.object(server, "Windows", FakeWindows), patch("sys.stdin", inputs), patch("sys.stdout", output), patch("sys.stderr", errors):
+            thread = threading.Thread(target=server.serve, args=(Path("unused-fixture-cache"), None, factory))
+            thread.start()
+            try:
+                action(1)
+                self.assertTrue(entered.wait(timeout=5))
+                action(2, "stop")
+                action(3)
+                self.assertEqual(next_result(), (3, {"ok": False, "code": "busy"}))
+                deliver.set()
+                responses = dict([next_result(), next_result()])
+                self.assertEqual(responses[1], {"ok": False, "code": "cancelled"})
+                self.assertEqual(responses[2], {"ok": True})
+            finally:
+                deliver.set()
+                inputs.queue.put(None)
+                thread.join(timeout=5)
+                self.assertFalse(thread.is_alive())
+        self.assertEqual(len(thread_ids), 3)
+        self.assertEqual(len(set(thread_ids)), 1)
+
     def test_protocol_workflow_reports_fresh_foreground_and_ime_after_observe_and_input(self):
         from PIL import Image
         inputs, output, errors = InputPipe(), ProtocolOutput(), io.StringIO()

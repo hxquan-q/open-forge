@@ -198,17 +198,28 @@ export class BundledComputerBackend implements ComputerBackend {
 					timeout: 30_000,
 					config: {
 						command: join(this.options.root, "runtime", "pythonw.exe"),
-						args: ["-I", "-B", join(this.options.root, "worker", "server.py"), "--cache", this.options.cache],
+						args: [
+							"-I",
+							"-B",
+							join(this.options.root, "worker", "server.py"),
+							"--cache",
+							this.options.cache,
+							"--host-pid",
+							String(process.pid),
+						],
 						cwd: this.options.cache,
 					},
 				});
 			try {
 				const initialized = await client.initialize({
 					protocolVersion: "2024-11-05",
-					clientInfo: { name: "vetta-computer-use", version: "1" },
+					clientInfo: { name: "vetta-computer-use", version: String(bundleContract.protocol) },
 					capabilities: {},
 				});
-				if (initialized.serverInfo.name !== "vetta-computer-use" || initialized.serverInfo.version !== "1.0.0")
+				if (
+					initialized.serverInfo.name !== "vetta-computer-use" ||
+					initialized.serverInfo.version !== `${bundleContract.protocol}.0.0`
+				)
 					throw new Error("backend_protocol_failed");
 				this.client = client;
 				return client;

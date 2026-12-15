@@ -26,7 +26,11 @@ class NativeUser:
 
     def IsWindow(self, _): return True
     def IsWindowVisible(self, _): return self.visible
+    def IsIconic(self, _): return False
     def GetForegroundWindow(self): return self.foreground
+    def GetAncestor(self, hwnd, _flag): return hwnd
+    def EnumWindows(self, callback, _): return callback(self.foreground, 0)
+    def GetWindowRect(self, _, value): value._obj.right = 100; value._obj.bottom = 80; return True
     def GetWindowThreadProcessId(self, _, pid): pid._obj.value = 9; return self.thread_id
     def GetWindowTextW(self, _, value, _size): value.value = self.title
     def GetClassNameW(self, _, value, _size): value.value = "Editor"
@@ -70,6 +74,8 @@ class NativeImm:
 def native_fixture():
     windows = Windows.__new__(Windows)
     windows.user, windows.kernel, windows.imm = NativeUser(), NativeKernel(), NativeImm()
+    windows.host_pid = None
+    windows.flush_capture_surface = lambda: None
     return windows
 
 
@@ -162,6 +168,16 @@ class ForegroundStatusTests(unittest.TestCase):
 
 
 class WindowRecoveryTests(unittest.TestCase):
+    def test_live_windows_exclude_the_vetta_process_from_discovery_and_input(self):
+        windows = native_fixture()
+        windows.host_pid = 9
+        self.assertEqual(windows.list_windows(), [])
+        self.assertEqual(windows.screen_windows(), ())
+        with self.assertRaisesRegex(DesktopError, "no_external_window"):
+            windows.observation_target()
+        with self.assertRaisesRegex(DesktopError, "stale_reference"):
+            windows.guard_input_target()
+
     def test_handle_reuse_invalidates_a_legacy_recovery_record(self):
         windows = native_fixture()
         with patch("secrets.randbits", side_effect=[101, 202]):

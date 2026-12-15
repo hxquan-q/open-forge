@@ -1,7 +1,7 @@
 ---
 id: PLAN-0031
 type: plan
-status: in_progress
+status: verifying
 priority: P1
 requirement: REQ-0033
 owner: desktop

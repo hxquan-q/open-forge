@@ -4,17 +4,24 @@ import { Value } from "@sinclair/typebox/value";
 import type { RuntimeToolResult, SessionInputRequest } from "@vetta/runtime-core/kernel";
 import { defineSessionExtensionFunction } from "@vetta/runtime-core/session-extensions";
 
-const ref = () => Type.String({ minLength: 1 });
+export const computerUseRef = Type.String({ minLength: 1, maxLength: 128 });
+export const computerUseElement = { snapshotId: computerUseRef, element: Type.Integer({ minimum: 1, maximum: 256 }) };
+export const computerUsePoint = { revision: computerUseRef, x: Type.Integer(), y: Type.Integer() };
+export const computerUseScrollAmount = Type.Integer({ minimum: -120, maximum: 120 });
+export const computerUseText = Type.String({ maxLength: 16_384 });
 const object = { additionalProperties: false } as const;
 export const ComputerUseInputSchema = Type.Union([
 	Type.Object({ action: Type.Literal("observe") }, object),
-	Type.Object({ action: Type.Literal("click"), revision: ref(), x: Type.Integer(), y: Type.Integer() }, object),
-	Type.Object({ action: Type.Literal("press"), keys: Type.String({ minLength: 1 }) }, object),
-	Type.Object({ action: Type.Literal("type"), text: Type.String() }, object),
-	Type.Object(
-		{ action: Type.Literal("scroll"), revision: ref(), x: Type.Integer(), y: Type.Integer(), amount: Type.Integer() },
-		object,
-	),
+	Type.Object({ action: Type.Literal("snapshot"), window: Type.Optional(computerUseRef) }, object),
+	Type.Object({ action: Type.Literal("list_windows") }, object),
+	Type.Object({ action: Type.Literal("focus_window"), window: computerUseRef }, object),
+	Type.Object({ action: Type.Literal("click"), ...computerUsePoint }, object),
+	Type.Object({ action: Type.Literal("click"), ...computerUseElement }, object),
+	Type.Object({ action: Type.Literal("press"), keys: computerUseRef }, object),
+	Type.Object({ action: Type.Literal("type"), text: computerUseText }, object),
+	Type.Object({ action: Type.Literal("type"), ...computerUseElement, text: computerUseText }, object),
+	Type.Object({ action: Type.Literal("scroll"), ...computerUsePoint, amount: computerUseScrollAmount }, object),
+	Type.Object({ action: Type.Literal("scroll"), ...computerUseElement, amount: computerUseScrollAmount }, object),
 ]);
 export type ComputerUseInput = Static<typeof ComputerUseInputSchema>;
 export function readComputerUseInput(input: unknown): ComputerUseInput {
@@ -41,4 +48,4 @@ export const COMPUTER_USE_FUNCTION = defineSessionExtensionFunction<ComputerUseR
 	"invoke",
 );
 export const COMPUTER_USE_DESCRIPTION =
-	"Operate the full Windows desktop. Observe the desktop first, then use global coordinates and keyboard input to open and operate any application; observe again after changing the screen.";
+	"Operate the Windows desktop using fresh accessibility snapshots, with screenshots as a fallback.";
