@@ -3,12 +3,13 @@ import { Button } from "@shared/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@shared/components/ui/dialog";
 import { Input } from "@shared/components/ui/input";
 import { Textarea } from "@shared/components/ui/textarea";
+import { useId } from "react";
 import type { AllstarProjectConfigLabels } from "../hooks/useAllstarDevHomePageModel";
 import type { AllstarProjectConfigModel } from "../hooks/useAllstarProjectConfig";
 
-const gitFields = ["sshUrl", "httpsUrl", "devMergeBranch", "privateBranch"] as const;
-const environmentFields = ["name", "url", "username", "password"] as const;
-const serverFields = ["name", "os", "host", "username", "password", "distFolder", "sharedFolder"] as const;
+const gitFields = ["sshUrl", "httpsUrl", "devMergeBranch", "privateBranch", "notes"] as const;
+const environmentFields = ["name", "url", "username", "password", "notes"] as const;
+const serverFields = ["name", "os", "host", "username", "password", "notes"] as const;
 
 function ConfigFields<K extends keyof AllstarProjectConfigLabels>({ fields, labels, row, onChange }: {
 	fields: readonly K[];
@@ -17,7 +18,10 @@ function ConfigFields<K extends keyof AllstarProjectConfigLabels>({ fields, labe
 	onChange: (row: Partial<Record<K, string>>) => void;
 }): JSX.Element {
 	return <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2.5">
-		{fields.map((key) => <label key={key} className="grid gap-1 text-xs font-medium">
+		{fields.map((key) => key === "notes" ? <label key={key} className="col-span-full grid gap-1 text-xs font-medium">
+			{labels.sectionNotes}
+			<Textarea value={row[key] ?? ""} onChange={(event) => onChange({ ...row, [key]: event.currentTarget.value })} />
+		</label> : <label key={key} className="grid gap-1 text-xs font-medium">
 			{labels[key]}
 			<Input type={key === "password" ? "password" : "text"} autoComplete={key === "password" ? "new-password" : "off"}
 				value={row[key] ?? ""} onChange={(event) => onChange({ ...row, [key]: event.currentTarget.value })} />
@@ -62,6 +66,7 @@ export function AllstarProjectConfigDialog({ configuration, labels }: {
 	configuration: AllstarProjectConfigModel;
 	labels: AllstarProjectConfigLabels;
 }): JSX.Element {
+	const gitHeadingId = useId();
 	const { config, busy, status, importPreview, exportConfirmation, pending, legacy, dirty, saved, feedback } = configuration;
 	const loaded = status !== "loading" && status !== "load-error";
 	return (
@@ -83,8 +88,8 @@ export function AllstarProjectConfigDialog({ configuration, labels }: {
 							<pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs">{configuration.unreviewed}</pre>
 						</details>}
 						<fieldset disabled={busy || importPreview || exportConfirmation} className="grid min-w-0 gap-4">
-							<section className="grid gap-2.5">
-								<h3 className="text-sm font-medium">{labels.git}</h3>
+							<section aria-labelledby={gitHeadingId} className="grid gap-2.5">
+								<h3 id={gitHeadingId} className="text-sm font-medium">{labels.git}</h3>
 								<ConfigFields fields={gitFields} labels={labels} row={config.git} onChange={(git) => configuration.change({ ...config, git })} />
 							</section>
 							<ConfigRows title={labels.environments} addLabel={labels.addEnvironment} fields={environmentFields} labels={labels}

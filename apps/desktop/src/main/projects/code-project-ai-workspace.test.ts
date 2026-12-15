@@ -154,6 +154,35 @@ describe("ensureCodeProjectAiWorkspace Memory/Journal migration", () => {
 		expect(await readCodeProjectConfig(project, options)).toEqual(preview);
 	});
 
+	it("reads old structured configs without rewriting and saves migrated server notes without losing paths", async () => {
+		const { project, vettaHome } = await fixture();
+		const options = { vettaHome };
+		const { directory } = resolveCodeProjectAiWorkspace(project, options);
+		const json = join(directory, "project-config.json");
+		const markdown = join(directory, "project-config.md");
+		const raw = JSON.stringify({
+			...emptyCodeProjectConfig(),
+			servers: [{ name: "Test", sharedFolder: "/fixture/share", password: "fixture-only" }],
+		});
+		await mkdir(directory, { recursive: true });
+		await writeFile(json, raw);
+		const { config, saved } = await readCodeProjectConfig(project, options);
+		expect(saved).toBe(true);
+		expect(await readFile(json, "utf8")).toBe(raw);
+		const notes = "本机共享文件夹: /fixture/share";
+		expect(config.servers).toEqual([{ name: "Test", notes, password: "fixture-only" }]);
+		expect(await readExportableCodeProjectConfig(project, options)).toEqual({
+			...config,
+			servers: [{ name: "Test", notes }],
+		});
+		await writeCodeProjectConfig(project, config, options);
+		expect(JSON.parse(await readFile(json, "utf8"))).toEqual(config);
+		expect((await readCodeProjectConfig(project, options)).config).toEqual(config);
+		const projection = await readFile(markdown, "utf8");
+		expect(projection).toContain(notes);
+		expect(projection).not.toMatch(/sharedFolder|fixture-only/);
+	});
+
 	it("reports partial saves, exports the last committed version and repairs the projection on retry", async () => {
 		const { project, vettaHome } = await fixture();
 		const options = { vettaHome };

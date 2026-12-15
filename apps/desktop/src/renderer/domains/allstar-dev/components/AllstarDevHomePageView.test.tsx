@@ -393,6 +393,13 @@ describe("AllstarDevHomePageView", () => {
 		}
 		const labels = LABELS.projectConfig;
 		const button = (name: string) => screen.getByRole("button", { name });
+		const row = (section: string, index = 1) => within(screen.getByRole("group", { name: `${section} · ${index}` }));
+		const gitNotes = () => within(screen.getByRole("region", { name: labels.git })).getByRole("textbox", { name: labels.sectionNotes });
+		const rowNotes = (section: string, index = 1) => row(section, index).getByRole("textbox", { name: labels.sectionNotes });
+		const paste = async (input: HTMLElement, value: string) => {
+			await user.click(input);
+			await user.paste(value);
+		};
 		try {
 			render(<Flow />);
 			const open = async (index: number) => {
@@ -400,22 +407,30 @@ describe("AllstarDevHomePageView", () => {
 				return screen.findByRole("textbox", { name: labels.sshUrl });
 			};
 			const git = await open(0);
-			await user.type(git, "git@example.invalid:org/repo.git");
+			await paste(git, "git@example.invalid:org/repo.git");
+			await paste(gitNotes(), "Git notes\nSecond line");
 			await user.click(button(labels.addEnvironment));
 			const environment = screen.getByRole("group", { name: `${labels.environments} · 1` });
-			await user.type(within(environment).getByRole("textbox", { name: labels.url }), "https://test.example.invalid");
+			await paste(within(environment).getByRole("textbox", { name: labels.url }), "https://test.example.invalid");
 			expect(within(environment).getByLabelText(labels.password)).toHaveProperty("type", "password");
+			await paste(rowNotes(labels.environments), "First environment");
 			await user.click(button(labels.addEnvironment));
-			await user.click(within(screen.getByRole("group", { name: `${labels.environments} · 2` })).getByRole("button", { name: labels.removeRow }));
+			await paste(rowNotes(labels.environments, 2), "Second environment");
 			await user.click(button(labels.addServer));
-			await user.type(screen.getByRole("textbox", { name: labels.host }), "server.example.invalid");
+			await paste(screen.getByRole("textbox", { name: labels.host }), "server.example.invalid");
+			await paste(rowNotes(labels.servers), "First server");
 			await user.click(button(labels.addServer));
-			await user.click(within(screen.getByRole("group", { name: `${labels.servers} · 2` })).getByRole("button", { name: labels.removeRow }));
+			await user.click(row(labels.servers, 2).getByRole("button", { name: labels.removeRow }));
 			await user.click(button(labels.save));
 			await screen.findByText(labels.saved);
 			await user.click(button(labels.cancel));
 			expect(await open(0)).toHaveProperty("value", "git@example.invalid:org/repo.git");
 			expect(screen.getByRole("textbox", { name: labels.host })).toHaveProperty("value", "server.example.invalid");
+			expect(gitNotes()).toHaveProperty("value", "Git notes\nSecond line");
+			expect(rowNotes(labels.environments)).toHaveProperty("value", "First environment");
+			expect(rowNotes(labels.environments, 2)).toHaveProperty("value", "Second environment");
+			expect(rowNotes(labels.servers)).toHaveProperty("value", "First server");
+			expect(row(labels.servers).queryByRole("textbox", { name: /前端资源目录|本机共享文件夹/ })).toBeNull();
 			fireEvent.change(screen.getByRole("textbox", { name: labels.notes }), { target: { value: "unsaved" } });
 			await user.click(button(labels.exportFile));
 			expect(api.exportCodeConfig).not.toHaveBeenCalled();

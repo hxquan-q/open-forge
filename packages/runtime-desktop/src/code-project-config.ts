@@ -1,7 +1,8 @@
 // Copyright The Open Forge contributors.
-const gitKeys = ["sshUrl", "httpsUrl", "devMergeBranch", "privateBranch"] as const;
-const environmentKeys = ["name", "url", "username", "password"] as const;
-const serverKeys = ["name", "os", "host", "username", "password", "distFolder", "sharedFolder"] as const;
+const gitKeys = ["sshUrl", "httpsUrl", "devMergeBranch", "privateBranch", "notes"] as const;
+const environmentKeys = ["name", "url", "username", "password", "notes"] as const;
+const serverKeys = ["name", "os", "host", "username", "password", "notes"] as const;
+const compatibleServerKeys = [...serverKeys, "distFolder", "sharedFolder"] as const;
 
 type Fields<K extends readonly string[]> = Partial<Record<K[number], string>>;
 export type CodeProjectConfig = {
@@ -45,6 +46,20 @@ function fields<K extends string>(value: unknown, keys: readonly K[]): Partial<R
 	return result;
 }
 
+function normalizeServer({
+	distFolder,
+	sharedFolder,
+	...server
+}: Fields<typeof compatibleServerKeys>): Fields<typeof serverKeys> {
+	// Keep the former field labels as part of the migrated user data.
+	const directories = [
+		distFolder?.trim() ? `前端资源目录: ${distFolder}` : undefined,
+		sharedFolder?.trim() ? `本机共享文件夹: ${sharedFolder}` : undefined,
+	].filter(Boolean);
+	if (directories.length) server.notes = [server.notes, directories.join("\n")].filter(Boolean).join("\n\n");
+	return server;
+}
+
 export function validateCodeProjectConfig(value: unknown): CodeProjectConfig {
 	if (!object(value) || !("version" in value)) throw new CodeProjectConfigError("invalid");
 	if (value.version !== 1) throw new CodeProjectConfigError("version");
@@ -59,7 +74,7 @@ export function validateCodeProjectConfig(value: unknown): CodeProjectConfig {
 		version: 1,
 		git: fields(value.git, gitKeys),
 		environments: value.environments.map((row: unknown) => fields(row, environmentKeys)),
-		servers: value.servers.map((row: unknown) => fields(row, serverKeys)),
+		servers: value.servers.map((row: unknown) => normalizeServer(fields(row, compatibleServerKeys))),
 		notes: value.notes,
 	};
 }
@@ -128,14 +143,15 @@ function legacyConfig(value: unknown[]): CodeProjectConfigPreview {
 				...copyLegacyFields(row, environmentKeys, { url: "address", username: "account" }),
 			});
 		} else if (section === "test server" || section === "production server") {
+			const server = copyLegacyFields(row, compatibleServerKeys, {
+				os: "type",
+				host: "ip",
+				username: "account",
+				sharedFolder: "theLocalSharedFolder",
+			});
 			config.servers.push({
 				name,
-				...copyLegacyFields(row, serverKeys, {
-					os: "type",
-					host: "ip",
-					username: "account",
-					sharedFolder: "theLocalSharedFolder",
-				}),
+				...normalizeServer(server),
 			});
 		} else {
 			leftovers.push(entry);
@@ -207,6 +223,7 @@ export function renderCodeProjectConfigMarkdown(config: CodeProjectConfig): stri
 				address: [git.sshUrl, git.httpsUrl].filter(Boolean),
 				devMergeBranch: git.devMergeBranch,
 				privateBranch: git.privateBranch,
+				notes: git.notes,
 			},
 		]);
 	}
@@ -220,11 +237,10 @@ export function renderCodeProjectConfigMarkdown(config: CodeProjectConfig): stri
 		"测试服务器",
 		servers
 			.filter((row) => Object.values(row).some(Boolean))
-			.map(({ os, host, sharedFolder, ...row }) => ({
+			.map(({ os, host, ...row }) => ({
 				...row,
 				type: os,
 				ip: host,
-				theLocalSharedFolder: sharedFolder,
 			})),
 	);
 	if (notes.trim()) sections.push(`## 其他\n\n${notes}`);
