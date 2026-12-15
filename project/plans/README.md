@@ -56,3 +56,8 @@ Task 状态以各 Task frontmatter 为准；精选执行焦点见 [`tasks/README
 - 需要写 ADR 的不可逆决策。
 
 当前详细计划保留在 `exprot/` 作为研究来源；新的主动计划应直接写入本目录。
+@@
+ | ID | 名称 | 状态 | 依据 |
+ |---|---|---|---|
+ | `PLAN-0034` | Code 项目可视化配置与 JSON 导入导出 | ready | [REQ-0036](../requirements/REQ-0036-code-project-visual-config.md)、[方案](PLAN-0034-code-project-visual-config.md)；JSON 事实源 + md 投影 + 种子迁移；ADR-0163 待写；未实施 |
+ | `PLAN-0033` | AIMES 表单演示团队 | verifying | [方案](PLAN-0033-aimes-form-demo-team.md)、[TASK-0622](../tasks/TASK-0622-aimes-form-demo-team.md)；待 Code 会话及 AIMES 菜单实机验收 |

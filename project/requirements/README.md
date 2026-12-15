@@ -52,3 +52,8 @@ updated: YYYY-MM-DD
 ```
 
 正文必须包含：问题、用户结果、范围、不做什么、Given/When/Then、必须保持的不变量、验收标准和风险。
+@@
+ | ID | 名称 | 状态 | 现有证据 |
+ |---|---|---|---|
+ | `REQ-0036` | Code 项目可视化配置与 JSON 导入导出 | ready | [需求](REQ-0036-code-project-visual-config.md)、[PLAN-0034](../plans/PLAN-0034-code-project-visual-config.md)；2026-12-15 用户确认 schema 与四口径（可重复列表 / 单仓库双地址 / 数据库并入「其他」/ 允许密码），未实施 |
+ | `REQ-0035` | AIMES 表单演示团队 | ready | [需求](REQ-0035-aimes-form-demo-team.md)、[TASK-0622](../tasks/TASK-0622-aimes-form-demo-team.md)；轻量 mock 表单，默认接入 AIMES 菜单，保留正式 eform |
