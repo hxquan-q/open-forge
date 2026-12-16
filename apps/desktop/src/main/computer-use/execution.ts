@@ -7,6 +7,7 @@ import {
 	readComputerUseInput,
 } from "@vetta/coding-agent/function-extensions";
 import type { RuntimeToolResult } from "@vetta/runtime-core/kernel";
+import { mainT } from "../i18n/index.js";
 import type { ComputerBackend, ComputerDisplay, ComputerDisplayYield } from "./contracts.js";
 
 export type TurnOwner = Pick<ComputerUseRequest, "sessionId" | "turnId">;
@@ -25,6 +26,7 @@ export interface ComputerUseFailureOptions {
 	readonly guidance?: string;
 	readonly actionSent?: ComputerUseActionSent;
 	readonly progress?: ComputerUseProgress;
+	readonly action?: Input["action"];
 }
 type Input = ComputerUseRequest["input"];
 const inputYieldMs = 30_000;
@@ -35,6 +37,7 @@ const readOnly = (input: Input) =>
 	input.action === "observe" || input.action === "snapshot" || input.action === "list_windows";
 const NO_SEND_CODES = new Set([
 	"screenshot_expired",
+	"point_blocked_by_vetta",
 	"stale_reference",
 	"stale_target",
 	"uia_pattern_unavailable",
@@ -111,7 +114,16 @@ const recoveryHints: Readonly<Record<string, string>> = {
 };
 
 export function computerUseFailure(code: string, options: ComputerUseFailureOptions = {}): RuntimeToolResult {
-	const guidance = options.guidance ?? (Object.hasOwn(recoveryHints, code) ? recoveryHints[code] : undefined);
+	const guidance =
+		options.guidance ??
+		(code === "point_blocked_by_vetta"
+			? mainT(options.action === "click" ? "computerUse.clickBlockedByVetta" : "computerUse.pointBlockedByVetta", {
+					// Keep the agent-facing receipt wording consistent across Desktop brand profiles.
+					postProcess: [],
+				})
+			: Object.hasOwn(recoveryHints, code)
+				? recoveryHints[code]
+				: undefined);
 	const actionSent = options.actionSent ?? (code === "action_outcome_unknown" ? "unknown" : "no");
 	const progress = options.progress;
 	return {
@@ -152,7 +164,7 @@ export class ComputerUseExecution {
 
 	constructor(
 		private readonly backend: ComputerBackend,
-		private readonly display: Pick<ComputerDisplay, "exclude" | "yield">,
+		private readonly display: ComputerDisplay,
 		private readonly report?: (event: DesktopStatusEvent) => void,
 		private readonly prepareStatus?: (owner: TurnOwner) => Promise<boolean>,
 		private readonly onRecall?: (owner: TurnOwner) => void,
@@ -311,7 +323,6 @@ export class ComputerUseExecution {
 	}
 
 	private async perform(input: Input, signal: AbortSignal): Promise<RuntimeToolResult> {
-		let restore: (() => void) | undefined;
 		let dispatched = false;
 		const keyboard = input.action === "press" || (input.action === "type" && !("element" in input));
 		const target = "target" in input ? input.target : undefined;
@@ -353,16 +364,13 @@ export class ComputerUseExecution {
 				if (!prepared.ok) {
 					const code = prepared.code ?? "backend_failed";
 					if (this.inputYield) this.halt(code);
-					return computerUseFailure(code, { actionSent: "no" });
+					return computerUseFailure(code, { actionSent: "no", action: input.action });
 				}
 				if (prepared.needsYield === undefined) throw new Error("backend_protocol_failed");
 				if (keyboard) {
 					if (!target) return computerUseFailure("no_safe_keyboard_target", { actionSent: "no" });
 					if (!this.inputYield) this.startYield(target);
 				}
-			} else if (input.action === "observe") {
-				restore = this.display.exclude();
-				if (!restore) return computerUseFailure("capture_unavailable", { actionSent: "no" });
 			}
 			signal.throwIfAborted();
 			dispatched = !query;
@@ -382,6 +390,7 @@ export class ComputerUseExecution {
 				if (this.inputYield) this.halt(code);
 				return computerUseFailure(code, {
 					actionSent,
+					action: input.action,
 					...(result.progress ? { progress: result.progress } : {}),
 				});
 			}
@@ -423,11 +432,6 @@ export class ComputerUseExecution {
 			});
 		} finally {
 			if (this.halted) this.closeInputYield();
-			try {
-				restore?.();
-			} catch {
-				this.unsafe = true;
-			}
 		}
 	}
 }

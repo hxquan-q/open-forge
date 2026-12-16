@@ -1,11 +1,10 @@
 // Copyright The Open Forge contributors.
 
-import { release } from "node:os";
 import { join } from "node:path";
 import { getVettaHomePath } from "@vetta/action-rpc";
 import type { ComputerUseRequest, ComputerUseScopeRequest } from "@vetta/coding-agent/function-extensions";
 import type { RuntimePromptOptions } from "@vetta/runtime-core";
-import { app, BrowserWindow } from "electron";
+import { app } from "electron";
 import type { ComputerUseAvailability, ComputerUseSessionChoice } from "../../shared/computer-use.js";
 import { stopDesktopSession } from "../agent-runtime/stop-session.js";
 import { getApplicationCacheService } from "../cache/application-cache-service.js";
@@ -14,7 +13,7 @@ import { getMainWindow } from "../window-manager.js";
 import { resolveComputerUseBackendRoot } from "./backend-root.js";
 import { BundledComputerBackend, verifyBackendResources } from "./bundled-backend.js";
 import { describeComputerUseInvocation } from "./diagnostics.js";
-import { ComputerWindowDisplay, captureExclusionSupported } from "./display.js";
+import { ComputerWindowDisplay } from "./display.js";
 import { ComputerUseExecution, computerUseFailure, type TurnOwner } from "./execution.js";
 import { createHiddenWindowLedger, restoreLegacyComputerWindows } from "./hidden-window-ledger.js";
 import { ComputerUseSessionAuthority } from "./session-authority.js";
@@ -30,7 +29,7 @@ let availability: Promise<ComputerUseAvailability> | undefined;
 let recovery: Promise<void> | undefined;
 let closing = false;
 const stoppingTurns = new Map<string, Set<string>>();
-const statusWindow = new ComputerStatusWindow(stopAndTakeOver, () => captureExclusionSupported(release()));
+const statusWindow = new ComputerStatusWindow(stopAndTakeOver);
 
 function stopAndTakeOver(owner: TurnOwner): void {
 	execution?.stop(owner, () => {
@@ -79,11 +78,7 @@ function getBackend(): BundledComputerBackend {
 function getExecution(): ComputerUseExecution {
 	execution ??= new ComputerUseExecution(
 		getBackend(),
-		new ComputerWindowDisplay({
-			main: getMainWindow,
-			all: () => BrowserWindow.getAllWindows().filter((window) => window !== statusWindow.surface),
-			canExclude: () => captureExclusionSupported(release()),
-		}),
+		new ComputerWindowDisplay(getMainWindow),
 		(event) => {
 			if (!closing) statusWindow.update(event);
 		},

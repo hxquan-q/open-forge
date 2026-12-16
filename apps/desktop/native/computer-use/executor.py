@@ -188,10 +188,8 @@ class Executor:
                 point = start
             else:
                 _, point = self.screenshot_point(value, self.shot)
-            try:
-                return {"ok": True, "needsYield": self.windows.pointer_needs_yield(point)}
-            except DesktopError as error:
-                raise DesktopError("screenshot_expired") from error
+            self.guard_screenshot_point(point)
+            return {"ok": True, "needsYield": False}
 
         if op == "restore":
             self.invalidate_visual_refs()
@@ -348,6 +346,14 @@ class Executor:
         end = self.map_point(shot, value["toX"], value["toY"])
         return bounds, start, end
 
+    def guard_screenshot_point(self, point):
+        try:
+            self.windows.guard_input_target(point)
+        except DesktopError as error:
+            if str(error) == "point_blocked_by_vetta":
+                raise
+            raise DesktopError("screenshot_expired") from error
+
     def keyboard_observation(self, observed_id=None):
         try:
             focus = self.windows.keyboard_focus(create=True)
@@ -437,18 +443,12 @@ class Executor:
         if action == "drag":
             bounds, start, end = self.drag_points(value, shot)
             self.check_cancelled(cancelled)
-            try:
-                self.windows.guard_input_target(start)
-            except DesktopError as error:
-                raise DesktopError("screenshot_expired") from error
+            self.guard_screenshot_point(start)
             self.drag_action(value, bounds, start, end, cancelled)
             return
         bounds, (x, y) = self.screenshot_point(value, shot)
         self.check_cancelled(cancelled)
-        try:
-            self.windows.guard_input_target((x, y))
-        except DesktopError as error:
-            raise DesktopError("screenshot_expired") from error
+        self.guard_screenshot_point((x, y))
         self.pointer_action(value, bounds, x, y)
 
     def pointer_action(self, value, bounds, x, y):

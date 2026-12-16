@@ -262,20 +262,13 @@ class Windows:
 
     def guard_input_target(self, point=None):
         hwnd = self.user.GetForegroundWindow() if point is None else self.user.WindowFromPoint(W.POINT(*point))
-        if not hwnd or self.needs_pointer_yield(hwnd):
-            raise DesktopError("stale_reference")
-
-    def pointer_needs_yield(self, point):
-        hwnd = self.user.WindowFromPoint(W.POINT(*point))
         if not hwnd:
             raise DesktopError("stale_reference")
-        return self.needs_pointer_yield(hwnd)
-
-    def needs_pointer_yield(self, hwnd):
         root = self.user.GetAncestor(hwnd, 2)
-        return self.belongs_to_host(hwnd) or self.belongs_to_host(root) or (
-            self.belongs_to_host(self.user.GetForegroundWindow()) and self.window_class(root or hwnd) in TASKBAR_CLASSES
-        )
+        if self.belongs_to_host(hwnd) or self.belongs_to_host(root):
+            raise DesktopError("point_blocked_by_vetta" if point is not None else "stale_reference")
+        if self.belongs_to_host(self.user.GetForegroundWindow()) and self.window_class(root or hwnd) in TASKBAR_CLASSES:
+            raise DesktopError("stale_reference")
 
     def keyboard_focus(self, create):
         hwnd = self.user.GetForegroundWindow()
@@ -299,6 +292,8 @@ class Windows:
             raise DesktopError("no_safe_keyboard_target") from error
 
     def screen_windows(self):
+        # This is the external-target freshness fingerprint, not a capture filter.
+        # A Vetta overlay is checked by the live hit test, including if it moves after capture.
         surface = []
         visited = 0
 
@@ -314,11 +309,6 @@ class Windows:
 
         self.user.EnumWindows(collect, 0)
         return tuple(surface)
-
-    @staticmethod
-    def flush_capture_surface():
-        # Finish the composition update requested by the host's capture exclusion.
-        C.WinDLL("dwmapi").DwmFlush()
 
     def restore(self, target):
         actual = self.validate(target)
@@ -339,8 +329,7 @@ class Windows:
         from PIL import ImageGrab
         left, top, right, bottom = self.desktop_bounds()
         try:
-            self.flush_capture_surface()
-            image = ImageGrab.grab(all_screens=True).convert("RGB")
+            image = ImageGrab.grab(all_screens=True, include_layered_windows=True).convert("RGB")
         except OSError as error:
             raise DesktopError("capture_unavailable") from error
         if image.size != (right - left, bottom - top) or self.desktop_bounds() != (left, top, right, bottom):

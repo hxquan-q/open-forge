@@ -35,6 +35,10 @@
 		"stop": "Stop and take over",
 		"returnToChat": "Return to chat"
 	},
+	"computerUse": {
+		"clickBlockedByVetta": "A Vetta window covers this point. No click was sent.",
+		"pointBlockedByVetta": "A Vetta window covers this point. No input was sent."
+	},
 	"tray": {
 		"showWindow": "Show Window",
 		"hideWindow": "Hide Window",

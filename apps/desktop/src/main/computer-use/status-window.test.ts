@@ -67,13 +67,10 @@ vi.mock("electron", () => ({
 vi.mock("../i18n/index.js", () => ({ mainT: (key: string) => key }));
 vi.mock("../logger.js", () => ({ getAppLogger: () => ({ warn: () => {} }) }));
 
-it("shows without activation and rejects a delayed Stop or dismissal from the preceding owner", async () => {
+it("shows without activation or capture exclusion and rejects a delayed Stop or dismissal from the preceding owner", async () => {
 	vi.useFakeTimers();
 	const cancelled: TurnOwner[] = [];
-	const overlay = new ComputerStatusWindow(
-		(owner) => cancelled.push(owner),
-		() => true,
-	);
+	const overlay = new ComputerStatusWindow((owner) => cancelled.push(owner));
 	const first = { sessionId: "session", turnId: "first" };
 	const second = { sessionId: "session", turnId: "second" };
 	try {
@@ -82,7 +79,7 @@ it("shows without activation and rejects a delayed Stop or dismissal from the pr
 		const win = windowBoundary.current;
 		expect(win.options).toMatchObject({ focusable: false, show: false });
 		expect(win.visible).toBe(true);
-		expect(win.protected).toBe(true);
+		expect(win.protected).toBe(false);
 		expect(win.view).toMatchObject({ label: "computerStatus.operating", canStop: true });
 		const old = win.view?.version;
 		overlay.update({ owner: first, status: "released" });
@@ -105,10 +102,7 @@ it("keeps the ended notice visible until the owner-bound Return to chat action",
 	vi.useFakeTimers();
 	const returned: TurnOwner[] = [];
 	const stopped: TurnOwner[] = [];
-	const overlay = new ComputerStatusWindow(
-		(owner) => stopped.push(owner),
-		() => true,
-	);
+	const overlay = new ComputerStatusWindow((owner) => stopped.push(owner));
 	const old = { sessionId: "session", turnId: "old" };
 	const owner = { sessionId: "session", turnId: "owner" };
 	try {
@@ -148,12 +142,9 @@ it("routes a floating-bar click through the executor and keeps input blocked unt
 	const inputEntered = deferred<void>();
 	const dispatched: ComputerBackendCommand[] = [];
 	const cancelled: TurnOwner[] = [];
-	const surface = new ComputerStatusWindow(
-		(owner) => {
-			execution.stop(owner, () => cancelled.push(owner));
-		},
-		() => true,
-	);
+	const surface = new ComputerStatusWindow((owner) => {
+		execution.stop(owner, () => cancelled.push(owner));
+	});
 	const execution = new ComputerUseExecution(
 		{
 			async invoke(command, signal) {
@@ -168,7 +159,6 @@ it("routes a floating-bar click through the executor and keeps input blocked unt
 			dispose: async () => {},
 		},
 		{
-			exclude: () => undefined,
 			yield: () => {
 				expect(windowBoundary.current.visible).toBe(true);
 				expect(windowBoundary.current.view?.canStop).toBe(true);

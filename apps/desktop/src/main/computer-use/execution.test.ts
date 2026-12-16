@@ -3,8 +3,11 @@
 import type { ComputerUseRequest } from "@vetta/coding-agent/function-extensions";
 import { describe, expect, it, vi } from "vitest";
 import { deferred } from "../../test/deferred.js";
+import { initAppLanguage } from "../i18n/index.js";
 import type { ComputerBackend, ComputerBackendResult } from "./contracts.js";
 import { ComputerUseExecution, computerUseFailure, type DesktopStatusEvent } from "./execution.js";
+
+vi.mock("../config/desktop-config-store.js", () => ({ readConfigSync: () => ({ language: "zh" }) }));
 
 const first = {
 	sessionId: "first",
@@ -30,7 +33,6 @@ function fixture(backend: Partial<ComputerBackend> = {}, prepareStatus?: () => P
 			...backend,
 		},
 		{
-			exclude: () => () => {},
 			yield: () => {
 				visible = false;
 				return {
@@ -87,6 +89,34 @@ describe("shared computer desktop execution", () => {
 			expect(typeof payload.guidance).toBe("string");
 		}
 		expect(calls).toEqual([]);
+		await execution.endTurn(first);
+	});
+	it.each(["prepare_input", "execute"] as const)("reports a blocked click as not sent at %s", async (blockedAt) => {
+		initAppLanguage();
+		const dispatches: string[] = [];
+		const { execution } = fixture({
+			async invoke(command) {
+				dispatches.push(command.op);
+				return command.op === blockedAt
+					? { ok: false, code: "point_blocked_by_vetta" }
+					: { ok: true, needsYield: false };
+			},
+		});
+		const result = await execution.execute(
+			{ ...first, input: { action: "click", revision: "current", x: 5, y: 10 } },
+			new AbortController().signal,
+		);
+		expect(result).toMatchObject({ isError: true, details: { code: "point_blocked_by_vetta", actionSent: "no" } });
+		expect(result.content).toContainEqual({
+			type: "text",
+			text: JSON.stringify({
+				ok: false,
+				code: "point_blocked_by_vetta",
+				actionSent: "no",
+				guidance: "落点被 Vetta 窗口遮挡，未发送点击",
+			}),
+		});
+		expect(dispatches).toEqual(blockedAt === "prepare_input" ? ["prepare_input"] : ["prepare_input", "execute"]);
 		await execution.endTurn(first);
 	});
 
@@ -236,7 +266,6 @@ describe("shared computer desktop execution", () => {
 				async dispose() {},
 			},
 			{
-				exclude: () => () => {},
 				yield: () => {
 					phases.push("yield");
 					return {

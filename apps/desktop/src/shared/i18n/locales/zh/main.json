@@ -35,6 +35,10 @@
 		"stop": "停止并接管",
 		"returnToChat": "返回聊天"
 	},
+	"computerUse": {
+		"clickBlockedByVetta": "落点被 Vetta 窗口遮挡，未发送点击",
+		"pointBlockedByVetta": "落点被 Vetta 窗口遮挡，未发送输入"
+	},
 	"tray": {
 		"showWindow": "显示窗口",
 		"hideWindow": "隐藏窗口",

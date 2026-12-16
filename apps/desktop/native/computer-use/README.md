@@ -17,8 +17,9 @@ selection without importing the source. It checks the original hashes and omits 
 launch, arbitrary code, focus/physical fallback helpers, memory, skill loading and template APIs.
 Update the reviewed snapshot and lock deliberately before regenerating; do not hand-edit generated
 primitive files. Product behavior belongs in `executor.py`, `windows.py` and `server.py`. The worker
-captures the virtual desktop and supports explicit shell surfaces. Protocol 3 preflights physical input
-before the host minimizes Vetta; the worker revalidates screen references and actual foreground focus before dispatch.
+captures the virtual desktop as composed by Windows, including visible Vetta windows, and supports explicit shell
+surfaces. After the host yields the main window once per turn, physical input is preflighted and revalidated at
+dispatch; a point hitting Vetta is rejected separately from an expired screenshot.
 
 Runtime mutable COM-generated code goes only into the host-provided application cache, not the
 installed resources, system Python or a WinHands user directory. The backend starts with `-I -B`,
@@ -33,7 +34,7 @@ Every successful observe/click/press/type/scroll result includes read-only foreg
 Foreground now: hwnd=123 title="Document" exe="C:/editor.exe"; IME=open (foreground default IME).
 ```
 
-The foreground is sampled after the input or screenshot, before Desktop restores Vetta's display;
+The foreground is sampled after the input or screenshot, while Vetta's turn-level yield is still active;
 it is context, not proof of which window received earlier keystrokes or that the goal succeeded.
 A separate keyboard target is issued by observations and binds one external foreground window and
 its focused HWND. Coordinates belong to one inline screenshot; a native double click sends both click

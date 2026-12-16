@@ -76,7 +76,6 @@ def native_fixture():
     windows = Windows.__new__(Windows)
     windows.user, windows.kernel, windows.imm = NativeUser(), NativeKernel(), NativeImm()
     windows.host_pid = None
-    windows.flush_capture_surface = lambda: None
     return windows
 
 
@@ -169,7 +168,7 @@ class ForegroundStatusTests(unittest.TestCase):
 
 
 class WindowRecoveryTests(unittest.TestCase):
-    def test_live_windows_exclude_the_vetta_process_from_discovery_and_input(self):
+    def test_vetta_is_not_discoverable_or_an_input_target(self):
         windows = native_fixture()
         windows.host_pid = 9
         self.assertEqual(windows.list_windows(), [])
@@ -207,7 +206,7 @@ class WindowRecoveryTests(unittest.TestCase):
         windows = native_fixture()
         with patch("PIL.ImageGrab.grab", return_value=Image.new("RGB", (100, 80), (12, 34, 56))) as grab:
             image, bounds, size = windows.desktop_screenshot()
-        grab.assert_called_once_with(all_screens=True)
+        grab.assert_called_once_with(all_screens=True, include_layered_windows=True)
         self.assertEqual(bounds, (-10, 5, 90, 85))
         self.assertEqual(size, (100, 80))
         self.assertTrue(image.startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10])))

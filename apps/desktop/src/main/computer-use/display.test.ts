@@ -3,17 +3,16 @@ import { EventEmitter } from "node:events";
 import type { ComputerUseRequest } from "@vetta/coding-agent/function-extensions";
 import type { BrowserWindow } from "electron";
 import { describe, expect, it } from "vitest";
-import { ComputerWindowDisplay, captureExclusionSupported } from "./display.js";
+import { ComputerWindowDisplay } from "./display.js";
 import { ComputerUseExecution, computerUseFailure } from "./execution.js";
 
 function windowFixture(minimizeWorks = true) {
 	let visible = true;
 	let minimized = false;
 	let protection = false;
-	let destroyed = false;
 	const actions: string[] = [];
 	const value = Object.assign(new EventEmitter(), {
-		isDestroyed: () => destroyed,
+		isDestroyed: () => false,
 		isVisible: () => visible,
 		isMinimized: () => minimized,
 		hide: () => {
@@ -35,10 +34,8 @@ function windowFixture(minimizeWorks = true) {
 			minimized = false;
 		},
 		setContentProtection: (next: boolean) => {
+			actions.push(`setContentProtection(${next})`);
 			protection = next;
-		},
-		destroy: () => {
-			destroyed = true;
 		},
 	});
 	return {
@@ -56,14 +53,10 @@ function windowFixture(minimizeWorks = true) {
 	};
 }
 
-function fixture(exclusion = true) {
+function fixture() {
 	const main = windowFixture();
 	const other = windowFixture();
-	const display = new ComputerWindowDisplay({
-		main: () => main.window,
-		all: () => [main.window, other.window],
-		canExclude: () => exclusion,
-	});
+	const display = new ComputerWindowDisplay(() => main.window);
 	return { main, other, display };
 }
 
@@ -126,11 +119,7 @@ describe("computer use display", () => {
 	});
 	it("does not start an observation if Windows cannot minimize the visible main window", async () => {
 		const main = windowFixture(false);
-		const display = new ComputerWindowDisplay({
-			main: () => main.window,
-			all: () => [main.window],
-			canExclude: () => true,
-		});
+		const display = new ComputerWindowDisplay(() => main.window);
 		const entered: string[] = [];
 		const execution = new ComputerUseExecution(
 			{
@@ -165,29 +154,49 @@ describe("computer use display", () => {
 		display.yield(() => {}).release("restore");
 		expect(main.actions).toEqual(["minimize"]);
 	});
-	it("excludes every live Vetta surface without hiding it and returns protection to normal", () => {
-		const { main, other, display } = fixture();
-		const restore = display.exclude();
-		if (!restore) throw new Error("Capture exclusion should be available");
-		expect(main.visible()).toBe(true);
-		expect(other.visible()).toBe(true);
-		expect(main.protection()).toBe(true);
-		expect(other.protection()).toBe(true);
-		other.window.destroy();
-		expect(() => restore()).not.toThrow();
-		expect(main.protection()).toBe(false);
-	});
-	it("does not minimize anything when capture exclusion is unavailable", () => {
-		const { main, other, display } = fixture(false);
-		expect(display.exclude()).toBeUndefined();
-		expect(main.actions).toEqual([]);
-		expect(other.actions).toEqual([]);
-	});
-	it("treats the capture exclusion floor as Windows 10 build 19041", () => {
-		expect(captureExclusionSupported("10.0.26200")).toBe(true);
-		expect(captureExclusionSupported("10.0.19041")).toBe(true);
-		expect(captureExclusionSupported("10.0.19040")).toBe(false);
-		expect(captureExclusionSupported("6.1.7601")).toBe(false);
-		expect(captureExclusionSupported("unexpected")).toBe(false);
+	it("passes the visible desktop through repeat observations, click, and typing without changing window display state", async () => {
+		const { display, main, other } = fixture();
+		const steps: string[] = [];
+		const image = { data: "dmlzaWJsZS13aW5kb3c=", mimeType: "image/png" } as const;
+		const execution = new ComputerUseExecution(
+			{
+				async invoke(command) {
+					if (command.op === "prepare_input") return { ok: true, needsYield: command.input.action === "type" };
+					if (command.op !== "execute") throw new Error("Unexpected backend command");
+					steps.push(command.input.action);
+					if (command.input.action === "observe") {
+						return { ok: true, ...(other.visible() && !other.protection() ? { image } : {}) };
+					}
+					return { ok: true };
+				},
+				async interrupt() {},
+				async dispose() {},
+			},
+			display,
+			undefined,
+			async () => {
+				expect(main.minimized()).toBe(false);
+				steps.push("show status");
+				return true;
+			},
+		);
+		const turn = { sessionId: "one", turnId: "turn", scope: "scope" };
+		const signal = new AbortController().signal;
+		const action = (input: ComputerUseRequest["input"]) => execution.execute({ ...turn, input }, signal);
+		try {
+			expect((await action({ action: "observe" })).content).toContainEqual({ type: "image", ...image });
+			expect((await action({ action: "click", revision: "r", x: 5, y: 10 })).details).toMatchObject({
+				actionSent: "yes",
+			});
+			expect((await action({ action: "observe" })).content).toContainEqual({ type: "image", ...image });
+			expect((await action({ action: "type", target: "focused", text: "example" })).details).toMatchObject({
+				actionSent: "yes",
+			});
+			expect(steps).toEqual(["show status", "observe", "click", "observe", "type"]);
+			expect(main.actions).toEqual(["minimize"]);
+			expect(other.actions).toEqual([]);
+		} finally {
+			await execution.endTurn(turn);
+		}
 	});
 });

@@ -28,8 +28,6 @@ export interface HiddenWindowLedger {
 export interface ComputerDisplay {
 	/** Minimizes the visible main window and notifies the owner on user recall. */
 	yield(onRecall: () => void): ComputerDisplayYield;
-	/** Temporarily removes Vetta from screen capture while it stays visible on screen, so observations match the input surface. */
-	exclude(): (() => void) | undefined;
 }
 
 export interface ComputerDisplayYield {

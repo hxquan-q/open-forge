@@ -2,25 +2,11 @@
 import type { BrowserWindow } from "electron";
 import type { ComputerDisplay, ComputerDisplayYield } from "./contracts.js";
 
-/** WDA_EXCLUDEFROMCAPTURE hides a window from capture while leaving it visible and interactive on screen. */
-const captureExclusionBuild = 19041;
-
-export function captureExclusionSupported(release: string): boolean {
-	const build = Number.parseInt(release.split(".")[2] ?? "", 10);
-	return Number.isInteger(build) && build >= captureExclusionBuild;
-}
-
 export class ComputerWindowDisplay implements ComputerDisplay {
-	constructor(
-		private readonly options: {
-			main: () => BrowserWindow | null;
-			all: () => BrowserWindow[];
-			canExclude: () => boolean;
-		},
-	) {}
+	constructor(private readonly main: () => BrowserWindow | null) {}
 
 	yield(onRecall: () => void): ComputerDisplayYield {
-		const window = this.options.main();
+		const window = this.main();
 		if (!window || window.isDestroyed()) return { release: () => undefined };
 		let owned = window.isVisible() && !window.isMinimized();
 		const detach = () => {
@@ -63,17 +49,5 @@ export class ComputerWindowDisplay implements ComputerDisplay {
 			if (owned) restore();
 			throw error;
 		}
-	}
-	exclude(): (() => void) | undefined {
-		// Older Windows cannot exclude a window from capture without blacking it out,
-		// and a read-only screenshot must never minimize Vetta to work around this.
-		if (!this.options.canExclude()) return undefined;
-		const windows = this.options.all().filter((window) => !window.isDestroyed());
-		for (const window of windows) window.setContentProtection(true);
-		return () => {
-			for (const window of windows) {
-				if (!window.isDestroyed()) window.setContentProtection(false);
-			}
-		};
 	}
 }

@@ -43,14 +43,7 @@ export class ComputerStatusWindow {
 	private version = 0;
 	private dismiss?: ReturnType<typeof setTimeout>;
 
-	constructor(
-		private readonly stop: (owner: TurnOwner) => void,
-		private readonly canExclude: () => boolean,
-	) {}
-
-	get surface(): BrowserWindow | undefined {
-		return this.window;
-	}
+	constructor(private readonly stop: (owner: TurnOwner) => void) {}
 
 	/** Prepare while Vetta is still visible; never start yielding into a missing stop surface. */
 	async prepare(owner?: TurnOwner): Promise<boolean> {
@@ -124,7 +117,6 @@ export class ComputerStatusWindow {
 			this.loading = undefined;
 			if (owner) this.stop(owner);
 		});
-		if (this.canExclude()) win.setContentProtection(true);
 		win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 		win.webContents.on("will-navigate", (event) => event.preventDefault());
 		win.webContents.ipc.on(computerStatusChannels.stop, (event, version: unknown) => {

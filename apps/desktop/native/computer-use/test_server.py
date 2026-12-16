@@ -1,6 +1,7 @@
 # Copyright The Open Forge contributors.
-import io
+import base64
 from dataclasses import replace
+import io
 import json
 from pathlib import Path
 import queue
@@ -198,6 +199,74 @@ class ServerProtocolTests(unittest.TestCase):
                 thread.join(timeout=5)
                 self.assertFalse(thread.is_alive())
         self.assertEqual(native.held, set())
+
+    def test_visible_vetta_overlay_is_captured_but_blocks_a_fresh_point_without_click_through(self):
+        from PIL import Image
+        from executor import Executor
+
+        windows, native = native_fixture(), NativeFixture()
+        editor, overlay, child = windows.user.foreground, 101, 102
+        overlay_visible = True
+        windows.host_pid = 90
+        windows.user.metrics = {76: -100, 77: 50, 78: 2000, 79: 1000}
+        def enum_windows(visit, _):
+            if overlay_visible:
+                visit(overlay, 0)
+            visit(editor, 0)
+
+        windows.user.EnumWindows = enum_windows
+        windows.user.GetAncestor = lambda hwnd, _: overlay if hwnd == child else hwnd
+        windows.user.WindowFromPoint = lambda point: child if overlay_visible and -100 <= point.x < 100 else editor
+
+        def thread_pid(hwnd, pid):
+            pid._obj.value = 90 if hwnd == overlay else 9
+            return 41
+
+        def grab(*, all_screens, include_layered_windows=False):
+            self.assertTrue(all_screens)
+            image = Image.new("RGB", (2000, 1000), "blue")
+            if include_layered_windows and overlay_visible:
+                image.paste((255, 0, 0), (0, 0, 200, 1000))
+            return image
+
+        windows.user.GetWindowThreadProcessId = thread_pid
+        engine = Executor(windows, native.input_factory)
+        cancelled = threading.Event()
+
+        def run(action, op="execute", **fields):
+            return server.run_native(engine.run, {"op": op, "input": {"action": action, **fields}}, cancelled)
+
+        with patch("PIL.ImageGrab.grab", side_effect=grab):
+            first = run("observe")
+            # Screenshot x=150 maps to desktop x=88 (inside the overlay); raw x=150 would miss it.
+            covered = {"revision": first["observationId"], "x": 150, "y": 80, "modifiers": ["shift"]}
+            clear = {**covered, "x": 400, "modifiers": []}
+            with self.subTest("composed desktop pixels survive resizing and transport"):
+                with Image.open(io.BytesIO(base64.b64decode(first["image"]["data"]))) as image:
+                    self.assertEqual(image.size, (1600, 800))
+                    self.assertEqual(image.getpixel((150, 80)), (255, 0, 0))
+                    self.assertEqual(image.getpixel((400, 80)), (0, 0, 255))
+            with self.subTest("covered point is refused at preflight without consuming the observation"):
+                self.assertEqual(run("click", "prepare_input", **covered), {"ok": False, "code": "point_blocked_by_vetta"})
+            self.assertEqual(native.events, [])
+            self.assertTrue(run("click", "prepare_input", **clear)["ok"])
+            self.assertTrue(run("click", **clear)["ok"])
+            self.assertEqual([event[0] for event in native.events], ["click"])
+            self.assertEqual(run("click", "prepare_input", **covered), {"ok": False, "code": "screenshot_expired"})
+
+            overlay_visible = False
+            fresh = run("observe")
+            point = {**covered, "revision": fresh["observationId"]}
+            self.assertTrue(run("click", "prepare_input", **point)["ok"])
+            overlay_visible = True  # Vetta appears after a successful preflight.
+            with self.subTest("a changed hit target is rechecked before dispatch"):
+                self.assertEqual(run("click", **point), {"ok": False, "code": "point_blocked_by_vetta"})
+            self.assertEqual([event[0] for event in native.events], ["click"])
+            self.assertEqual(native.held, set())
+            target = keyboard_target(run("observe"))
+            self.assertTrue(run("type", target=target, text="text")["ok"])
+            self.assertEqual(native.typed_units, list(map(ord, "text")))
+        self.assertEqual(windows.user.shown, [])
 
     def test_native_exception_is_returned_as_data_without_retaining_its_owned_objects(self):
         dropped = []

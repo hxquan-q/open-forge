@@ -51,9 +51,6 @@ class FakeWindows:
     def guard_input_target(self, point=None):
         pass
 
-    def pointer_needs_yield(self, point):
-        return False
-
     def keyboard_focus(self, create):
         if not self.foreground["hwnd"]:
             raise DesktopError("no_safe_keyboard_target")
