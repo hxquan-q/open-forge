@@ -4,7 +4,13 @@ import { type ComputerUseRequest, readComputerUseInput } from "@vetta/coding-age
 import type { RuntimeToolResult } from "@vetta/runtime-core/kernel";
 import type { ComputerBackend, ComputerDisplay } from "./contracts.js";
 
-type TurnOwner = Pick<ComputerUseRequest, "sessionId" | "turnId">;
+export type TurnOwner = Pick<ComputerUseRequest, "sessionId" | "turnId">;
+export type DesktopStatus = "operating" | "waiting" | "interrupted" | "stopping" | "released" | "unconfirmed";
+export interface DesktopStatusEvent {
+	readonly owner: TurnOwner;
+	readonly status: DesktopStatus;
+	readonly reason?: string;
+}
 type Input = ComputerUseRequest["input"];
 const inputYieldMs = 30_000;
 const readOnly = (input: Input) =>
@@ -27,6 +33,7 @@ const recoveryHints: Readonly<Record<string, string>> = {
 	input_yield_recalled: "The user recalled Vetta. No further input will be sent in this turn.",
 	input_yield_expired: "The temporary input yield expired. No further input will be sent in this turn.",
 	input_yield_target_changed: "The confirmed input target changed. No further input will be sent in this turn.",
+	status_unavailable: "The desktop status bar could not open. No input was sent.",
 };
 
 export function computerUseFailure(code: string): RuntimeToolResult {
@@ -42,11 +49,14 @@ export class ComputerUseExecution {
 	private closing = false;
 	private unsafe = false;
 	private halted?: string;
+	private yielded = false;
 	private inputYield?: { readonly target: string; readonly close: () => void };
 
 	constructor(
 		private readonly backend: ComputerBackend,
 		private readonly display: Pick<ComputerDisplay, "exclude" | "yield">,
+		private readonly report?: (event: DesktopStatusEvent) => void,
+		private readonly prepareStatus?: () => Promise<boolean>,
 	) {}
 
 	get stopUnconfirmed(): boolean {
@@ -66,13 +76,16 @@ export class ComputerUseExecution {
 			return Promise.resolve(computerUseFailure("invalid_input"));
 		}
 		if (this.halted && !readOnly(input)) return Promise.resolve(computerUseFailure(this.halted));
-		this.owner = { sessionId: request.sessionId, turnId: request.turnId };
+		this.owner ??= { sessionId: request.sessionId, turnId: request.turnId };
 		const abort = new AbortController();
 		const actionSignal = AbortSignal.any([signal, abort.signal]);
+		if (!this.halted) this.publish("operating");
 		const result = this.perform(input, actionSignal)
 			.then((receipt) => (this.unsafe ? computerUseFailure("stop_failed") : receipt))
 			.finally(() => {
 				this.active = undefined;
+				if (this.unsafe) this.publish("unconfirmed");
+				else if (!this.release && !this.halted) this.publish("waiting");
 			});
 		this.active = { abort, result };
 		return result;
@@ -81,12 +94,30 @@ export class ComputerUseExecution {
 	endTurn(identity: TurnOwner): Promise<void> {
 		if (!this.owns(identity)) return Promise.resolve();
 		if (this.release) return this.release;
-		this.release = this.releaseTurn().finally(() => {
-			this.owner = undefined;
-			this.release = undefined;
-			this.halted = undefined;
-		});
+		this.release = Promise.resolve()
+			.then(() => this.releaseTurn())
+			.catch(() => {
+				this.unsafe = true;
+				this.closeYield();
+			})
+			.finally(() => {
+				this.publish(this.unsafe ? "unconfirmed" : "released");
+				this.owner = undefined;
+				this.release = undefined;
+				this.halted = undefined;
+				this.yielded = false;
+			});
+		this.active?.abort.abort();
+		if (!this.unsafe) this.publish("stopping");
 		return this.release;
+	}
+
+	/** Must be called before yielding to the runtime cancellation request. */
+	stop(identity: TurnOwner, cancel: () => void): boolean {
+		if (!this.owns(identity) || this.release || this.unsafe) return false;
+		void this.endTurn(identity);
+		cancel();
+		return true;
 	}
 
 	async dispose(): Promise<void> {
@@ -100,7 +131,6 @@ export class ComputerUseExecution {
 	}
 
 	private async releaseTurn(): Promise<void> {
-		this.active?.abort.abort();
 		await this.active?.result;
 		if (!this.unsafe) await this.confirmStop();
 		this.closeYield();
@@ -117,9 +147,29 @@ export class ComputerUseExecution {
 	}
 
 	private revokeYield(code: string): void {
-		this.halted ??= code;
+		this.halt(code);
 		this.active?.abort.abort();
 		if (!this.active) this.closeYield();
+	}
+
+	private halt(code: string): void {
+		if (this.halted) return;
+		this.halted = code;
+		if (!this.release && !this.unsafe) this.publish("interrupted", code);
+	}
+
+	private publish(status: DesktopStatus, reason?: string): void {
+		if (this.owner && this.yielded) this.report?.({ owner: this.owner, status, reason });
+	}
+
+	private yieldDisplay(): () => void {
+		return this.display.yield(
+			() => this.revokeYield("input_yield_recalled"),
+			() => {
+				this.yielded = true;
+				this.publish("operating");
+			},
+		);
 	}
 
 	private closeYield(): void {
@@ -133,7 +183,7 @@ export class ComputerUseExecution {
 	}
 
 	private startYield(target: string): void {
-		const restore = this.display.yield(() => this.revokeYield("input_yield_recalled"));
+		const restore = this.yieldDisplay();
 		const timer = setTimeout(() => this.revokeYield("input_yield_expired"), inputYieldMs);
 		timer.unref();
 		this.inputYield = {
@@ -155,23 +205,28 @@ export class ComputerUseExecution {
 		try {
 			signal.throwIfAborted();
 			if (this.inputYield && !query && (!keyboard || target !== this.inputYield.target)) {
-				this.halted = "input_yield_target_changed";
-				return computerUseFailure(this.halted);
+				this.halt("input_yield_target_changed");
+				return computerUseFailure("input_yield_target_changed");
 			}
 			if (physical) {
 				const prepared = await this.backend.invoke({ op: "prepare_input", input }, signal);
 				signal.throwIfAborted();
 				if (!prepared.ok) {
 					const code = prepared.code ?? "backend_failed";
-					if (this.inputYield) this.halted = code;
+					if (this.inputYield) this.halt(code);
 					return computerUseFailure(code);
 				}
 				if (prepared.needsYield === undefined) throw new Error("backend_protocol_failed");
+				if (!this.inputYield && (keyboard || prepared.needsYield) && this.prepareStatus) {
+					const ready = await this.prepareStatus();
+					signal.throwIfAborted();
+					if (!ready) return computerUseFailure("status_unavailable");
+				}
 				if (keyboard) {
 					if (!target) return computerUseFailure("no_safe_keyboard_target");
 					if (!this.inputYield) this.startYield(target);
 				} else if (prepared.needsYield) {
-					restore = this.display.yield(() => this.revokeYield("input_yield_recalled"));
+					restore = this.yieldDisplay();
 				}
 			} else if (input.action === "observe") {
 				restore = this.display.exclude();
@@ -188,7 +243,7 @@ export class ComputerUseExecution {
 						: dispatched
 							? "action_outcome_unknown"
 							: "backend_failed";
-				if (this.inputYield) this.halted = code;
+				if (this.inputYield) this.halt(code);
 				return computerUseFailure(code);
 			}
 			if (input.action === "observe" && !result.image) return computerUseFailure("capture_unavailable");
@@ -199,7 +254,7 @@ export class ComputerUseExecution {
 				],
 			};
 		} catch (error) {
-			if (this.inputYield) this.halted ??= signal.aborted ? "cancelled" : "backend_failed";
+			if (this.inputYield) this.halt(signal.aborted ? "cancelled" : "backend_failed");
 			if (error instanceof Error && error.message === "stop_failed") this.unsafe = true;
 			if (this.unsafe || !(await this.confirmStop())) return computerUseFailure("stop_failed");
 			if (signal.aborted) return computerUseFailure(this.halted ?? "cancelled");

@@ -20,6 +20,19 @@
 		"title": "整理这些文件？",
 		"summary": "共 {{count}} 个移动/重命名操作，确认后执行"
 	},
+	"computerStatus": {
+		"operating": "正在操作电脑",
+		"waiting": "等待确认结果，本轮仍可能继续操作",
+		"interrupted": "操作已中断：{{reason}}",
+		"targetChanged": "输入目标或方式已变化",
+		"recalled": "你已切回 Open Forge",
+		"expired": "连续输入时间已到",
+		"blocked": "当前输入条件不再满足",
+		"stopping": "正在停止，等待确认",
+		"released": "已停止，可以操作",
+		"unconfirmed": "停止未确认，暂不能接管",
+		"stop": "停止并接管"
+	},
 	"tray": {
 		"showWindow": "显示窗口",
 		"hideWindow": "隐藏窗口",

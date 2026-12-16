@@ -5,6 +5,7 @@ import { defineConfig, type UserConfig } from "vite";
 const preloadEntries = {
 	index: "src/preload/index.ts",
 	onboarding: "src/preload/onboarding.ts",
+	"computer-status": "src/preload/computer-status.ts",
 	"remote-desktop": "src/preload/remote-desktop.ts",
 } as const;
 

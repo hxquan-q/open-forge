@@ -18,7 +18,7 @@ export class ComputerWindowDisplay implements ComputerDisplay {
 		},
 	) {}
 
-	yield(onRecall: () => void): () => void {
+	yield(onRecall: () => void, onMinimized?: () => void): () => void {
 		const windows = this.options.all().filter((window) => !window.isDestroyed());
 		const owned = new Set<BrowserWindow>();
 		const recalled = (window: BrowserWindow) => {
@@ -43,6 +43,7 @@ export class ComputerWindowDisplay implements ComputerDisplay {
 					window.minimize();
 				}
 			}
+			if (owned.size > 0) onMinimized?.();
 			return restore;
 		} catch (error) {
 			restore();

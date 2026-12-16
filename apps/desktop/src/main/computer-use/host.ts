@@ -7,15 +7,17 @@ import type { ComputerUseRequest, ComputerUseScopeRequest } from "@vetta/coding-
 import type { RuntimePromptOptions } from "@vetta/runtime-core";
 import { app, BrowserWindow } from "electron";
 import type { ComputerUseAvailability, ComputerUseSessionChoice } from "../../shared/computer-use.js";
+import { stopDesktopSession } from "../agent-runtime/stop-session.js";
 import { getApplicationCacheService } from "../cache/application-cache-service.js";
 import { getAppLogger } from "../logger.js";
 import { resolveComputerUseBackendRoot } from "./backend-root.js";
 import { BundledComputerBackend, verifyBackendResources } from "./bundled-backend.js";
 import { ComputerWindowDisplay, captureExclusionSupported } from "./display.js";
-import { ComputerUseExecution, computerUseFailure } from "./execution.js";
+import { ComputerUseExecution, computerUseFailure, type TurnOwner } from "./execution.js";
 import { createHiddenWindowLedger, restoreLegacyComputerWindows } from "./hidden-window-ledger.js";
 import { ComputerUseSessionAuthority } from "./session-authority.js";
 import { createComputerUseSessionPreferences } from "./session-preferences.js";
+import { ComputerStatusWindow } from "./status-window.js";
 
 const supported = process.platform === "win32" && process.arch === "x64";
 const authority = new ComputerUseSessionAuthority();
@@ -25,6 +27,20 @@ let execution: ComputerUseExecution | undefined;
 let availability: Promise<ComputerUseAvailability> | undefined;
 let recovery: Promise<void> | undefined;
 let closing = false;
+const stoppingTurns = new Map<string, Set<string>>();
+const statusWindow = new ComputerStatusWindow(stopAndTakeOver, () => captureExclusionSupported(release()));
+
+function stopAndTakeOver(owner: TurnOwner): void {
+	execution?.stop(owner, () => {
+		const turns = stoppingTurns.get(owner.sessionId) ?? new Set<string>();
+		turns.add(owner.turnId);
+		stoppingTurns.set(owner.sessionId, turns);
+		authority.release(owner.sessionId, owner.turnId);
+		void stopDesktopSession(owner.sessionId).catch((error: unknown) => {
+			getAppLogger("computer-use").warn("session cancellation failed", error);
+		});
+	});
+}
 
 function computerUseStatePath(file: string): string {
 	return join(getVettaHomePath(), "computer-use", file);
@@ -62,9 +78,13 @@ function getExecution(): ComputerUseExecution {
 	execution ??= new ComputerUseExecution(
 		getBackend(),
 		new ComputerWindowDisplay({
-			all: () => BrowserWindow.getAllWindows(),
+			all: () => BrowserWindow.getAllWindows().filter((window) => window !== statusWindow.surface),
 			canExclude: () => captureExclusionSupported(release()),
 		}),
+		(event) => {
+			if (!closing) statusWindow.update(event);
+		},
+		() => statusWindow.prepare(),
 	);
 	return execution;
 }
@@ -134,10 +154,14 @@ export async function scopeComputerUse(
 	if (request.action === "release") {
 		authority.release(request.sessionId, request.turnId);
 		await execution?.endTurn(request);
+		const turns = stoppingTurns.get(request.sessionId);
+		turns?.delete(request.turnId);
+		if (turns?.size === 0) stoppingTurns.delete(request.sessionId);
 		return undefined;
 	}
+	if (stoppingTurns.get(request.sessionId)?.has(request.turnId)) return undefined;
 	const scope = authority.admit(request.sessionId, request.turnId, request.requests);
-	await execution?.endTurn(request);
+	if (!scope) await execution?.endTurn(request);
 	if (!scope) return undefined;
 	await recovery;
 	const state = await getComputerUseAvailability();
@@ -177,6 +201,7 @@ export function initializeComputerUseRecovery(): void {
 
 export async function disposeComputerUse(): Promise<void> {
 	closing = true;
+	statusWindow.dispose();
 	await recovery;
 	if (execution) await execution.dispose();
 	else await backend?.dispose();

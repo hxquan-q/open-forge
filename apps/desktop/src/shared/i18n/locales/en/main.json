@@ -20,6 +20,19 @@
 		"title": "Organize these files?",
 		"summary": "{{count}} move/rename operations; they run only after you confirm"
 	},
+	"computerStatus": {
+		"operating": "Operating your computer",
+		"waiting": "Checking the result. The agent may continue.",
+		"interrupted": "Input halted: {{reason}}",
+		"targetChanged": "The input target or method changed",
+		"recalled": "You returned to Open Forge",
+		"expired": "The input time limit was reached",
+		"blocked": "Input can no longer continue safely",
+		"stopping": "Stopping. Waiting for confirmation.",
+		"released": "Stopped. You can use your computer.",
+		"unconfirmed": "Stop not confirmed. Do not take over yet.",
+		"stop": "Stop and take over"
+	},
 	"tray": {
 		"showWindow": "Show Window",
 		"hideWindow": "Hide Window",

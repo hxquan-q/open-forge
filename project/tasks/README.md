@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0641` | `verifying` | PLAN-0031 | [Windows 电脑操作：悬浮状态与停止接管](TASK-0641-computer-use-takeover.md)：定向 91 项及静态检查通过，待 Windows 实机验收。 |
 | `TASK-0640` | `verifying` | PLAN-0034 | [Code 项目可视化配置与 JSON 导入导出](TASK-0640-code-project-visual-config.md) |
 | `TASK-0639` | `verifying` | PLAN-0031 | [Windows 电脑操作：原生启动、任务栏与连续输入](TASK-0639-computer-use-native-flows.md)：三批定向通过，实机验收待用户。 |
 | `TASK-0638` | `verifying` | PLAN-0031 | [Windows UIA 快照、元素动作与截图兜底](TASK-0638-computer-use-uia-snapshot.md)：原生 48/48、打包 6/6、Desktop 58/58、Coding Agent 与 Runtime 19/19、完整 check 通过；实机验收待用户。 |

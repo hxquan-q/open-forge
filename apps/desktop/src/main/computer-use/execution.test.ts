@@ -4,7 +4,7 @@ import type { ComputerUseRequest } from "@vetta/coding-agent/function-extensions
 import { describe, expect, it, vi } from "vitest";
 import { deferred } from "../../test/deferred.js";
 import type { ComputerBackend, ComputerBackendResult } from "./contracts.js";
-import { ComputerUseExecution, computerUseFailure } from "./execution.js";
+import { ComputerUseExecution, computerUseFailure, type DesktopStatusEvent } from "./execution.js";
 
 const first = {
 	sessionId: "first",
@@ -14,9 +14,10 @@ const first = {
 } as const;
 const second = { sessionId: "second", turnId: "turn-2", scope: "scope-2", input: { action: "observe" } } as const;
 
-function fixture(backend: Partial<ComputerBackend> = {}) {
+function fixture(backend: Partial<ComputerBackend> = {}, prepareStatus?: () => Promise<boolean>) {
 	let visible = true;
 	const dispatched: ComputerUseRequest["input"][] = [];
+	const statuses: DesktopStatusEvent[] = [];
 	const execution = new ComputerUseExecution(
 		{
 			async invoke(command) {
@@ -30,18 +31,49 @@ function fixture(backend: Partial<ComputerBackend> = {}) {
 		},
 		{
 			exclude: () => () => {},
-			yield: () => {
+			yield: (_recall, onMinimized) => {
 				visible = false;
+				onMinimized?.();
 				return () => {
 					visible = true;
 				};
 			},
 		},
+		(event) => statuses.push(event),
+		prepareStatus,
 	);
-	return { execution, visible: () => visible, dispatched };
+	return { execution, visible: () => visible, dispatched, statuses };
 }
 
 describe("shared computer desktop execution", () => {
+	it("does not minimize or send input if the status surface cannot open", async () => {
+		const { execution, visible, dispatched } = fixture({}, async () => false);
+		await expect(execution.execute(first, new AbortController().signal)).resolves.toEqual(
+			computerUseFailure("status_unavailable"),
+		);
+		expect(visible()).toBe(true);
+		expect(dispatched).toEqual([]);
+	});
+	it("reports real yield, an immediate halt that survives read-only calls, and normal release", async () => {
+		const { execution, statuses, visible } = fixture();
+		const signal = new AbortController().signal;
+		await execution.execute({ ...first, input: { action: "observe" } }, signal);
+		expect(visible()).toBe(true);
+		expect(statuses).toEqual([]);
+		await execution.execute(first, signal);
+		expect(visible()).toBe(false);
+		expect(statuses.map((event) => event.status)).toEqual(["operating", "waiting"]);
+		const blocked = execution.execute(
+			{ ...first, input: { action: "click", revision: "current", x: 0, y: 0 } },
+			signal,
+		);
+		expect(statuses.at(-1)).toMatchObject({ status: "interrupted", reason: "input_yield_target_changed" });
+		await blocked;
+		await execution.execute({ ...first, input: { action: "observe" } }, signal);
+		expect(statuses.at(-1)?.status).toBe("interrupted");
+		await execution.endTurn(first);
+		expect(statuses.at(-1)?.status).toBe("released");
+	});
 	it("rejects stale citations before yield and never repeats a dispatched action after a lost reply", async () => {
 		const phases: string[] = [];
 		const execution = new ComputerUseExecution(
@@ -113,7 +145,7 @@ describe("shared computer desktop execution", () => {
 	it.each([true, false])("blocks a new turn until an in-flight stop is confirmed (%s)", async (confirmed) => {
 		const entered = deferred<void>();
 		const stopped = deferred<void>();
-		const { execution, visible } = fixture({
+		const { execution, visible, statuses } = fixture({
 			async invoke(command, signal) {
 				if (command.op === "prepare_input") return { ok: true, needsYield: true };
 				return new Promise<ComputerBackendResult>((_resolve, reject) => {
@@ -127,7 +159,14 @@ describe("shared computer desktop execution", () => {
 		const pending = execution.execute(first, abort.signal);
 		await entered.promise;
 		expect(visible()).toBe(false);
-		abort.abort();
+		const competingInputs: Promise<unknown>[] = [];
+		expect(
+			execution.stop(first, () => {
+				competingInputs.push(execution.execute(first, new AbortController().signal));
+			}),
+		).toBe(true);
+		await expect(Promise.all(competingInputs)).resolves.toEqual([computerUseFailure("busy")]);
+		expect(statuses.at(-1)?.status).toBe("stopping");
 		const release = execution.endTurn(first);
 		const otherSignal = new AbortController().signal;
 		await expect(execution.execute(second, otherSignal)).resolves.toEqual(computerUseFailure("busy"));
@@ -137,6 +176,7 @@ describe("shared computer desktop execution", () => {
 		await release;
 		expect(visible()).toBe(true);
 		expect(execution.stopUnconfirmed).toBe(!confirmed);
+		expect(statuses.at(-1)?.status).toBe(confirmed ? "released" : "unconfirmed");
 		if (!confirmed)
 			await expect(execution.execute(second, otherSignal)).resolves.toEqual(computerUseFailure("stop_failed"));
 	});
