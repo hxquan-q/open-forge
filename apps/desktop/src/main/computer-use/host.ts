@@ -10,6 +10,7 @@ import type { ComputerUseAvailability, ComputerUseSessionChoice } from "../../sh
 import { stopDesktopSession } from "../agent-runtime/stop-session.js";
 import { getApplicationCacheService } from "../cache/application-cache-service.js";
 import { getAppLogger } from "../logger.js";
+import { getMainWindow } from "../window-manager.js";
 import { resolveComputerUseBackendRoot } from "./backend-root.js";
 import { BundledComputerBackend, verifyBackendResources } from "./bundled-backend.js";
 import { describeComputerUseInvocation } from "./diagnostics.js";
@@ -79,13 +80,15 @@ function getExecution(): ComputerUseExecution {
 	execution ??= new ComputerUseExecution(
 		getBackend(),
 		new ComputerWindowDisplay({
+			main: getMainWindow,
 			all: () => BrowserWindow.getAllWindows().filter((window) => window !== statusWindow.surface),
 			canExclude: () => captureExclusionSupported(release()),
 		}),
 		(event) => {
 			if (!closing) statusWindow.update(event);
 		},
-		() => statusWindow.prepare(),
+		(owner) => statusWindow.prepare(owner),
+		stopAndTakeOver,
 	);
 	return execution;
 }
@@ -154,7 +157,7 @@ export async function scopeComputerUse(
 ): Promise<string | undefined> {
 	if (request.action === "release") {
 		authority.release(request.sessionId, request.turnId);
-		await execution?.endTurn(request);
+		await execution?.endTurn(request, request.completed === true);
 		const turns = stoppingTurns.get(request.sessionId);
 		turns?.delete(request.turnId);
 		if (turns?.size === 0) stoppingTurns.delete(request.sessionId);

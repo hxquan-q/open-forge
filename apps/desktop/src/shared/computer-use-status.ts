@@ -2,6 +2,7 @@
 export const computerStatusChannels = {
 	state: "computer-status:state",
 	stop: "computer-status:stop",
+	returnToChat: "computer-status:return-to-chat",
 } as const;
 
 export interface ComputerStatusView {
@@ -9,4 +10,5 @@ export interface ComputerStatusView {
 	readonly label: string;
 	readonly stopLabel: string;
 	readonly canStop: boolean;
+	readonly returnLabel?: string;
 }

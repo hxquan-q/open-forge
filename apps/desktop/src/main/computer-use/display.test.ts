@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { ComputerWindowDisplay, captureExclusionSupported } from "./display.js";
 import { ComputerUseExecution, computerUseFailure } from "./execution.js";
 
-function windowFixture() {
+function windowFixture(minimizeWorks = true) {
 	let visible = true;
 	let minimized = false;
 	let protection = false;
@@ -22,10 +22,15 @@ function windowFixture() {
 		},
 		minimize: () => {
 			actions.push("minimize");
-			minimized = true;
+			if (minimizeWorks) minimized = true;
 		},
 		showInactive: () => {
 			actions.push("showInactive");
+			visible = true;
+			minimized = false;
+		},
+		show: () => {
+			actions.push("show");
 			visible = true;
 			minimized = false;
 		},
@@ -55,6 +60,7 @@ function fixture(exclusion = true) {
 	const main = windowFixture();
 	const other = windowFixture();
 	const display = new ComputerWindowDisplay({
+		main: () => main.window,
 		all: () => [main.window, other.window],
 		canExclude: () => exclusion,
 	});
@@ -88,7 +94,7 @@ describe("computer use display", () => {
 		const action = (input: ComputerUseRequest["input"]) => execution.execute({ ...turn, input }, abort.signal);
 		const target = "observed-window-and-control";
 		await action({ action: "snapshot" });
-		expect(main.actions).toEqual([]);
+		expect(main.actions).toEqual(["minimize"]);
 		await action({ action: "type", target, text: "first" });
 		await action({ action: "press", target, keys: "enter" });
 		await action({ action: "type", target, text: "second" });
@@ -105,18 +111,59 @@ describe("computer use display", () => {
 		expect(main.actions).toEqual(["minimize"]);
 		expect(other.actions).toEqual(["minimize"]);
 	});
-	it("yields visible surfaces and restores them without activating them", () => {
+	it("only yields the main window and restores it without activating it", () => {
 		const { main, other, display } = fixture();
-		const restore = display.yield(() => {});
+		const lease = display.yield(() => {});
 		expect(main.visible()).toBe(true);
 		expect(other.visible()).toBe(true);
 		expect(main.minimized()).toBe(true);
-		expect(other.minimized()).toBe(true);
-		restore();
+		expect(other.minimized()).toBe(false);
+		lease.release("restore");
 		expect(main.minimized()).toBe(false);
 		expect(other.minimized()).toBe(false);
 		expect(main.actions).toEqual(["minimize", "showInactive"]);
-		expect(other.actions).toEqual(["minimize", "showInactive"]);
+		expect(other.actions).toEqual([]);
+	});
+	it("does not start an observation if Windows cannot minimize the visible main window", async () => {
+		const main = windowFixture(false);
+		const display = new ComputerWindowDisplay({
+			main: () => main.window,
+			all: () => [main.window],
+			canExclude: () => true,
+		});
+		const entered: string[] = [];
+		const execution = new ComputerUseExecution(
+			{
+				async invoke(command) {
+					entered.push(command.op);
+					return { ok: true };
+				},
+				async interrupt() {},
+				async dispose() {},
+			},
+			display,
+		);
+		const request = { sessionId: "one", turnId: "turn", scope: "scope", input: { action: "observe" } } as const;
+		await expect(execution.execute(request, new AbortController().signal)).resolves.toEqual(
+			computerUseFailure("window_yield_failed"),
+		);
+		expect(entered).toEqual([]);
+		expect(main.minimized()).toBe(false);
+		await execution.endTurn(request);
+	});
+	it("leaves successful targets in front until the user explicitly returns", () => {
+		const { main, display } = fixture();
+		const returnToChat = display.yield(() => {}).release("keep");
+		expect(main.actions).toEqual(["minimize"]);
+		returnToChat?.();
+		expect(main.actions).toEqual(["minimize", "show"]);
+	});
+	it("does not own or restore an already minimized main window", () => {
+		const { main, display } = fixture();
+		main.minimize();
+		expect(display.yield(() => {}).release("keep")).toBeUndefined();
+		display.yield(() => {}).release("restore");
+		expect(main.actions).toEqual(["minimize"]);
 	});
 	it("excludes every live Vetta surface without hiding it and returns protection to normal", () => {
 		const { main, other, display } = fixture();

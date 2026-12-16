@@ -250,7 +250,7 @@ export function computerUseToolTargetType(toolName: string): string {
 }
 export type ComputerUseScopeRequest = { readonly sessionId: string; readonly turnId: string } & (
 	| { readonly action: "admit"; readonly requests: readonly (SessionInputRequest | undefined)[] }
-	| { readonly action: "release" }
+	| { readonly action: "release"; readonly completed?: true }
 );
 export const COMPUTER_USE_SCOPE_FUNCTION = defineSessionExtensionFunction<ComputerUseScopeRequest, string | undefined>(
 	"coding-agent.computer-use",

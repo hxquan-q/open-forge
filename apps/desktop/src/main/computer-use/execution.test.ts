@@ -31,11 +31,16 @@ function fixture(backend: Partial<ComputerBackend> = {}, prepareStatus?: () => P
 		},
 		{
 			exclude: () => () => {},
-			yield: (_recall, onMinimized) => {
+			yield: () => {
 				visible = false;
-				onMinimized?.();
-				return () => {
-					visible = true;
+				return {
+					release(mode) {
+						const show = () => {
+							visible = true;
+						};
+						if (mode === "restore") show();
+						return mode === "keep" ? show : undefined;
+					},
 				};
 			},
 		},
@@ -116,33 +121,103 @@ describe("shared computer desktop execution", () => {
 
 	it("does not minimize or send input if the status surface cannot open", async () => {
 		const { execution, visible, dispatched } = fixture({}, async () => false);
-		await expect(execution.execute(first, new AbortController().signal)).resolves.toEqual(
+		const signal = new AbortController().signal;
+		await expect(execution.execute({ ...first, input: { action: "observe" } }, signal)).resolves.toEqual(
 			computerUseFailure("status_unavailable"),
 		);
+		await expect(execution.execute(first, signal)).resolves.toEqual(computerUseFailure("status_unavailable"));
 		expect(visible()).toBe(true);
 		expect(dispatched).toEqual([]);
+		await execution.endTurn(first);
+	});
+	it("makes Stop visible and yields once before the first observation, then keeps the same surface through a click and verification", async () => {
+		const { execution, visible, statuses, dispatched } = fixture();
+		const signal = new AbortController().signal;
+		await execution.execute({ ...first, input: { action: "observe" } }, signal);
+		expect(statuses.map(({ status }) => status)).toEqual(["operating", "waiting"]);
+		expect(visible()).toBe(false);
+		await execution.execute({ ...first, input: { action: "click", revision: "r", x: 10, y: 20 } }, signal);
+		await execution.execute({ ...first, input: { action: "observe" } }, signal);
+		expect(dispatched.map(({ action }) => action)).toEqual(["observe", "click", "observe"]);
+		expect(visible()).toBe(false);
+		await execution.endTurn(first);
+	});
+	it.each([
+		{ normal: true, stillFocused: true },
+		{ normal: true, stillFocused: false },
+		{ normal: false, stillFocused: true },
+	])(
+		"offers Return to chat only after normal completion with unchanged observed focus (%j)",
+		async ({ normal, stillFocused }) => {
+			const actionKinds: string[] = [];
+			const { execution, visible, statuses } = fixture({
+				async invoke(command) {
+					if (command.op === "prepare_input") {
+						if (command.input.action === "type") {
+							actionKinds.push("verification");
+							return stillFocused
+								? { ok: true, needsYield: true }
+								: { ok: false, code: "no_safe_keyboard_target" };
+						}
+						return { ok: true, needsYield: false };
+					}
+					if (command.op === "execute") actionKinds.push(command.input.action);
+					return {
+						ok: true,
+						text: `Found an external app.\nkeyboardTarget=${"a".repeat(32)} (use as target for physical keyboard input).`,
+						image: { data: "cG5n", mimeType: "image/png" },
+					};
+				},
+				async interrupt() {
+					actionKinds.push("stop");
+				},
+			});
+			const signal = new AbortController().signal;
+			await execution.execute({ ...first, input: { action: "observe" } }, signal);
+			await execution.execute({ ...first, input: { action: "click", revision: "r", x: 10, y: 20 } }, signal);
+			await execution.execute({ ...first, input: { action: "observe" } }, signal);
+			await execution.endTurn(first, normal);
+			const last = statuses.at(-1);
+			expect(last?.status).toBe("released");
+			expect(actionKinds).toEqual(["observe", "click", "observe", ...(normal ? ["verification"] : []), "stop"]);
+			expect(visible()).toBe(!(normal && stillFocused));
+			if (normal && stillFocused) {
+				expect(last?.returnToChat).toBeTypeOf("function");
+				last?.returnToChat?.();
+				expect(visible()).toBe(true);
+			} else {
+				expect(last?.returnToChat).toBeUndefined();
+			}
+		},
+	);
+	it("automatically restores after an unverified click even when the runtime completes normally", async () => {
+		const { execution, visible, statuses } = fixture();
+		const signal = new AbortController().signal;
+		await execution.execute({ ...first, input: { action: "observe" } }, signal);
+		await execution.execute({ ...first, input: { action: "click", revision: "r", x: 10, y: 20 } }, signal);
+		await execution.endTurn(first, true);
+		expect(visible()).toBe(true);
+		expect(statuses.at(-1)?.returnToChat).toBeUndefined();
 	});
 	it("reports real yield, an immediate halt that survives read-only calls, and normal release", async () => {
 		const { execution, statuses, visible } = fixture();
 		const signal = new AbortController().signal;
 		await execution.execute({ ...first, input: { action: "observe" } }, signal);
-		expect(visible()).toBe(true);
-		expect(statuses).toEqual([]);
-		await execution.execute(first, signal);
 		expect(visible()).toBe(false);
 		expect(statuses.map((event) => event.status)).toEqual(["operating", "waiting"]);
-		const blocked = execution.execute(
+		await execution.execute(first, signal);
+		const blocked = await execution.execute(
 			{ ...first, input: { action: "click", revision: "current", x: 0, y: 0 } },
 			signal,
 		);
+		expect(blocked).toEqual(computerUseFailure("input_yield_target_changed"));
 		expect(statuses.at(-1)).toMatchObject({ status: "interrupted", reason: "input_yield_target_changed" });
-		await blocked;
 		await execution.execute({ ...first, input: { action: "observe" } }, signal);
 		expect(statuses.at(-1)?.status).toBe("interrupted");
 		await execution.endTurn(first);
 		expect(statuses.at(-1)?.status).toBe("released");
 	});
-	it("rejects stale citations before yield and never repeats a dispatched action after a lost reply", async () => {
+	it("rejects stale citations before input and never repeats a dispatched action after a lost reply", async () => {
 		const phases: string[] = [];
 		const execution = new ComputerUseExecution(
 			{
@@ -164,8 +239,11 @@ describe("shared computer desktop execution", () => {
 				exclude: () => () => {},
 				yield: () => {
 					phases.push("yield");
-					return () => {
-						phases.push("restore");
+					return {
+						release: () => {
+							phases.push("restore");
+							return undefined;
+						},
 					};
 				},
 			},
@@ -174,10 +252,11 @@ describe("shared computer desktop execution", () => {
 		const click = (revision: string) =>
 			execution.execute({ ...first, input: { action: "click", revision, x: 10, y: 20 } }, signal);
 		await expect(click("stale")).resolves.toEqual(computerUseFailure("screenshot_expired"));
-		expect(phases).toEqual(["prepare_input"]);
+		expect(phases).toEqual(["yield", "prepare_input"]);
 		await expect(click("current")).resolves.toEqual(computerUseFailure("action_outcome_unknown"));
-		expect(phases).toEqual(["prepare_input", "prepare_input", "yield", "execute", "stop", "restore"]);
+		expect(phases).toEqual(["yield", "prepare_input", "prepare_input", "execute", "stop"]);
 		await execution.endTurn(first);
+		expect(phases.at(-1)).toBe("restore");
 	});
 	it("ends an idle input yield at the deadline without injecting again in that turn", async () => {
 		vi.useFakeTimers();
@@ -187,10 +266,11 @@ describe("shared computer desktop execution", () => {
 			await execution.execute(first, signal);
 			expect(visible()).toBe(false);
 			await vi.advanceTimersByTimeAsync(30_000);
-			expect(visible()).toBe(true);
+			expect(visible()).toBe(false);
 			await expect(execution.execute(first, signal)).resolves.toEqual(computerUseFailure("input_yield_expired"));
 			expect(dispatched).toEqual([first.input]);
 			await execution.endTurn(first);
+			expect(visible()).toBe(true);
 			await execution.execute(second, signal);
 			expect(dispatched).toEqual([first.input, second.input]);
 		} finally {
@@ -244,7 +324,7 @@ describe("shared computer desktop execution", () => {
 			confirmed ? computerUseFailure("cancelled", { actionSent: "unknown" }) : computerUseFailure("stop_failed"),
 		);
 		await release;
-		expect(visible()).toBe(true);
+		expect(visible()).toBe(confirmed);
 		expect(execution.stopUnconfirmed).toBe(!confirmed);
 		expect(statuses.at(-1)?.status).toBe(confirmed ? "released" : "unconfirmed");
 		if (!confirmed)

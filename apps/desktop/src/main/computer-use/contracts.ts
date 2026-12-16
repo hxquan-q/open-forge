@@ -26,8 +26,13 @@ export interface HiddenWindowLedger {
 	save(windows: readonly ComputerWindow[]): Promise<void>;
 }
 export interface ComputerDisplay {
-	/** Only minimizes visible Vetta windows, and notifies the owner on user recall. */
-	yield(onRecall: () => void, onMinimized?: () => void): () => void;
+	/** Minimizes the visible main window and notifies the owner on user recall. */
+	yield(onRecall: () => void): ComputerDisplayYield;
 	/** Temporarily removes Vetta from screen capture while it stays visible on screen, so observations match the input surface. */
 	exclude(): (() => void) | undefined;
+}
+
+export interface ComputerDisplayYield {
+	/** End tracking. Only an owned window can be restored or offered as an explicit return action. */
+	release(mode: "restore" | "keep" | "unconfirmed"): (() => void) | undefined;
 }

@@ -161,7 +161,31 @@ function defineFeature(functions: SessionExtensionFunctionSource): AgentFeatureD
 			signal.throwIfAborted();
 			return {
 				async contribute() {
-					return { modelCallProviders: [createProvider(functions)] };
+					return {
+						modelCallProviders: [createProvider(functions)],
+						observers: [
+							{
+								id: `${FEATURE_ID}.terminal`,
+								async observe(event) {
+									if (
+										event.type !== "turn.completed" &&
+										event.type !== "turn.failed" &&
+										event.type !== "turn.cancelled"
+									)
+										return;
+									// A persisted terminal event precedes binding disposal; that disposal remains the conservative fallback.
+									await functions.invoke(COMPUTER_USE_SCOPE_FUNCTION, {
+										action: "release",
+										sessionId: event.sessionId,
+										turnId: event.turnId,
+										...(event.type === "turn.completed" && event.stopReason === "stop"
+											? { completed: true }
+											: {}),
+									});
+								},
+							},
+						],
+					};
 				},
 				async dispose() {},
 			};

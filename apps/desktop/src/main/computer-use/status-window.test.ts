@@ -14,6 +14,7 @@ const windowBoundary = vi.hoisted(() => {
 		destroyed = false;
 		view?: ComputerStatusView;
 		stop?: (event: { senderFrame: object }, version: unknown) => void;
+		returnToChat?: Window["stop"];
 		webContents = {
 			mainFrame: {},
 			send: (channel: string, view: ComputerStatusView) => {
@@ -22,6 +23,7 @@ const windowBoundary = vi.hoisted(() => {
 			ipc: {
 				on: (channel: string, handler: NonNullable<Window["stop"]>) => {
 					if (channel === computerStatusChannels.stop) this.stop = handler;
+					if (channel === computerStatusChannels.returnToChat) this.returnToChat = handler;
 				},
 			},
 			setWindowOpenHandler: () => {},
@@ -99,6 +101,48 @@ it("shows without activation and rejects a delayed Stop or dismissal from the pr
 	}
 });
 
+it("keeps the ended notice visible until the owner-bound Return to chat action", async () => {
+	vi.useFakeTimers();
+	const returned: TurnOwner[] = [];
+	const stopped: TurnOwner[] = [];
+	const overlay = new ComputerStatusWindow(
+		(owner) => stopped.push(owner),
+		() => true,
+	);
+	const old = { sessionId: "session", turnId: "old" };
+	const owner = { sessionId: "session", turnId: "owner" };
+	try {
+		expect(await overlay.prepare(old)).toBe(true);
+		const win = windowBoundary.current;
+		const stale = win.view?.version;
+		expect(await overlay.prepare(owner)).toBe(true);
+		const latest = win.view?.version;
+		const frame = { senderFrame: win.webContents.mainFrame };
+		win.returnToChat?.(frame, latest);
+		expect(returned).toEqual([]);
+		overlay.update({ owner, status: "released", returnToChat: () => returned.push(owner) });
+		expect(win.view).toMatchObject({
+			label: "computerStatus.ended",
+			returnLabel: "computerStatus.returnToChat",
+			canStop: false,
+		});
+		await vi.advanceTimersByTimeAsync(4_000);
+		expect(win.visible).toBe(true);
+		win.returnToChat?.(frame, stale);
+		win.returnToChat?.({ senderFrame: {} }, latest);
+		win.stop?.(frame, latest);
+		expect(returned).toEqual([]);
+		expect(stopped).toEqual([]);
+		win.returnToChat?.(frame, latest);
+		win.returnToChat?.(frame, latest);
+		expect(returned).toEqual([owner]);
+		expect(win.visible).toBe(false);
+	} finally {
+		overlay.dispose();
+		vi.useRealTimers();
+	}
+});
+
 it("routes a floating-bar click through the executor and keeps input blocked until confirmed", async () => {
 	const stopAcknowledged = deferred<void>();
 	const inputEntered = deferred<void>();
@@ -125,13 +169,14 @@ it("routes a floating-bar click through the executor and keeps input blocked unt
 		},
 		{
 			exclude: () => undefined,
-			yield: (_recall, onMinimized) => {
-				onMinimized?.();
-				return () => {};
+			yield: () => {
+				expect(windowBoundary.current.visible).toBe(true);
+				expect(windowBoundary.current.view?.canStop).toBe(true);
+				return { release: () => undefined };
 			},
 		},
 		(event) => surface.update(event),
-		() => surface.prepare(),
+		(owner) => surface.prepare(owner),
 	);
 	const request = {
 		sessionId: "session",

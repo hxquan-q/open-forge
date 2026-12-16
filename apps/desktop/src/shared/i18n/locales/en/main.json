@@ -30,8 +30,10 @@
 		"blocked": "Input can no longer continue safely",
 		"stopping": "Stopping. Waiting for confirmation.",
 		"released": "Stopped. You can use your computer.",
+		"ended": "Computer use has ended",
 		"unconfirmed": "Stop not confirmed. Do not take over yet.",
-		"stop": "Stop and take over"
+		"stop": "Stop and take over",
+		"returnToChat": "Return to chat"
 	},
 	"tray": {
 		"showWindow": "Show Window",

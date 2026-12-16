@@ -95,6 +95,7 @@ describe("Desktop RuntimeHost model-call frame contract", () => {
 	it("only exposes computer tools to a trusted input and rechecks the natural queue at admission", async () => {
 		const authority = new ComputerUseSessionAuthority();
 		const dispatched: string[] = [];
+		const releases: { turnId: string; completed: boolean }[] = [];
 		const firstModelCall = deferred<void>();
 		const letModelRespond = deferred<void>();
 		const server = await startOpenAiResponsesTestServer(async (_request, index) => {
@@ -116,6 +117,7 @@ describe("Desktop RuntimeHost model-call frame contract", () => {
 		const fixture = createRuntimeFixture("runtime", agentDir, model, undefined, {
 			scopeComputerUse: async (request) => {
 				if (request.action === "admit") return authority.admit(request.sessionId, request.turnId, request.requests);
+				releases.push({ turnId: request.turnId, completed: request.completed === true });
 				authority.release(request.sessionId, request.turnId);
 				return undefined;
 			},
@@ -169,7 +171,13 @@ describe("Desktop RuntimeHost model-call frame contract", () => {
 		} finally {
 			letModelRespond.resolve();
 		}
-		await expect(active).resolves.toMatchObject({ status: "completed" });
+		const terminal = await active;
+		expect(terminal).toMatchObject({ status: "completed" });
+		if (terminal.status !== "completed") throw new Error("Expected a persisted terminal result");
+		expect(releases.filter(({ turnId }) => turnId === terminal.turnId).map(({ completed }) => completed)).toEqual([
+			true,
+			false,
+		]);
 		expect(dispatched).toEqual(["observe"]);
 		const surfaces = server.requests.map(({ body }) => toolNames(body.tools).includes("computer_observe"));
 		expect(surfaces).toEqual([false, true, true, false]);

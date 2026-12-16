@@ -21,6 +21,7 @@ button { font: inherit; padding: 6px 10px; white-space: nowrap; }
 <p role="status"></p><button type="button" hidden></button>`)}`;
 
 function statusLabel(event: DesktopStatusEvent): string {
+	if (event.status === "released" && event.returnToChat) return mainT("computerStatus.ended");
 	if (event.status !== "interrupted") return mainT(`computerStatus.${event.status}`);
 	const reason =
 		event.reason === "input_yield_target_changed"
@@ -33,7 +34,7 @@ function statusLabel(event: DesktopStatusEvent): string {
 	return mainT("computerStatus.interrupted", { reason: mainT(`computerStatus.${reason}`) });
 }
 
-/** A display-only companion surface. Its only incoming message is owner-bound Stop. */
+/** Non-activating companion. Its two actions are scoped to the displayed owner and phase. */
 export class ComputerStatusWindow {
 	private window?: BrowserWindow;
 	private ready = false;
@@ -52,11 +53,15 @@ export class ComputerStatusWindow {
 	}
 
 	/** Prepare while Vetta is still visible; never start yielding into a missing stop surface. */
-	async prepare(): Promise<boolean> {
-		if (this.ready) return true;
+	async prepare(owner?: TurnOwner): Promise<boolean> {
 		try {
-			if (!this.window) this.create();
-			return (await this.loading) ?? false;
+			if (!this.ready) {
+				if (!this.window) this.create();
+				if (!(await this.loading)) return false;
+			}
+			if (!owner) return true;
+			this.update({ owner, status: "operating" });
+			return this.ready && this.window?.isVisible() === true;
 		} catch (error) {
 			this.dispose();
 			getAppLogger("computer-use").warn("status window unavailable", error);
@@ -73,6 +78,7 @@ export class ComputerStatusWindow {
 			this.render();
 		} catch (error) {
 			this.dispose();
+			if (this.canStop(event)) this.stop(event.owner);
 			getAppLogger("computer-use").warn("status window unavailable", error);
 		}
 	}
@@ -112,16 +118,37 @@ export class ComputerStatusWindow {
 		this.window = win;
 		win.on("closed", () => {
 			if (this.window !== win) return;
+			const owner = this.current && this.canStop(this.current) ? this.current.owner : undefined;
 			this.window = undefined;
 			this.ready = false;
 			this.loading = undefined;
+			if (owner) this.stop(owner);
 		});
 		if (this.canExclude()) win.setContentProtection(true);
 		win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 		win.webContents.on("will-navigate", (event) => event.preventDefault());
 		win.webContents.ipc.on(computerStatusChannels.stop, (event, version: unknown) => {
-			if (event.senderFrame !== win.webContents.mainFrame || version !== this.version || !this.current) return;
+			if (
+				this.window !== win ||
+				event.senderFrame !== win.webContents.mainFrame ||
+				version !== this.version ||
+				!this.current
+			)
+				return;
 			if (this.canStop(this.current)) this.stop(this.current.owner);
+		});
+		win.webContents.ipc.on(computerStatusChannels.returnToChat, (event, version: unknown) => {
+			if (this.window !== win || event.senderFrame !== win.webContents.mainFrame || version !== this.version) return;
+			const returnToChat = this.current?.status === "released" ? this.current.returnToChat : undefined;
+			if (!returnToChat) return;
+			this.dispose();
+			returnToChat();
+		});
+		win.webContents.on("render-process-gone", () => {
+			if (this.window !== win) return;
+			const owner = this.current && this.canStop(this.current) ? this.current.owner : undefined;
+			this.dispose();
+			if (owner) this.stop(owner);
 		});
 		let timeout: ReturnType<typeof setTimeout> | undefined;
 		const failed = new Promise<never>((_resolve, reject) => {
@@ -160,10 +187,13 @@ export class ComputerStatusWindow {
 			label: statusLabel(current),
 			stopLabel: mainT("computerStatus.stop"),
 			canStop: this.canStop(current),
+			...(current.status === "released" && current.returnToChat
+				? { returnLabel: mainT("computerStatus.returnToChat") }
+				: {}),
 		};
 		win.webContents.send(computerStatusChannels.state, view);
 		if (!win.isVisible()) win.showInactive();
-		if (current.status === "released") this.dismissLater(win, current);
+		if (current.status === "released" && !current.returnToChat) this.dismissLater(win, current);
 	}
 
 	private dismissLater(win: BrowserWindow, current: DesktopStatusEvent | undefined): void {

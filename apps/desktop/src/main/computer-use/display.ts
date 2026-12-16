@@ -1,6 +1,6 @@
 // Copyright The Open Forge contributors.
 import type { BrowserWindow } from "electron";
-import type { ComputerDisplay } from "./contracts.js";
+import type { ComputerDisplay, ComputerDisplayYield } from "./contracts.js";
 
 /** WDA_EXCLUDEFROMCAPTURE hides a window from capture while leaving it visible and interactive on screen. */
 const captureExclusionBuild = 19041;
@@ -13,40 +13,54 @@ export function captureExclusionSupported(release: string): boolean {
 export class ComputerWindowDisplay implements ComputerDisplay {
 	constructor(
 		private readonly options: {
+			main: () => BrowserWindow | null;
 			all: () => BrowserWindow[];
 			canExclude: () => boolean;
 		},
 	) {}
 
-	yield(onRecall: () => void, onMinimized?: () => void): () => void {
-		const windows = this.options.all().filter((window) => !window.isDestroyed());
-		const owned = new Set<BrowserWindow>();
-		const recalled = (window: BrowserWindow) => {
-			owned.delete(window); // The user now owns this window's display state, even if minimized again later.
+	yield(onRecall: () => void): ComputerDisplayYield {
+		const window = this.options.main();
+		if (!window || window.isDestroyed()) return { release: () => undefined };
+		let owned = window.isVisible() && !window.isMinimized();
+		const detach = () => {
+			window.removeListener("restore", recalled);
+			window.removeListener("focus", recalled);
+			window.removeListener("closed", recalled);
+		};
+		const recalled = () => {
+			owned = false; // Never restore a window whose visibility the user has taken over.
+			detach();
 			onRecall();
 		};
-		const listeners = windows.map((window) => ({ window, notify: () => recalled(window) }));
 		const restore = () => {
-			for (const { window, notify } of listeners) {
-				window.removeListener("restore", notify);
-				window.removeListener("focus", notify);
-			}
-			for (const window of owned) if (!window.isDestroyed() && window.isMinimized()) window.showInactive();
-			owned.clear();
+			if (!window.isDestroyed() && window.isMinimized()) window.showInactive();
 		};
 		try {
-			for (const { window, notify } of listeners) {
-				window.on("restore", notify);
-				window.on("focus", notify);
-				if (window.isVisible() && !window.isMinimized()) {
-					owned.add(window);
-					window.minimize();
-				}
+			window.on("restore", recalled);
+			window.on("focus", recalled);
+			window.on("closed", recalled);
+			if (owned) {
+				window.minimize();
+				if (owned && !window.isMinimized()) throw new Error("window_yield_failed");
 			}
-			if (owned.size > 0) onMinimized?.();
-			return restore;
+			return {
+				release(mode) {
+					detach();
+					if (!owned || window.isDestroyed() || !window.isMinimized()) return undefined;
+					owned = false;
+					if (mode === "restore") restore();
+					if (mode === "keep") {
+						return () => {
+							if (!window.isDestroyed()) window.show();
+						};
+					}
+					return undefined;
+				},
+			};
 		} catch (error) {
-			restore();
+			detach();
+			if (owned) restore();
 			throw error;
 		}
 	}
