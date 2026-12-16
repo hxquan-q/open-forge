@@ -292,12 +292,12 @@ class ServerProtocolTests(unittest.TestCase):
         thread_ids = []
 
         class BlockingUia(FakeUia):
-            def describe(self, node, check):
+            def describe(self, node, check, desktop_icon_view=False):
                 thread_ids.append(threading.get_ident())
                 entered.set()
                 if not deliver.wait(timeout=4):
                     raise RuntimeError("Fixture UIA call was not released")
-                return super().describe(node, check)
+                return super().describe(node, check, desktop_icon_view)
 
             def close(self):
                 thread_ids.append(threading.get_ident())

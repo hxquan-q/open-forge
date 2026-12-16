@@ -36,6 +36,7 @@ class Element:
     offscreen: bool
     focused: bool
     automation_id: str = ""
+    name_display_only: bool = False
 
 
 class BudgetExceeded(Exception):
@@ -81,13 +82,14 @@ class UiSnapshots:
         refs, lines, visited = {}, [], set()
         clipped = False
         try:
+            desktop_icon_view = self._is_desktop_icon_view(target)
             root = budget.read(self.api.root, int(target["hwnd"]))
             pending = [(root, 0)] if root is not None else []
             count = 0
             while pending and count < MAX_NODES and len(lines) < MAX_LINES:
                 node, depth = pending.pop()
                 count += 1
-                data = budget.read(self.api.describe, node, budget.checkpoint)
+                data = budget.read(self.api.describe, node, budget.checkpoint, desktop_icon_view and depth > 0)
                 if data.runtime_id and data.runtime_id in visited:
                     clipped = True
                     continue
@@ -103,7 +105,7 @@ class UiSnapshots:
                 if data.protected is True:
                     lines.append(f"{'  ' * depth}{data.role} [protected]")
                     continue
-                label = data.name if data.protected is False else ""
+                label = data.name if data.protected is False or data.name_display_only else ""
                 if label or data.role in TARGET_ROLES:
                     identity = len(refs) + 1
                     left, top, right, bottom = data.rect
@@ -138,6 +140,16 @@ class UiSnapshots:
         elif "[unnamed]" in "\n".join(lines):
             summary += "\nUnnamed controls need visual localization. Use a fresh screenshot and point tools if the selected model receives images; otherwise report the limitation."
         return f"UIA snapshotId={revision}; window={desktop_label(target['title'])}\n" + "\n".join(lines) + summary
+
+    def _is_desktop_icon_view(self, target):
+        # The name exception is limited to the observed Explorer desktop icon view, never to every list item.
+        if target.get("surface") != "desktop" or target.get("className") != "SHELLDLL_DefView":
+            return False
+        try:
+            self.windows.validate_observation_target(target)
+        except DesktopError:
+            return False
+        return self.windows.shell_handle("desktop") == int(target["hwnd"])
 
     def act(self, saved, value, cancelled):
         if saved is None or saved[0] != value["snapshotId"] or self.clock() - saved[4] > REFERENCE_SECONDS:
@@ -228,7 +240,7 @@ class WindowsUia:
     def root(self, hwnd):
         return self.auto.ControlFromHandle(hwnd)
 
-    def describe(self, control, check):
+    def describe(self, control, check, desktop_icon_view=False):
         check()
         password = control.GetPropertyValueEx(30019, True)  # IsPassword, without provider default
         if type(password) is not bool:
@@ -242,7 +254,8 @@ class WindowsUia:
         check()
         rid = tuple(control.GetRuntimeId() or ())
         check()
-        name = (control.Name or "")[:320] if password is False else ""
+        name_display_only = password is None and desktop_icon_view and control.ControlTypeName == "ListItemControl"
+        name = (control.Name or "")[:320] if password is False or name_display_only else ""
         check()
         enabled = bool(control.IsEnabled)
         check()
@@ -251,7 +264,7 @@ class WindowsUia:
         focused = bool(control.HasKeyboardFocus)
         check()
         automation_id = (control.AutomationId or "")[:128]
-        return Element(rid, role, name, (rect.left, rect.top, rect.right, rect.bottom), password, enabled, offscreen, focused, automation_id)
+        return Element(rid, role, name, (rect.left, rect.top, rect.right, rect.bottom), password, enabled, offscreen, focused, automation_id, name_display_only)
 
     def child(self, control):
         return control.GetFirstChildControl()

@@ -3,6 +3,7 @@ import re
 import threading
 import unittest
 from dataclasses import replace
+from types import SimpleNamespace
 
 from executor import Executor
 from test_executor import FakeWindows, NativeFixture, TARGET
@@ -31,7 +32,7 @@ class FakeUia:
     def root(self, hwnd):
         return self.tree
 
-    def describe(self, node, check):
+    def describe(self, node, check, desktop_icon_view=False):
         self.reads += 1
         check()
         return node.data
@@ -66,6 +67,96 @@ class FakeUia:
         self.closed = True
 
 
+class UiaControl:
+    """Fake uiautomation control exposing only the properties the native adapter may read."""
+
+    def __init__(self, uid, name, control_type, password=None, children=()):
+        self.uid = uid
+        self._name = name
+        self.ControlTypeName = control_type
+        self.password = password
+        self.children = list(children)
+        self.parent = None
+        self.name_reads = 0
+        for child in self.children:
+            child.parent = self
+
+    @property
+    def Name(self):
+        self.name_reads += 1
+        if self.password is True:
+            raise AssertionError("Read Name from a password control")
+        return self._name
+
+    def GetPropertyValueEx(self, prop, ignore_default):
+        if (prop, ignore_default) != (30019, True):
+            raise AssertionError("Must only probe IsPassword")
+        return self.password
+
+    @property
+    def BoundingRectangle(self):
+        return SimpleNamespace(left=1, top=2, right=30, bottom=40)
+
+    def GetRuntimeId(self):
+        return (self.uid,)
+
+    @property
+    def IsEnabled(self):
+        return True
+
+    @property
+    def IsOffscreen(self):
+        return False
+
+    @property
+    def HasKeyboardFocus(self):
+        return False
+
+    @property
+    def AutomationId(self):
+        return ""
+
+    def GetFirstChildControl(self):
+        return next(iter(self.children), None)
+
+    def GetNextSiblingControl(self):
+        if self.parent is None:
+            return None
+        index = self.parent.children.index(self) + 1
+        return self.parent.children[index] if index < len(self.parent.children) else None
+
+    def GetParentControl(self):
+        return self.parent
+
+
+def control_adapter(root):
+    adapter = WindowsUia.__new__(WindowsUia)
+    adapter.auto = SimpleNamespace(ControlFromHandle=lambda _hwnd: root, ControlsAreSame=lambda left, right: left is right)
+    adapter.role_name = lambda value: re.sub("(?<!^)(?=[A-Z])", " ", value.replace("Control", "")).lower()
+    return adapter
+
+
+class ShellTargetWindows(FakeWindows):
+    def __init__(self, target):
+        super().__init__()
+        self.shell_target_value = target
+
+    def shell_handle(self, surface):
+        return int(self.shell_target_value["hwnd"]) if surface == self.shell_target_value.get("surface") else 0
+
+    def shell_target(self, surface):
+        if surface != self.shell_target_value.get("surface"):
+            raise DesktopError("shell_surface_unavailable")
+        return dict(self.shell_target_value)
+
+    def validate_observation_target(self, target, require_foreground=False):
+        if "surface" in target:
+            if target != self.shell_target_value or self.shell_handle(target["surface"]) != int(target["hwnd"]):
+                raise DesktopError("stale_reference")
+            return dict(target)
+        return super().validate_observation_target(target, require_foreground)
+
+
 class SnapshotTests(unittest.TestCase):
     def setUp(self):
         self.windows, self.native = FakeWindows(), NativeFixture()
@@ -86,6 +177,53 @@ class SnapshotTests(unittest.TestCase):
         revision = re.search(r"snapshotId=([a-f0-9]+)", receipt["text"]).group(1)
         element = re.search(rf'^\s*(\d+) {role} "{re.escape(name)}"', receipt["text"], re.M).group(1)
         return {"snapshotId": revision, "element": int(element)}, receipt["text"]
+
+    def native_snapshot(self, root, windows, window=None):
+        fields = {} if window is None else {"window": window}
+        engine = Executor(windows, self.native.input_factory, lambda: control_adapter(root))
+        return engine.run({"op": "execute", "input": {"action": "snapshot", **fields}}, threading.Event())["text"]
+
+    @staticmethod
+    def shell_target(surface, hwnd, class_name):
+        target = {**TARGET, "id": f"{surface}-target", "hwnd": hwnd, "className": class_name, "surface": surface, "title": surface}
+        return target, ShellTargetWindows(target)
+
+    def test_confirmed_desktop_list_item_shows_its_name_when_is_password_is_unavailable(self):
+        for password in (None, object()):
+            with self.subTest(password=password):
+                _, windows = self.shell_target("desktop", "777", "SHELLDLL_DefView")
+                item = UiaControl(2, "pwsl", "ListItemControl", password)
+                root = UiaControl(1, "Desktop", "PaneControl", password, children=[item])
+                text = self.native_snapshot(root, windows, "desktop")
+                self.assertIn('list item "pwsl"', text)
+                self.assertNotIn("Desktop", text)
+                self.assertNotIn("[unnamed]", text)
+                self.assertIsNone(re.search(r'^\s*\d+ list item "pwsl"', text, re.M))
+                self.assertEqual(item.name_reads, 1)
+
+    def test_confirmed_desktop_password_list_item_never_reads_or_shows_its_name(self):
+        _, windows = self.shell_target("desktop", "777", "SHELLDLL_DefView")
+        item = UiaControl(2, "pwsl-secret", "ListItemControl", True)
+        root = UiaControl(1, "Desktop", "PaneControl", None, children=[item])
+        text = self.native_snapshot(root, windows, "desktop")
+        self.assertIn("list item [protected]", text)
+        self.assertNotIn("pwsl-secret", text)
+        self.assertEqual(item.name_reads, 0)
+
+    def test_list_item_name_stays_hidden_outside_a_confirmed_desktop_icon_view(self):
+        cases = (
+            ("foreground", None, FakeWindows(), None),
+            ("taskbar", "taskbar", self.shell_target("taskbar", "778", "Shell_TrayWnd")[1], "taskbar"),
+            ("desktop-shell-fallback", "desktop", self.shell_target("desktop", "779", "Progman")[1], "desktop"),
+        )
+        for name, _, windows, window in cases:
+            with self.subTest(target=name):
+                item = UiaControl(2, "pwsl", "ListItemControl", None)
+                root = UiaControl(1, "Example", "WindowControl", False, children=[item])
+                text = self.native_snapshot(root, windows, window)
+                self.assertIn('list item "" [unnamed]', text)
+                self.assertNotIn("pwsl", text)
+                self.assertEqual(item.name_reads, 0)
 
     def test_window_list_focus_snapshot_click_replace_scroll_and_reobserve_without_coordinates(self):
         windows = self.run_action("list_windows")["text"]
