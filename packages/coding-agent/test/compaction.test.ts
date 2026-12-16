@@ -158,6 +158,60 @@ describe("Token calculation", () => {
 		expect(calculateContextTokens(usage)).toBe(0);
 	});
 
+	it("keeps the cached baseline and estimates the whole tail after an unreported reply", () => {
+		const baseline = createAssistantMessage("baseline", { ...createMockUsage(100, 50, 20, 10), totalTokens: 0 });
+		const reply = createAssistantMessage("fallback", createMockUsage(0, 0));
+		const tail = createUserMessage("tail");
+		const messages = [createUserMessage("head"), baseline, reply, tail];
+		expect(estimateContextTokens(messages)).toEqual({
+			tokens: 183,
+			usageTokens: 180,
+			trailingTokens: 3,
+			lastUsageIndex: 1,
+		});
+		expect(getLastAssistantUsage(messages.map(createMessageEntry))).toEqual(baseline.usage);
+	});
+
+	it("estimates the entire history when reopened records have no reported usage", () => {
+		const messages = [
+			createUserMessage("head"),
+			createAssistantMessage("fallback", createMockUsage(0, 0)),
+			createUserMessage("tail"),
+		];
+		const jsonl = [
+			{
+				type: "session",
+				version: 3,
+				id: "legacy-zero-usage",
+				timestamp: "2026-01-01T00:00:00.000Z",
+				cwd: "fixture",
+			},
+			...messages.map(createMessageEntry),
+		]
+			.map((record) => JSON.stringify(record))
+			.join("\n");
+		const reopened = buildSessionContext(parseCodingAgentLegacySessionDocument(jsonl).entries).messages;
+		expect(reopened).toHaveLength(messages.length);
+		expect(estimateContextTokens(reopened)).toEqual({
+			tokens: 4,
+			usageTokens: 0,
+			trailingTokens: 4,
+			lastUsageIndex: null,
+		});
+	});
+
+	it("keeps a provider-reported zero as a valid recent baseline", () => {
+		const reply = createAssistantMessage("zero", { ...createMockUsage(0, 0), usageReporting: "reported" });
+		const messages = [createAssistantMessage("prior"), reply, createUserMessage("tail")];
+		expect(estimateContextTokens(messages)).toEqual({
+			tokens: 1,
+			usageTokens: 0,
+			trailingTokens: 1,
+			lastUsageIndex: 1,
+		});
+		expect(getLastAssistantUsage(messages.map(createMessageEntry))).toEqual(reply.usage);
+	});
+
 	it("keeps the chars/4 estimate for ASCII text", () => {
 		expect(estimateTokens(createToolResult("a".repeat(4000)))).toBe(1000);
 	});

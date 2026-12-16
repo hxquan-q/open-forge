@@ -999,11 +999,14 @@ class RuntimeSessionEventSink implements EventSink {
 			};
 		}
 		if (event.type !== "usage.update") return event;
-		const contextTokens = state.contextTokens ?? event.input + event.output + event.cacheRead + event.cacheWrite;
+		const contextTokens =
+			state.contextTokens ??
+			(event.contextTokens === null ? null : event.input + event.output + event.cacheRead + event.cacheWrite);
 		return {
 			...event,
 			contextTokens,
-			contextPercent: state.contextWindow > 0 ? (contextTokens / state.contextWindow) * 100 : null,
+			contextPercent:
+				contextTokens !== null && state.contextWindow > 0 ? (contextTokens / state.contextWindow) * 100 : null,
 			contextWindow: state.contextWindow,
 			...(state.contextComposition ? { contextComposition: state.contextComposition } : {}),
 		};

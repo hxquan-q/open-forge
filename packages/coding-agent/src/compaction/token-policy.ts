@@ -1,5 +1,6 @@
 import type { AgentMessage } from "@vetta/agent-core";
 import type { AssistantMessage, Usage } from "@vetta/ai";
+import { hasReportedUsage } from "@vetta/ai";
 import type { CompactionHistoryEntry, CompactionSettings } from "./contracts.js";
 
 export function calculateContextTokens(usage: Usage): number {
@@ -10,7 +11,7 @@ function getAssistantUsage(message: AgentMessage): Usage | undefined {
 	if (message.role !== "assistant" || !("usage" in message)) return undefined;
 	const assistantMessage = message as AssistantMessage;
 	if (assistantMessage.stopReason === "aborted" || assistantMessage.stopReason === "error") return undefined;
-	return assistantMessage.usage;
+	return hasReportedUsage(assistantMessage.usage) ? assistantMessage.usage : undefined;
 }
 
 export function getLastAssistantUsage(entries: readonly CompactionHistoryEntry[]): Usage | undefined {

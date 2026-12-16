@@ -1,6 +1,10 @@
 import { Value } from "@sinclair/typebox/value";
 import { describe, expect, it } from "vitest";
-import { ConversationMessageSchema } from "../src/conversation/record-schema.js";
+import {
+	CONVERSATION_SCHEMA_VERSION,
+	ConversationMessageSchema,
+	readConversationEventRecord,
+} from "../src/conversation/record-schema.js";
 
 function assistantUsage(cacheUsageReporting?: "unavailable" | "read-only" | "read-write") {
 	return {
@@ -24,6 +28,32 @@ function assistantUsage(cacheUsageReporting?: "unavailable" | "read-only" | "rea
 }
 
 describe("conversation cache usage reporting", () => {
+	it.each([undefined, "reported"])("round-trips an all-zero assistant record with reporting marker %s", (marker) => {
+		const base = assistantUsage("read-only");
+		const usage = {
+			...base.usage,
+			input: 0,
+			output: 0,
+			totalTokens: 0,
+			...(marker === undefined ? {} : { usageReporting: marker }),
+		};
+		const record = {
+			recordType: "conversation.event",
+			schemaVersion: CONVERSATION_SCHEMA_VERSION,
+			sequence: 1,
+			documentEntry: null,
+			event: {
+				type: "message.appended",
+				sessionId: "session-1",
+				turnId: "turn-1",
+				timestamp: 1,
+				message: { ...base, usage },
+			},
+		};
+		expect(readConversationEventRecord(JSON.parse(JSON.stringify(record)))).toMatchObject({
+			event: { message: { usage } },
+		});
+	});
 	it("accepts both historical records and the additive cache reporting field", () => {
 		expect(Value.Check(ConversationMessageSchema, assistantUsage())).toBe(true);
 		expect(Value.Check(ConversationMessageSchema, assistantUsage("read-only"))).toBe(true);

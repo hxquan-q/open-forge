@@ -314,6 +314,9 @@ function updateUsage(output: AssistantMessage, model: Model<"openai-completions"
 		cacheRead: cachedTokens,
 		cacheWrite: 0,
 		totalTokens: input + outputTokens + cachedTokens,
+		...(Number.isFinite(chunk.usage.prompt_tokens) && Number.isFinite(chunk.usage.completion_tokens)
+			? { usageReporting: "reported" }
+			: {}),
 		cacheUsageReporting: reportedCachedTokens === undefined ? "unavailable" : "read-only",
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 	};

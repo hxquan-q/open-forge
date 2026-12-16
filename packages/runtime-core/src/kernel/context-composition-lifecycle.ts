@@ -4,6 +4,7 @@ import {
 	type AssistantMessage,
 	AssistantMessageEventStream,
 	type Context,
+	hasReportedUsage,
 	type Message,
 	type Model,
 	streamSimple,
@@ -190,6 +191,7 @@ function findCurrentInputIndex(messages: readonly Message[], input: Message | un
 	return -1;
 }
 
-function providerInputTokens(message: Readonly<AssistantMessage>): number {
-	return message.usage.input + message.usage.cacheRead + message.usage.cacheWrite;
+function providerInputTokens(message: Readonly<AssistantMessage>): number | null {
+	const { usage } = message;
+	return hasReportedUsage(usage) ? usage.input + usage.cacheRead + usage.cacheWrite : null;
 }

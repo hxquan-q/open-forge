@@ -84,11 +84,24 @@ export interface Usage {
 	cacheRead: number;
 	cacheWrite: number;
 	totalTokens: number;
+	/** Distinguishes a provider-reported zero from a placeholder or historical all-zero record. */
+	usageReporting?: "reported";
 	/** Missing on historical records and treated as `unavailable`. */
 	cacheUsageReporting?: CacheUsageReporting;
 	/** Optional privacy-safe request-prefix diagnostics for this model call. */
 	promptCache?: PromptCacheDiagnostics;
 	cost: UsageCost;
+}
+
+export function hasReportedUsage(usage: Readonly<Usage>): boolean {
+	return (
+		usage.usageReporting === "reported" ||
+		usage.totalTokens !== 0 ||
+		usage.input !== 0 ||
+		usage.output !== 0 ||
+		usage.cacheRead !== 0 ||
+		usage.cacheWrite !== 0
+	);
 }
 
 export interface PromptCacheUsageLike {
