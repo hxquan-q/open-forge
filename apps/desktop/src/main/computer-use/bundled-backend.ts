@@ -24,6 +24,16 @@ const BackendResultSchema = Type.Object(
 				{ additionalProperties: false },
 			),
 		),
+		observationId: Type.Optional(Type.String({ minLength: 1, maxLength: 128 })),
+		progress: Type.Optional(
+			Type.Object(
+				{
+					completed: Type.Integer({ minimum: 0 }),
+					total: Type.Integer({ minimum: 1 }),
+				},
+				{ additionalProperties: false },
+			),
+		),
 	},
 	{ additionalProperties: false },
 );

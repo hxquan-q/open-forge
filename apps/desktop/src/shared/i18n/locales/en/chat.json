@@ -1138,7 +1138,9 @@
 		},
 		"progressGroup": {
 			"fallbackTitle": "Working",
-			"genericDone": "Completed {{count}} steps",
+			"genericDone": "Called {{count}} tools",
+			"computerSummary": "{{observations}} observations · {{sent}} actions sent (goal unverified) · {{failed}} failures not sent · {{unknown}} outcomes unknown",
+			"computerSummaryNoUnknown": "{{observations}} observations · {{sent}} actions sent (goal unverified) · {{failed}} failures not sent",
 			"genericRunning": "Working on it",
 			"thinking": "Thinking",
 			"thinkingActivity": "Thinking: {{text}}",

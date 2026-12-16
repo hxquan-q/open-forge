@@ -175,6 +175,26 @@ class SnapshotTests(unittest.TestCase):
         self.engine.close()
         self.assertTrue(self.uia.closed)
 
+    def test_unnamed_icon_without_pattern_falls_back_only_with_a_fresh_screenshot_revision(self):
+        self.uia.tree = Node(1, "Desktop", "window", children=[Node(2, "", "button")])
+        observed = self.run_action("snapshot")
+        self.assertIn('button "" [unnamed]', observed["text"])
+        self.assertIn("Unnamed controls need visual localization", observed["text"])
+        snapshot_id = re.search(r"snapshotId=([a-f0-9]+)", observed["text"]).group(1)
+        element = re.search(r"^\s*(\d+) button", observed["text"], re.M).group(1)
+        self.uia.supported = False
+        with self.assertRaisesRegex(DesktopError, "uia_pattern_unavailable"):
+            self.run_action("click", snapshotId=snapshot_id, element=int(element))
+        self.assertEqual(self.native.events, [])
+        with self.assertRaisesRegex(DesktopError, "stale_reference"):
+            self.run_action("click", snapshotId=snapshot_id, element=int(element))
+        screenshot = self.run_action("observe")
+        revision = re.search(r"revision=([a-f0-9]+)", screenshot["text"]).group(1)
+        old = screenshot["text"]
+        self.assertIn("Use screenshot-local coordinates", old)
+        self.run_action("click", revision=revision, x=25, y=25)
+        self.assertEqual(self.native.events, [("click", -50, 100)])
+
     def test_cancellation_after_a_dispatched_uia_action_does_not_claim_no_action_occurred(self):
         element, _ = self.snapshot("button", "Apply [misleading]")
         original = self.uia.prepare

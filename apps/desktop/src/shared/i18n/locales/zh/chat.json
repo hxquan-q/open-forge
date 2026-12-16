@@ -1138,7 +1138,9 @@
 		},
 		"progressGroup": {
 			"fallbackTitle": "正在处理",
-			"genericDone": "完成了 {{count}} 步操作",
+			"genericDone": "调用了 {{count}} 次工具",
+			"computerSummary": "观察 {{observations}} 次 · 已发送操作 {{sent}} 次（目标未验证） · 未发送失败 {{failed}} 次 · 结果未知 {{unknown}} 次",
+			"computerSummaryNoUnknown": "观察 {{observations}} 次 · 已发送操作 {{sent}} 次（目标未验证） · 未发送失败 {{failed}} 次",
 			"genericRunning": "正在处理…",
 			"thinking": "正在思考",
 			"thinkingActivity": "思考：{{text}}",

@@ -7,6 +7,7 @@ import {
 	type RuntimeToolResult,
 	type SessionInputRequest,
 } from "@vetta/runtime-core/kernel";
+import { createRuntimeObservationPublisher, type RuntimeObservationRecord } from "@vetta/runtime-core/observation";
 import { SessionExtensionComposition, SessionExtensionFunctionRegistry } from "@vetta/runtime-core/session-extensions";
 import { describe, expect, it } from "vitest";
 import { CodingAgentModelCallMessageFinalizer } from "../../model-context/model-call-message-finalizer.js";
@@ -67,7 +68,7 @@ describe("computer use host function extension", () => {
 				signal,
 				reason: "turn" as const,
 			};
-			const contribution = { ...identity, signal };
+			const contribution = { ...identity, signal, modelBinding: { model: recordedModel } };
 			const disabled = await provider?.bindForTurn?.({ ...acquire, request: structuredClone(input) });
 			expect(await disabled?.contribute(contribution)).toEqual({});
 			await disabled?.releaseTurnBinding?.();
@@ -78,37 +79,62 @@ describe("computer use host function extension", () => {
 				"computer_observe",
 				"computer_list_windows",
 				"computer_focus_window",
-				"computer_click",
+				"computer_click_element",
+				"computer_click_point",
 				"computer_press",
 				"computer_type",
-				"computer_scroll",
+				"computer_set_value",
+				"computer_scroll_element",
+				"computer_scroll_point",
+				"computer_drag_point",
 			]);
 			for (const tool of tools) expect(tool.inputSchema).toMatchObject({ type: "object" });
-			const click = tools.find(({ name }) => name === "computer_click");
-			expect(click?.validateInput?.({ snapshotId: "tree", element: 1 })).toEqual({
+			const clickElement = tools.find(({ name }) => name === "computer_click_element");
+			expect(clickElement?.validateInput?.({ snapshotId: "tree", element: 1 })).toEqual({
 				action: "click",
 				snapshotId: "tree",
 				element: 1,
 			});
-			expect(click?.validateInput?.({ revision: "image", x: 30, y: 30 })).toEqual({
+			const clickPoint = tools.find(({ name }) => name === "computer_click_point");
+			expect(clickPoint?.validateInput?.({ revision: "image", x: 30, y: 30 })).toEqual({
 				action: "click",
 				revision: "image",
 				x: 30,
 				y: 30,
 			});
-			expect(click?.validateInput?.({ revision: "image", x: 30, y: 30, count: 2 })).toEqual({
+			expect(clickPoint?.validateInput?.({ revision: "image", x: 30, y: 30, count: 2 })).toEqual({
 				action: "click",
 				revision: "image",
 				x: 30,
 				y: 30,
 				count: 2,
 			});
-			expect(() => click?.validateInput?.({ revision: "image", x: 30, y: 30, count: 3 })).toThrow(
-				"Invalid computer_use input",
+			expect(() => clickPoint?.validateInput?.({ revision: "image", x: 30, y: 30, count: 3 })).toThrow(
+				"Invalid computer_use input [invalid_field_value]",
 			);
 			expect(() =>
-				click?.validateInput?.({ snapshotId: "tree", element: 1, revision: "image", x: 30, y: 30 }),
-			).toThrow("Invalid computer_use input");
+				clickElement?.validateInput?.({ snapshotId: "tree", element: 1, revision: "image", x: 30, y: 30 }),
+			).toThrow("Invalid computer_use input [conflicting_locators]");
+			expect(() => clickPoint?.validateInput?.({ revision: "image", x: 30 })).toThrow(
+				"Invalid computer_use input [incomplete_locator]",
+			);
+			expect(() => clickPoint?.validateInput?.({})).toThrow("Invalid computer_use input [incomplete_locator]");
+			expect(() => clickElement?.validateInput?.({ snapshotId: "tree", element: 1, count: 1 })).toThrow(
+				"Invalid computer_use input [unexpected_field]",
+			);
+			expect(clickPoint?.inputSchema).toMatchObject({
+				type: "object",
+				required: ["revision", "x", "y"],
+				additionalProperties: false,
+			});
+			expect(clickElement?.inputSchema).toMatchObject({
+				type: "object",
+				required: ["snapshotId", "element"],
+				additionalProperties: false,
+			});
+			const press = tools.find(({ name }) => name === "computer_press");
+			expect(press?.inputSchema).toMatchObject({ required: ["keys", "target"] });
+			expect(() => press?.validateInput?.({ keys: "enter" })).toThrow("Invalid computer_use input [missing_field]");
 			const observe: RuntimeToolDefinition | undefined = tools.find(({ name }) => name === "computer_observe");
 			if (!observe) throw new Error("Missing observe");
 			const execution = { ...identity, signal, toolCallId: "call", input: { action: "observe" } };
@@ -152,7 +178,7 @@ describe("computer use host function extension", () => {
 			async (snapshotFor) => {
 				const contexts = await runRecordedTurn(snapshotFor(input, shellTools), [
 					[
-						["computer_click", { revision: "screen", x: 1, y: 2 }],
+						["computer_click_point", { revision: "screen", x: 1, y: 2 }],
 						["bash", {}],
 					],
 					[
@@ -167,7 +193,7 @@ describe("computer use host function extension", () => {
 				expect(contexts[1]?.messages).toContainEqual(
 					expect.objectContaining({
 						role: "toolResult",
-						toolName: "computer_click",
+						toolName: "computer_click_point",
 						isError: true,
 					}),
 				);
@@ -255,6 +281,223 @@ describe("computer use host function extension", () => {
 			);
 		},
 	);
+	it("withholds point tools and image-oriented instructions from a non-vision model", async () => {
+		await withDesktopProvider(
+			() => ({ content: [{ type: "text", text: "Observed" }] }),
+			async (snapshotFor) => {
+				const snapshot = await snapshotFor(input);
+				const provider = snapshot.modelCallProviders?.[0];
+				const offer = await provider?.contribute({
+					...identity,
+					signal: new AbortController().signal,
+					modelBinding: { model: { ...recordedModel, input: ["text"] } },
+				});
+				const names = (offer?.tools ?? []).map(({ name }) => name);
+				expect(names).toContain("computer_click_element");
+				expect(names).toContain("computer_snapshot");
+				expect(names).not.toContain("computer_click_point");
+				expect(names).not.toContain("computer_scroll_point");
+				expect(names).not.toContain("computer_drag_point");
+				const instructions = (offer?.instructions ?? []).map(({ content }) => content).join("\n");
+				expect(instructions).toContain("cannot receive images");
+				expect(instructions).not.toContain("call computer_observe and use point tools");
+			},
+		);
+	});
+
+	it("records sanitized diagnostics for whether the screenshot reached the provider request", async () => {
+		const records: RuntimeObservationRecord[] = [];
+		const publisher = createRuntimeObservationPublisher({
+			port: { record: (record) => void records.push(record) },
+		});
+		const data = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGdUAAAAASUVORK5CYII=";
+		await withDesktopProvider(
+			() => ({
+				content: [
+					{ type: "text", text: "Full desktop screenshot; revision=obs-123; secret-window-title" },
+					{ type: "image", data, mimeType: "image/png" },
+				],
+			}),
+			async (snapshotFor) => {
+				await snapshotFor(input);
+				const messages = [
+					{
+						role: "toolResult" as const,
+						toolCallId: "call-observe",
+						toolName: "computer_observe",
+						content: [
+							{ type: "text" as const, text: "Full desktop screenshot; revision=obs-123; secret-window-title" },
+							{ type: "image" as const, data, mimeType: "image/png" },
+						],
+						details: { observationId: "obs-123" },
+						isError: false,
+						timestamp: 2,
+					},
+				];
+				const finalizer = new CodingAgentModelCallMessageFinalizer(
+					undefined,
+					undefined,
+					undefined,
+					undefined,
+					undefined,
+					publisher,
+				);
+				await finalizer.finalize(
+					{
+						...identity,
+						messages,
+						modelBinding: { model: recordedModel },
+					},
+					new AbortController().signal,
+				);
+				expect(records).toHaveLength(1);
+				const payload = records[0]?.payload as Record<string, unknown>;
+				expect(payload).toMatchObject({
+					toolName: "computer_observe",
+					targetType: "desktop",
+					observationId: "obs-123",
+					imageInProviderRequest: true,
+				});
+				expect(JSON.stringify(payload)).not.toContain("secret-window-title");
+				expect(JSON.stringify(payload)).not.toContain(data);
+			},
+		);
+	});
+
+	it("stops a repeated no-progress cycle with a visible reason and normal workflows keep running", async () => {
+		const failedCalls: string[] = [];
+		const failure = {
+			isError: true,
+			content: [
+				{
+					type: "text" as const,
+					text: JSON.stringify({ ok: false, code: "uia_pattern_unavailable", actionSent: "no" }),
+				},
+			],
+			details: { code: "uia_pattern_unavailable", actionSent: "no" },
+		};
+		await withDesktopProvider(
+			(value) => {
+				failedCalls.push(value.action);
+				return failure;
+			},
+			async (snapshotFor) => {
+				const contexts = await runRecordedTurn(snapshotFor(input), [
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[],
+				]);
+				expect(failedCalls).toEqual(["click", "click"]);
+				expect(JSON.stringify(contexts[2]?.messages)).toContain("stopped_repeated_failure");
+				expect(contexts[2]?.tools ?? []).toEqual([]);
+				expect(contexts[2]?.systemPrompt ?? "").toContain("halted for this turn");
+			},
+		);
+
+		const healthyCalls: string[] = [];
+		await withDesktopProvider(
+			(value) => {
+				healthyCalls.push(value.action);
+				return { content: [{ type: "text" as const, text: "ok" }] };
+			},
+			async (snapshotFor) => {
+				const contexts = await runRecordedTurn(snapshotFor(input), [
+					[["computer_snapshot", {}]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_snapshot", {}]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[],
+				]);
+				expect(healthyCalls).toEqual(["snapshot", "click", "snapshot", "click"]);
+				expect(contexts.at(-1)?.tools?.some(({ name }) => name === "computer_click_element")).toBe(true);
+				expect(contexts.at(-1)?.systemPrompt ?? "").not.toContain("halted for this turn");
+			},
+		);
+	});
+
+	it("blocks a blind action after an unknown outcome until a fresh observation, without replay", async () => {
+		const hostCalls: string[] = [];
+		let clickCalls = 0;
+		await withDesktopProvider(
+			(value) => {
+				hostCalls.push(value.action);
+				if (value.action === "snapshot") return { content: [{ type: "text" as const, text: "snapshot ok" }] };
+				clickCalls += 1;
+				if (clickCalls === 1)
+					return {
+						isError: true,
+						content: [
+							{
+								type: "text" as const,
+								text: JSON.stringify({ ok: false, code: "action_outcome_unknown", actionSent: "unknown" }),
+							},
+						],
+						details: { code: "action_outcome_unknown", actionSent: "unknown" },
+					};
+				return { content: [{ type: "text" as const, text: "ok" }] };
+			},
+			async (snapshotFor) => {
+				const contexts = await runRecordedTurn(snapshotFor(input), [
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_snapshot", {}]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[],
+				]);
+				expect(hostCalls).toEqual(["click", "snapshot", "click"]);
+				expect(JSON.stringify(contexts[2]?.messages)).toContain("observation_required");
+				expect(contexts.at(-1)?.systemPrompt ?? "").not.toContain("halted for this turn");
+			},
+		);
+	});
+
+	it("continues from an unsent UIA failure through a fresh visual reference when the model can see images", async () => {
+		const hostCalls: ComputerUseInput[] = [];
+		const image = {
+			type: "image" as const,
+			data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGdUAAAAASUVORK5CYII=",
+			mimeType: "image/png",
+		};
+		await withDesktopProvider(
+			(input) => {
+				hostCalls.push(input);
+				if (input.action === "click" && "element" in input)
+					return {
+						isError: true,
+						content: [
+							{
+								type: "text",
+								text: JSON.stringify({ ok: false, code: "uia_pattern_unavailable", actionSent: "no" }),
+							},
+						],
+						details: { code: "uia_pattern_unavailable", actionSent: "no" },
+					};
+				if (input.action === "observe")
+					return {
+						content: [
+							{
+								type: "text",
+								text: "Full desktop screenshot; revision=fresh-1; size=2x2; virtual desktop origin=(0,0).",
+							},
+							image,
+						],
+						details: { observationId: "fresh-1" },
+					};
+				return { content: [{ type: "text", text: "ok" }], details: { actionSent: "yes", verified: false } };
+			},
+			async (snapshotFor) => {
+				const contexts = await runRecordedTurn(snapshotFor(input), [
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_observe", {}]],
+					[["computer_click_point", { revision: "fresh-1", x: 1, y: 1 }]],
+					[],
+				]);
+				expect(hostCalls.map(({ action }) => action)).toEqual(["click", "observe", "click"]);
+				expect(hostCalls[2]).toMatchObject({ action: "click", revision: "fresh-1", x: 1, y: 1 });
+				expect(contexts.at(-1)?.systemPrompt ?? "").not.toContain("halted for this turn");
+			},
+		);
+	});
 });
 
 function fakeResponsesStream(observe: boolean): Response {
@@ -367,7 +610,7 @@ const recordedModel: Model<"openai-responses"> = {
 	provider: "openai",
 	baseUrl: "https://example.invalid",
 	reasoning: false,
-	input: ["text"],
+	input: ["text", "image"],
 	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 	contextWindow: 8_000,
 	maxTokens: 1_000,

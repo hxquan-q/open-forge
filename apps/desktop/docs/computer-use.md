@@ -36,11 +36,19 @@ bun run --cwd apps/desktop verify:computer-use
 
 依赖锁与原始来源哈希在 `native/computer-use/dependencies.json`；许可随 `Resources/computer-use/licenses/` 及原样 wheel 的 dist-info 文件分发。架构见 [ADR-0154](../../../docs/adr/0154-windows-computer-use-bundled-backend.md)。
 
+## 后台驱动评估
+
+当前物理输入仍只支持前台/全局桌面，UIA 动作也按前台安全边界校验；不宣称任意后台窗口可用。应用与控件维度的捕获/点击/键盘/拖拽能力矩阵、限制和降级规则见 [Windows 电脑操作后台驱动提案](../../../project/research/RESEARCH-0053-windows-computer-use-background-driver-proposal.md)；该提案尚未实现，需要单独批准。
+
 ## 工具合同
 
 - `computer_snapshot`：默认取前台外部窗口，也能明确观察 `desktop`（桌面快捷方式）和 `taskbar`（任务栏搜索）。其他窗口用 `computer_list_windows` 枚举，并可通过 `computer_focus_window` 显式请求激活。任务栏的无障碍点击只用于可识别的搜索入口，不支持时可用最新截图。
-- 单击、填写、滚动可用当前树的 `snapshotId` 和 `element`。带节点的 `computer_type` 会替换整个可编辑值；物理输入和 `computer_press` 使用最新观察给出的 `keyboardTarget` 作为 `target`，不使用系统级窗口管理组合键。
-- `computer_observe` 返回图片数据和 `revision`。坐标点击或滚动只使用截图内的 `x,y` 及对应 `revision`；`computer_click` 加 `count: 2` 可一次发送原生双击。列窗不让仍有效的截图过期；动作、实际目标变化、更新截图、超时与停止使旧引用失效。输入回执只说明动作已发出，目标是否完成必须单独检查。结果未知时不补点。
+- 模型工具按定位方式拆分，每个顶层对象 Schema 只接受自己声明的字段：`computer_click_element`、`computer_scroll_element`、`computer_set_value` 使用当前树的 `snapshotId` 和 `element`；`computer_click_point`、`computer_scroll_point`、`computer_drag_point` 使用截图内的坐标和同一个最新 `revision`。`computer_type` 与 `computer_press` 使用最新观察给出的 `keyboardTarget` 作为 `target`。字段缺失、混用定位、额外字段或无效滚动量会得到可区分的错误码，且不会发送输入。
+- `computer_observe` 返回图片数据和 `revision`；只有本次结果文本明确图像已进入模型请求时才能使用其中坐标。若模型不能接收图片、图片被禁用或未发出，坐标工具不会提供给非视觉模型，结果也会明确说明没有发送图片。`computer_click_point` 的 `count: 2` 可一次发送原生左键双击。
+- 点击的 `button` 可选 `left` / `right` / `middle`（默认左键），`modifiers` 可选 `shift` / `ctrl` / `alt`；滚动也支持 `modifiers`；拖拽只使用同一张新鲜截图的起点和终点。修饰键按下、手势与释放在同一次宿主操作内完成，最多有界移动步数；取消、部分失败或目标变化会停止并清理本次注入的输入。Win 键和 Alt+Tab 等受限快捷键在整段序列预检中被拒绝。
+- 失败结果包含 `code` 与 `actionSent`（`no` / `yes` / `unknown`）。UIA 不支持时不会自动改成鼠标点击；动作结果未知时先观察，禁止自动重放或换后端；同一目标同类失败、未知结果和每回合输入预算由回合策略有界停止，并在下一次模型调用说明原因。读观察不算进展。
+- `computer_list_windows` 不让仍有效的截图过期；动作、实际目标变化、更新截图、超时（90 秒）与停止使旧引用失效。输入回执只说明动作已发出，目标是否完成必须单独检查。
+- 诊断日志只记录动作、目标类型、不透明观察 ID、错误码、动作状态和耗时；不记录原始截图、输入文本、按键内容或窗口标题。
 
 ## Windows 实机复测
 

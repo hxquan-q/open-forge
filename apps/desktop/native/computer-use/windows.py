@@ -13,7 +13,9 @@ TASKBAR_CLASSES = {"Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
 
 
 class DesktopError(Exception):
-    pass
+    def __init__(self, message, progress=None):
+        super().__init__(message)
+        self.progress = progress
 
 
 class Placement(C.Structure):

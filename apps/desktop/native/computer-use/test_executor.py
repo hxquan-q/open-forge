@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from executor import Executor, validate_command
+from executor import Executor, reject_unsafe_scans, validate_command
 from windows import DesktopError
 
 TARGET = {"id": "target", "hwnd": "123", "pid": 9, "started": "1234", "instance": "42", "className": "Editor", "exe": "C:/editor.exe", "title": "Example", "hidden": False, "showCommand": 1}
@@ -94,7 +94,8 @@ class NativeFixture:
 
     def __init__(self):
         self.held = set()
-        self.BTN = {"left": (2, 4)}
+        self.BTN = {"left": (2, 4), "right": (8, 16), "middle": (32, 64)}
+        self.user_held = set()
         self.events = []
         self.typed_units = []
         self.check = None
@@ -123,21 +124,34 @@ class NativeFixture:
     def key_input(self, value, up=False):
         return ("key", value, up)
 
+    def is_key_down(self, scan):
+        return scan in self.user_held
+
     def mouse_input(self, dx=0, dy=0, flags=0, data=0):
         return {"dx": dx, "dy": dy, "flags": flags, "data": data}
 
     def _raw(self, *values):
         for value in values:
             if isinstance(value, tuple) and value and value[0] == "key":
-                self.events.append(("release", value))
+                self.events.append(("key_up" if value[2] else "key_down", value[1]))
             elif isinstance(value, dict):
                 x, y = -100 + value["dx"] * 1000 // 65536, 50 + value["dy"] * 1000 // 65536
                 if value["flags"] & 2:
                     self.events.append(("click", x, y))
+                elif value["flags"] & 8:
+                    self.events.append(("right_click", x, y))
+                elif value["flags"] & 32:
+                    self.events.append(("middle_click", x, y))
                 elif value["flags"] & 2048:
                     self.events.extend([("move", x, y), ("wheel", value["data"] // 120)])
                 elif value["flags"] == 4:
                     self.events.append(("release", "left"))
+                elif value["flags"] == 16:
+                    self.events.append(("release", "right"))
+                elif value["flags"] == 64:
+                    self.events.append(("release", "middle"))
+                elif value["flags"] & 1 and (value["flags"] & (2 | 4 | 8 | 16 | 32 | 64 | 2048)) == 0:
+                    self.events.append(("move", x, y))
             elif isinstance(value, InputRecord):
                 key = value.u.ki
                 if key.dwFlags & 4 and not key.dwFlags & 2:
@@ -182,6 +196,123 @@ class ExecutorTests(unittest.TestCase):
         ):
             command = {"op": "execute", "input": value}
             self.assertEqual(validate_command(command), command)
+
+    def test_shift_left_click_right_middle_and_modifier_scroll_are_one_ordered_gesture_each(self):
+        for value, expected in (
+            (
+                {"action": "click", "button": "left", "modifiers": ["shift"]},
+                [("key_down", 42), ("click", -50, 100), ("key_up", 42)],
+            ),
+            (
+                {"action": "click", "button": "right", "modifiers": ["ctrl"]},
+                [("key_down", 29), ("right_click", -50, 100), ("key_up", 29)],
+            ),
+            (
+                {"action": "click", "button": "middle"},
+                [("middle_click", -50, 100)],
+            ),
+            (
+                {"action": "scroll", "amount": 2, "modifiers": ["alt"]},
+                [("key_down", 56), ("move", -50, 100), ("wheel", 2), ("key_up", 56)],
+            ),
+        ):
+            with self.subTest(value=value):
+                self.native.events.clear()
+                _, revision = self.observe()
+                result = self.call({"revision": revision, "x": 25, "y": 25, **value})
+                self.assertTrue(result["ok"])
+                self.assertEqual(self.native.events, expected)
+                self.assertEqual(self.native.held, set())
+
+    def test_user_held_modifier_is_not_released_by_a_gesture_cleanup(self):
+        _, revision = self.observe()
+        self.native.user_held.add(42)
+        result = self.call({"action": "click", "revision": revision, "x": 25, "y": 25, "modifiers": ["shift"]})
+        self.assertTrue(result["ok"])
+        self.assertEqual(self.native.events, [("click", -50, 100)])
+        self.assertEqual(self.native.held, set())
+
+    def test_drag_holds_modifier_and_button_then_releases_in_order(self):
+        _, revision = self.observe()
+        result = self.call({
+            "action": "drag",
+            "revision": revision,
+            "fromX": 10,
+            "fromY": 10,
+            "toX": 40,
+            "toY": 40,
+            "button": "right",
+            "modifiers": ["shift"],
+        })
+        self.assertTrue(result["ok"])
+        self.assertIn(("key_down", 42), self.native.events)
+        self.assertIn(("right_click", -80, 70), self.native.events)
+        self.assertIn(("release", "right"), self.native.events)
+        self.assertEqual(self.native.events[-1], ("key_up", 42))
+        self.assertEqual(self.native.held, set())
+
+    def test_drag_stops_on_foreground_change_after_input_and_reports_progress(self):
+        _, revision = self.observe()
+        original = self.native._raw
+        calls = [0]
+
+        def change_foreground(*packets):
+            original(*packets)
+            calls[0] += 1
+            if calls[0] == 2:
+                self.windows.foreground["hwnd"] = "456"
+
+        self.native._raw = change_foreground
+        with self.assertRaisesRegex(DesktopError, "action_outcome_unknown") as raised:
+            self.call({
+                "action": "drag",
+                "revision": revision,
+                "fromX": 10,
+                "fromY": 10,
+                "toX": 40,
+                "toY": 40,
+            })
+        self.assertIsNotNone(raised.exception.progress)
+        self.assertEqual(self.native.held, set())
+        self.assertIn(("release", "left"), self.native.events)
+
+    def test_drag_cancellation_cleans_only_injected_inputs(self):
+        _, revision = self.observe()
+        self.native.user_held.add(42)
+        original = self.native._raw
+        calls = [0]
+
+        def cancel(*packets):
+            original(*packets)
+            calls[0] += 1
+            if calls[0] == 2:
+                self.cancelled.set()
+
+        self.native._raw = cancel
+        with self.assertRaisesRegex(DesktopError, "action_outcome_unknown") as raised:
+            self.call({
+                "action": "drag",
+                "revision": revision,
+                "fromX": 10,
+                "fromY": 10,
+                "toX": 40,
+                "toY": 40,
+                "modifiers": ["shift"],
+            })
+        self.assertIsNotNone(raised.exception.progress)
+        self.assertEqual(self.native.held, set())
+        self.assertIn(("release", "left"), self.native.events)
+        self.assertNotIn(("key_up", 42), self.native.events)
+
+    def test_split_events_cannot_bypass_restricted_shortcuts(self):
+        with self.assertRaisesRegex(DesktopError, "unsafe_keyboard_shortcut"):
+            reject_unsafe_scans([0xE05B, 0x30])
+        with self.assertRaisesRegex(DesktopError, "unsafe_keyboard_shortcut"):
+            reject_unsafe_scans([0x38, 0x0F])
+        with self.assertRaisesRegex(DesktopError, "invalid_input"):
+            validate_command({"op": "execute", "input": {"action": "click", "revision": "r", "x": 0, "y": 0, "modifiers": ["win"]}})
+        with self.assertRaisesRegex(DesktopError, "invalid_input"):
+            validate_command({"op": "execute", "input": {"action": "click", "revision": "r", "x": 0, "y": 0, "button": "right", "count": 2}})
 
     def test_global_shortcut_cannot_hide_vetta_through_keyboard_input(self):
         self.observe()
@@ -356,6 +487,31 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual([packet["flags"] for packet in batches[1]], [4])
         self.assertEqual(self.native.held, set())
 
+    def test_partial_shift_right_click_releases_only_this_gesture(self):
+        _, revision = self.observe()
+        original = self.native._raw
+        calls = [0]
+
+        def fail_once(*packets):
+            calls[0] += 1
+            if calls[0] == 1:
+                raise OSError("partial send")
+            original(*packets)
+
+        with patch.object(self.native, "_raw", side_effect=fail_once):
+            with self.assertRaisesRegex(DesktopError, "action_outcome_unknown"):
+                self.call({
+                    "action": "click",
+                    "revision": revision,
+                    "x": 25,
+                    "y": 25,
+                    "button": "right",
+                    "modifiers": ["shift"],
+                })
+        self.assertEqual(self.native.held, set())
+        self.assertIn(("key_up", 42), self.native.events)
+        self.assertIn(("release", "right"), self.native.events)
+
     def test_partial_double_click_is_not_retried_and_requires_mouse_release(self):
         _, revision = self.observe()
         batches = []
@@ -375,7 +531,7 @@ class ExecutorTests(unittest.TestCase):
 
     def test_click_rejects_coordinates_outside_the_observed_desktop(self):
         _, revision = self.observe()
-        with self.assertRaisesRegex(DesktopError, "invalid_input"):
+        with self.assertRaisesRegex(DesktopError, "coordinates_out_of_range"):
             self.call({"action": "click", "revision": revision, "x": 500, "y": 0})
         self.assertFalse(any(event[0] == "click" for event in self.native.events))
 
@@ -403,7 +559,7 @@ class ExecutorTests(unittest.TestCase):
         with self.assertRaisesRegex(DesktopError, "cancelled"):
             self.call({"action": "press", "keys": "ctrl"})
         self.assertEqual(self.native.held, set())
-        self.assertIn(("release", ("key", "ctrl", True)), self.native.events)
+        self.assertIn(("key_up", "ctrl"), self.native.events)
 
     def test_legacy_hidden_window_recovery_remains_available(self):
         result = self.engine.run({"op": "restore", "target": dict(TARGET)}, self.cancelled)

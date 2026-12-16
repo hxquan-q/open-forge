@@ -78,7 +78,18 @@ describe("approval tool interceptor", () => {
 
 	it("session-authorized global computer-use actions do not prompt per call", async () => {
 		const { port, requests } = fakePort([{ decision: "deny" }]);
-		for (const name of ["computer_observe", "computer_click", "computer_press", "computer_type", "computer_scroll"]) {
+		for (const name of [
+			"computer_observe",
+			"computer_snapshot",
+			"computer_click_element",
+			"computer_click_point",
+			"computer_press",
+			"computer_type",
+			"computer_set_value",
+			"computer_scroll_element",
+			"computer_scroll_point",
+			"computer_drag_point",
+		]) {
 			expect(await interceptorWith(port).before?.(contextFor(name))).toBeUndefined();
 		}
 		expect(requests).toEqual([]);

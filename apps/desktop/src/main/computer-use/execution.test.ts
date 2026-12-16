@@ -46,6 +46,74 @@ function fixture(backend: Partial<ComputerBackend> = {}, prepareStatus?: () => P
 }
 
 describe("shared computer desktop execution", () => {
+	it("rejects incomplete, mixed, and zero-amount inputs before any backend call with explicit action status", async () => {
+		const calls: string[] = [];
+		const { execution } = fixture({
+			async invoke(command) {
+				calls.push(command.op);
+				return { ok: true, text: "unexpected" };
+			},
+		});
+		const signal = new AbortController().signal;
+		const invalid = [
+			[{ action: "click", revision: "r", x: 1 } as unknown as ComputerUseRequest["input"], "incomplete_locator"],
+			[
+				{
+					action: "click",
+					snapshotId: "tree",
+					element: 1,
+					revision: "r",
+					x: 1,
+					y: 2,
+				} as unknown as ComputerUseRequest["input"],
+				"conflicting_locators",
+			],
+			[
+				{ action: "scroll", snapshotId: "tree", element: 1, amount: 0 } as unknown as ComputerUseRequest["input"],
+				"invalid_scroll_amount",
+			],
+		] as const;
+		for (const [input, code] of invalid) {
+			const result = await execution.execute({ ...first, input }, signal);
+			expect(result.isError).toBe(true);
+			expect(result.details).toMatchObject({ code, actionSent: "no" });
+			const payload = JSON.parse((result.content[0] as { text: string }).text);
+			expect(payload).toMatchObject({ ok: false, code, actionSent: "no" });
+			expect(typeof payload.guidance).toBe("string");
+		}
+		expect(calls).toEqual([]);
+		await execution.endTurn(first);
+	});
+
+	it("keeps pre-dispatch UIA failure distinct from a dispatched unknown outcome", async () => {
+		const { execution } = fixture({
+			async invoke(command) {
+				if (command.op === "prepare_input") return { ok: true, needsYield: true };
+				if (command.op === "execute" && command.input.action === "click" && "element" in command.input)
+					return { ok: false, code: "uia_pattern_unavailable" };
+				if (command.op === "execute")
+					return { ok: false, code: "action_outcome_unknown", progress: { completed: 2, total: 8 } };
+				return { ok: true };
+			},
+		});
+		const signal = new AbortController().signal;
+		const element = await execution.execute(
+			{ ...first, input: { action: "click", snapshotId: "tree", element: 1 } },
+			signal,
+		);
+		expect(element.details).toMatchObject({ code: "uia_pattern_unavailable", actionSent: "no" });
+		const point = await execution.execute(
+			{ ...first, input: { action: "click", revision: "r", x: 1, y: 2 } },
+			signal,
+		);
+		expect(point.details).toMatchObject({
+			code: "action_outcome_unknown",
+			actionSent: "unknown",
+			progress: { completed: 2, total: 8 },
+		});
+		await execution.endTurn(first);
+	});
+
 	it("does not minimize or send input if the status surface cannot open", async () => {
 		const { execution, visible, dispatched } = fixture({}, async () => false);
 		await expect(execution.execute(first, new AbortController().signal)).resolves.toEqual(
@@ -172,7 +240,9 @@ describe("shared computer desktop execution", () => {
 		await expect(execution.execute(second, otherSignal)).resolves.toEqual(computerUseFailure("busy"));
 		if (confirmed) stopped.resolve();
 		else stopped.reject(new Error("worker disconnected before stop reply"));
-		await expect(pending).resolves.toEqual(computerUseFailure(confirmed ? "cancelled" : "stop_failed"));
+		await expect(pending).resolves.toEqual(
+			confirmed ? computerUseFailure("cancelled", { actionSent: "unknown" }) : computerUseFailure("stop_failed"),
+		);
 		await release;
 		expect(visible()).toBe(true);
 		expect(execution.stopUnconfirmed).toBe(!confirmed);

@@ -63,6 +63,17 @@ class BlockingNative(NativeFixture):
 
 
 class ServerProtocolTests(unittest.TestCase):
+    def test_native_error_progress_is_protocol_data(self):
+        error = server.DesktopError("action_outcome_unknown", progress=(2, 8))
+
+        def fail():
+            raise error
+
+        self.assertEqual(
+            server.run_native(fail),
+            {"ok": False, "code": "action_outcome_unknown", "progress": {"completed": 2, "total": 8}},
+        )
+
     def test_taskbar_search_from_vetta_uses_shell_uia_then_only_observed_keyboard_focus(self):
         windows, native = native_fixture(), NativeFixture()
         vetta, desktop, taskbar, search, edit = 101, 202, 303, 404, 405
@@ -325,7 +336,7 @@ class ServerProtocolTests(unittest.TestCase):
                 self.assertEqual(json.loads(responses[2]["result"]["content"][0]["text"])["code"], "cancelled")
                 self.assertEqual(json.loads(responses[3]["result"]["content"][0]["text"]), {"ok": True})
                 self.assertEqual(native.held, set())
-                self.assertIn(("release", ("key", "ctrl", True)), native.events)
+                self.assertIn(("key_up", "ctrl"), native.events)
                 inputs.send({"id": 4, "method": "tools/call", "params": {"name": "computer_action", "arguments": {"op": "execute", "input": {"action": "observe"}}}})
                 next_call = output.messages.get(timeout=5)
                 self.assertTrue(json.loads(next_call["result"]["content"][0]["text"])["ok"])

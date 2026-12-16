@@ -6,6 +6,13 @@ import uuid
 from uia_snapshot import REFERENCE_SECONDS, UiSnapshots, desktop_label
 from windows import DesktopError
 
+MODIFIER_SCANS = {"shift": 42, "ctrl": 29, "alt": 56}
+MODIFIER_NAMES = tuple(MODIFIER_SCANS)
+BUTTON_NAMES = ("left", "right", "middle")
+DRAG_STEPS = 6
+DRAG_STEP_SECONDS = 0.012
+PRE_DISPATCH_TIMEOUT = 0.02
+
 
 def validate_window(target):
     fields = {"id", "hwnd", "pid", "started", "instance", "className", "exe", "title", "hidden", "showCommand"}
@@ -15,6 +22,10 @@ def validate_window(target):
         raise DesktopError("invalid_input")
     if not target["hwnd"].isdigit() or type(target["pid"]) is not int or target["pid"] < 1 or type(target["showCommand"]) is not int or not 0 <= target["showCommand"] <= 11:
         raise DesktopError("invalid_input")
+
+
+def is_int(value):
+    return type(value) is int
 
 
 def validate_command(command):
@@ -31,39 +42,69 @@ def validate_command(command):
         if not isinstance(value, dict):
             raise DesktopError("invalid_input")
         action = value.get("action")
-        screenshot = {"revision", "x", "y"}
-        element = {"snapshotId", "element"}
-        click_fields = {"action", "count"} if "count" in value else {"action"}
-        fields = {
+        if not isinstance(action, str) or action not in ("observe", "snapshot", "list_windows", "focus_window",
+                                                          "click", "press", "type", "scroll", "drag"):
+            raise DesktopError("invalid_input")
+        element_form = "snapshotId" in value or "element" in value
+        allowed_fields = {
             "observe": ({"action"},),
             "snapshot": ({"action"}, {"action", "window"}),
             "list_windows": ({"action"},),
             "focus_window": ({"action", "window"},),
-            "click": (click_fields | screenshot, click_fields | element),
             "press": ({"action", "keys"}, {"action", "keys", "target"}),
-            "type": ({"action", "text"}, {"action", "text", "target"}, {"action", "text"} | element),
-            "scroll": ({"action", "amount"} | screenshot, {"action", "amount"} | element),
+            "type": (({"action", "text", "snapshotId", "element"} if element_form else {"action", "text"}, {"action", "text", "target"})),
         }
-        if not isinstance(action, str) or set(value) not in fields.get(action, ()):
-            raise DesktopError("invalid_input")
-        if "count" in value and (type(value["count"]) is not int or value["count"] not in (1, 2)
-                                 or ("element" in value and value["count"] != 1)):
-            raise DesktopError("invalid_input")
-        if op == "prepare_input" and (action not in {"click", "scroll", "press", "type"} or "element" in value):
+        if action in ("observe", "snapshot", "list_windows", "focus_window", "press", "type"):
+            if set(value) not in allowed_fields[action]:
+                raise DesktopError("invalid_input")
+        elif action == "click":
+            allowed = ({"action", "snapshotId", "element"}, {"action", "snapshotId", "element", "count"}
+                       if element_form else {"action", "revision", "x", "y"} | ({"count"} if "count" in value else set())
+                       | ({"button"} if "button" in value else set()) | ({"modifiers"} if "modifiers" in value else set()))
+            if element_form:
+                if set(value) not in ({"action", "snapshotId", "element"}, {"action", "snapshotId", "element", "count"}):
+                    raise DesktopError("invalid_input")
+            elif not {"action", "revision", "x", "y"} <= set(value) or not set(value) <= {"action", "revision", "x", "y", "count", "button", "modifiers"}:
+                raise DesktopError("invalid_input")
+        elif action == "scroll":
+            if element_form:
+                if set(value) != {"action", "snapshotId", "element", "amount"}:
+                    raise DesktopError("invalid_input")
+            elif not {"action", "revision", "x", "y", "amount"} <= set(value) or not set(value) <= {"action", "revision", "x", "y", "amount", "modifiers"}:
+                raise DesktopError("invalid_input")
+        elif action == "drag":
+            if not {"action", "revision", "fromX", "fromY", "toX", "toY"} <= set(value) or not set(value) <= {"action", "revision", "fromX", "fromY", "toX", "toY", "button", "modifiers"}:
+                raise DesktopError("invalid_input")
+        if op == "prepare_input" and (action not in {"click", "scroll", "press", "type", "drag"} or element_form):
             raise DesktopError("invalid_input")
         for key in ("revision", "snapshotId", "keys", "window", "target"):
             if key in value and not (isinstance(value[key], str) and 1 <= len(value[key]) <= 128):
                 raise DesktopError("invalid_input")
         if "text" in value and not (isinstance(value["text"], str) and len(value["text"].encode("utf-16-le", "surrogatepass")) <= 32768):
             raise DesktopError("invalid_input")
-        for key in ("x", "y", "amount", "element"):
-            if key in value and type(value[key]) is not int:
+        for key in ("x", "y", "fromX", "fromY", "toX", "toY", "amount", "element", "count"):
+            if key in value and not is_int(value[key]):
                 raise DesktopError("invalid_input")
         if "element" in value and not 1 <= value["element"] <= 256:
             raise DesktopError("invalid_input")
+        if "count" in value and (value["count"] not in (1, 2) or (element_form and value["count"] != 1)):
+            raise DesktopError("invalid_input")
         if "amount" in value and (not -120 <= value["amount"] <= 120 or value["amount"] == 0):
+            raise DesktopError("invalid_scroll_amount" if value["amount"] == 0 else "invalid_input")
+        if "button" in value and value["button"] not in BUTTON_NAMES:
+            raise DesktopError("invalid_input")
+        if "modifiers" in value:
+            modifiers = value["modifiers"]
+            if not isinstance(modifiers, list) or len(modifiers) > len(MODIFIER_NAMES) or len(set(modifiers)) != len(modifiers) or any(item not in MODIFIER_SCANS for item in modifiers):
+                raise DesktopError("invalid_input")
+        if action == "click" and "count" in value and value["count"] == 2 and value.get("button", "left") != "left":
             raise DesktopError("invalid_input")
     return command
+
+
+def reject_unsafe_scans(scans):
+    if set(scans) & {0xE05B, 0xE05C} or (set(scans) & {0x38, 0xE038} and set(scans) & {0x0F, 0x01}):
+        raise DesktopError("unsafe_keyboard_shortcut")
 
 
 class Executor:
@@ -85,13 +126,19 @@ class Executor:
     def release(self):
         if self.inputs is None:
             return
+        self.release_tokens(self.inputs.held)
+
+    def release_tokens(self, tokens):
+        if self.inputs is None:
+            return
         failures = []
-        for kind, value in tuple(self.inputs.held):
+        for kind, value in tuple(tokens):
             try:
                 packet = self.inputs.mouse_input(flags=self.inputs.BTN[value][1]) if kind == "btn" else self.inputs.key_input(value, up=True)
                 self.inputs._raw(packet)
+                tokens.discard((kind, value))
                 self.inputs.held.discard((kind, value))
-            except OSError as error:
+            except (OSError, KeyError) as error:
                 failures.append(error)
         pending, self.pending_unicode_key_ups = self.pending_unicode_key_ups, []
         for packet in pending:
@@ -107,7 +154,6 @@ class Executor:
         self.invalidate_visual_refs()
         self.keyboard = None
         self.window_refs.clear()
-
         self.release()
 
     def invalidate_visual_refs(self):
@@ -136,7 +182,12 @@ class Executor:
             if value["action"] in {"press", "type"}:
                 self.prepare_keyboard(value)
                 return {"ok": True, "needsYield": True}
-            _, point = self.screenshot_point(value, self.shot)
+            self.validate_gesture(value)
+            if value["action"] == "drag":
+                _, start, _ = self.drag_points(value, self.shot)
+                point = start
+            else:
+                _, point = self.screenshot_point(value, self.shot)
             try:
                 return {"ok": True, "needsYield": self.windows.pointer_needs_yield(point)}
             except DesktopError as error:
@@ -177,6 +228,7 @@ class Executor:
             return self.action_receipt(cancelled)
 
         self.load()
+        self.validate_gesture(value)
         def guard():
             self.check_cancelled(cancelled)
             self.require_keyboard(value)
@@ -248,7 +300,8 @@ class Executor:
             except Exception as error:
                 raise DesktopError("uia_unavailable") from error
         text = self.uia.observe(target, cancelled) + self.keyboard_observation(target["id"])
-        return {"ok": True, "text": text}
+        current = self.uia.current
+        return {"ok": True, "text": text, **({"observationId": current[0]} if current else {})}
 
     def observe(self, cancelled):
         self.check_cancelled(cancelled)
@@ -261,19 +314,39 @@ class Executor:
         self.shot = {"revision": revision, "bounds": bounds, "size": size, "time": time.monotonic(), "surface": surface}
         text = (
             f"Full desktop screenshot; revision={revision}; size={size[0]}x{size[1]}; "
-            f"virtual desktop origin=({bounds[0]},{bounds[1]}). Image is attached to this tool result, not a file. "
-            "Use screenshot-local coordinates for mouse actions only if you received the image. "
+            f"virtual desktop origin=({bounds[0]},{bounds[1]}). Image is in this tool result, not a file. "
+            "Use screenshot-local coordinates for mouse actions only if the image is present in the model request you receive. "
             f"{self.foreground_text()}{self.keyboard_observation()}"
         )
         self.check_cancelled(cancelled)
-        return {"ok": True, "text": text, "image": {"data": base64.b64encode(image).decode("ascii"), "mimeType": "image/png"}}
+        return {"ok": True, "text": text, "observationId": revision, "image": {"data": base64.b64encode(image).decode("ascii"), "mimeType": "image/png"}}
+
+    def screenshot_time_valid(self, shot):
+        return bool(shot) and time.monotonic() - shot["time"] <= REFERENCE_SECONDS
 
     def map_point(self, shot, x, y):
         width, height = shot["size"]
         if not (0 <= x < width and 0 <= y < height):
-            raise DesktopError("invalid_input")
+            raise DesktopError("coordinates_out_of_range")
         left, top, right, bottom = shot["bounds"]
         return left + round(x * (right - left) / width), top + round(y * (bottom - top) / height)
+
+    def validate_shot(self, value, shot):
+        if not shot or value.get("revision") != shot["revision"] or not self.screenshot_time_valid(shot):
+            raise DesktopError("screenshot_expired")
+        if shot["bounds"] != self.windows.desktop_bounds() or shot["surface"] != self.windows.screen_windows():
+            raise DesktopError("screenshot_expired")
+        return shot["bounds"]
+
+    def screenshot_point(self, value, shot):
+        bounds = self.validate_shot(value, shot)
+        return bounds, self.map_point(shot, value["x"], value["y"])
+
+    def drag_points(self, value, shot):
+        bounds = self.validate_shot(value, shot)
+        start = self.map_point(shot, value["fromX"], value["fromY"])
+        end = self.map_point(shot, value["toX"], value["toY"])
+        return bounds, start, end
 
     def keyboard_observation(self, observed_id=None):
         try:
@@ -308,18 +381,41 @@ class Executor:
             except ValueError as error:
                 raise DesktopError("invalid_input") from error
             # OS window management does not honor the observed control as a target.
-            if scans & {0xe05b, 0xe05c} or (scans & {0x38, 0xe038} and scans & {0x0f, 0x01}):
-                raise DesktopError("unsafe_keyboard_shortcut")
+            reject_unsafe_scans(scans)
         elif not value["text"]:
             raise DesktopError("invalid_input")
         self.require_keyboard(value)
 
-    def screenshot_point(self, value, shot):
-        if not shot or value["revision"] != shot["revision"] or time.monotonic() - shot["time"] > REFERENCE_SECONDS:
-            raise DesktopError("screenshot_expired")
-        if shot["bounds"] != self.windows.desktop_bounds() or shot["surface"] != self.windows.screen_windows():
-            raise DesktopError("screenshot_expired")
-        return shot["bounds"], self.map_point(shot, value["x"], value["y"])
+    def modifier_scans(self, value):
+        return [MODIFIER_SCANS[name] for name in value.get("modifiers", [])]
+
+    def validate_gesture(self, value):
+        self.load()
+        button = value.get("button", "left")
+        if button not in BUTTON_NAMES or button not in getattr(self.inputs, "BTN", {}):
+            raise DesktopError("invalid_input")
+        count = value.get("count", 1)
+        if count not in (1, 2) or (count == 2 and button != "left"):
+            raise DesktopError("invalid_input")
+        scans = self.modifier_scans(value)
+        reject_unsafe_scans(scans)
+
+    def user_holds_key(self, scan):
+        checker = getattr(self.inputs, "is_key_down", None)
+        if not callable(checker):
+            return False
+        try:
+            return bool(checker(scan))
+        except Exception:
+            return False
+
+    def reusable_modifiers(self, value):
+        injected = [scan for scan in self.modifier_scans(value) if not self.user_holds_key(scan)]
+        return injected
+
+    def column_row(self, bounds, x, y):
+        left, top, right, bottom = bounds
+        return ((x - left) * 65536 + 32768) // (right - left), ((y - top) * 65536 + 32768) // (bottom - top)
 
     def act(self, value, cancelled, shot):
         action = value["action"]
@@ -338,6 +434,15 @@ class Executor:
             self.type_text(value, cancelled)
             return
         self.keyboard = None
+        if action == "drag":
+            bounds, start, end = self.drag_points(value, shot)
+            self.check_cancelled(cancelled)
+            try:
+                self.windows.guard_input_target(start)
+            except DesktopError as error:
+                raise DesktopError("screenshot_expired") from error
+            self.drag_action(value, bounds, start, end, cancelled)
+            return
         bounds, (x, y) = self.screenshot_point(value, shot)
         self.check_cancelled(cancelled)
         try:
@@ -347,27 +452,107 @@ class Executor:
         self.pointer_action(value, bounds, x, y)
 
     def pointer_action(self, value, bounds, x, y):
-        left, top, right, bottom = bounds
-        px = ((x - left) * 65536 + 32768) // (right - left)
-        py = ((y - top) * 65536 + 32768) // (bottom - top)
+        px, py = self.column_row(bounds, x, y)
         absolute_move = 1 | 16384 | 32768
-        # Move and input share a SendInput batch, so another pointer move cannot interleave them.
+        button = value.get("button", "left")
+        injected = self.reusable_modifiers(value)
+        down_packets = [self.inputs.key_input(scan) for scan in injected]
+        up_packets = [self.inputs.key_input(scan, up=True) for scan in reversed(injected)]
+        held = {("key", scan) for scan in injected}
         if value["action"] == "scroll":
+            packet = self.inputs.mouse_input(px, py, flags=absolute_move | 2048, data=120 * value["amount"])
+            self.inputs.held.update(held)
             try:
-                self.inputs._raw(self.inputs.mouse_input(px, py, flags=absolute_move | 2048, data=120 * value["amount"]))
+                self.inputs._raw(*down_packets, packet, *up_packets)
+                self.inputs.held.difference_update(held)
             except OSError as error:
                 raise DesktopError("action_outcome_unknown") from error
             return
-        down, up = self.inputs.BTN["left"]
+        down, up = self.inputs.BTN[button]
+        count = value.get("count", 1)
+        click = (
+            self.inputs.mouse_input(px, py, flags=absolute_move | down),
+            self.inputs.mouse_input(px, py, flags=absolute_move | up),
+        )
+        held.add(("btn", button))
+        self.inputs.held.update(held)
         try:
-            click = (
-                self.inputs.mouse_input(px, py, flags=absolute_move | down),
-                self.inputs.mouse_input(px, py, flags=absolute_move | up),
-            )
-            self.inputs._raw(*(click * value.get("count", 1)))
+            self.inputs._raw(*down_packets, *(click * count), *up_packets)
+            self.inputs.held.difference_update(held)
         except OSError:
-            self.inputs.held.add(("btn", "left"))
             raise DesktopError("action_outcome_unknown")
+
+    def wait_step(self, cancelled):
+        deadline = time.monotonic() + DRAG_STEP_SECONDS
+        while True:
+            self.check_cancelled(cancelled)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            time.sleep(min(remaining, PRE_DISPATCH_TIMEOUT))
+
+    def drag_action(self, value, bounds, start, end, cancelled):
+        px, py = self.column_row(bounds, end[0], end[1])
+        button = value.get("button", "left")
+        down, up = self.inputs.BTN[button]
+        injected = self.reusable_modifiers(value)
+        down_packets = [self.inputs.key_input(scan) for scan in injected]
+        up_packets = [self.inputs.key_input(scan, up=True) for scan in reversed(injected)]
+        held = {("key", scan) for scan in injected}
+        held.add(("btn", button))
+        started = False
+        completed = 0
+        total = DRAG_STEPS + 2
+        foreground = self.windows.foreground_status().get("hwnd")
+        try:
+            start_px, start_py = self.column_row(bounds, start[0], start[1])
+            self.inputs.held.update(held)
+            self.inputs._raw(
+                self.inputs.mouse_input(start_px, start_py, flags=1 | 16384 | 32768),
+                *down_packets,
+                self.inputs.mouse_input(start_px, start_py, flags=1 | 16384 | 32768 | down),
+            )
+            started = True
+            completed = 1
+            start_x, start_y = start
+            end_x, end_y = end
+            for step in range(1, DRAG_STEPS + 1):
+                self.check_cancelled(cancelled)
+                mid_x = round(start_x + (end_x - start_x) * step / DRAG_STEPS)
+                mid_y = round(start_y + (end_y - start_y) * step / DRAG_STEPS)
+                try:
+                    self.windows.guard_input_target((mid_x, mid_y))
+                except DesktopError:
+                    raise DesktopError("action_outcome_unknown", progress=(completed - 1, total))
+                if self.windows.foreground_status().get("hwnd") != foreground:
+                    raise DesktopError("action_outcome_unknown", progress=(completed, total))
+                mx, my = self.column_row(bounds, mid_x, mid_y)
+                self.inputs._raw(self.inputs.mouse_input(mx, my, flags=1 | 16384 | 32768))
+                completed += 1
+                self.wait_step(cancelled)
+            self.inputs._raw(self.inputs.mouse_input(flags=up))
+            self.inputs.held.discard(("btn", button))
+            held.discard(("btn", button))
+            completed += 1
+            if up_packets:
+                self.inputs._raw(*up_packets)
+                self.inputs.held.difference_update({("key", scan) for scan in injected})
+                held.difference_update({("key", scan) for scan in injected})
+            else:
+                self.inputs.held.difference_update(held)
+                held.clear()
+            completed += 1
+        except DesktopError as error:
+            if started:
+                raise DesktopError("action_outcome_unknown", progress=(completed, total)) from error
+            raise
+        except OSError as error:
+            raise DesktopError("action_outcome_unknown", progress=(completed, total)) from error
+        finally:
+            try:
+                self.release_tokens(held)
+            except DesktopError:
+                raise
 
     def type_text(self, value, cancelled):
         encoded = value["text"].encode("utf-16-le", "surrogatepass")

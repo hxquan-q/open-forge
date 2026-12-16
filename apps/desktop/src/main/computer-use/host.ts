@@ -12,6 +12,7 @@ import { getApplicationCacheService } from "../cache/application-cache-service.j
 import { getAppLogger } from "../logger.js";
 import { resolveComputerUseBackendRoot } from "./backend-root.js";
 import { BundledComputerBackend, verifyBackendResources } from "./bundled-backend.js";
+import { describeComputerUseInvocation } from "./diagnostics.js";
 import { ComputerWindowDisplay, captureExclusionSupported } from "./display.js";
 import { ComputerUseExecution, computerUseFailure, type TurnOwner } from "./execution.js";
 import { createHiddenWindowLedger, restoreLegacyComputerWindows } from "./hidden-window-ledger.js";
@@ -178,7 +179,13 @@ export async function invokeComputerUse(request: ComputerUseRequest, signal: Abo
 	const state = await getComputerUseAvailability();
 	if (!state.available) return computerUseFailure(state.reason);
 	if (!authority.allows(request.sessionId, request.turnId, request.scope)) return computerUseFailure("unauthorized");
-	return getExecution().execute(request, signal);
+	const startedAt = performance.now();
+	const result = await getExecution().execute(request, signal);
+	getAppLogger("computer-use").info(
+		"invocation",
+		describeComputerUseInvocation(request, result, performance.now() - startedAt),
+	);
+	return result;
 }
 
 export function initializeComputerUseRecovery(): void {

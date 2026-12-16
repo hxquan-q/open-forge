@@ -14,7 +14,7 @@ from executor import Executor
 from uia_snapshot import WindowsUia
 from windows import DesktopError, Windows
 
-WORKER_PROTOCOL = 3
+WORKER_PROTOCOL = 4
 
 
 def run_native(operation, *args):
@@ -36,7 +36,11 @@ def run_native(operation, *args):
             current.__traceback__ = None
             current.__cause__ = None
             current.__context__ = None
-        return {"ok": False, "code": code}
+        result = {"ok": False, "code": code}
+        progress = getattr(error, "progress", None)
+        if progress:
+            result["progress"] = {"completed": progress[0], "total": progress[1]}
+        return result
 
 def configure_comtypes(cache):
     import comtypes

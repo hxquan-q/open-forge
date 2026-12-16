@@ -1,3 +1,4 @@
+// Copyright The Open Forge contributors.
 import type { ThinkingBlock, ToolCallBlock } from "@shared/store/atoms";
 import type { ChatToolCallPresentationViewModel } from "@shared/store/atoms";
 import { languageAtom, pluginAgentToolLabelsAtom, pluginI18nByIdAtom } from "@shared/store/atoms";
@@ -14,6 +15,7 @@ import { useExpansion } from "./expansionStore";
 import type { GroupBlock, ProgressGroupSegment, WorkSegment } from "./progressGroupModel";
 import { isProgressGroupDone } from "./progressGroupModel";
 import { compactWorkActivityText, selectWorkGroupActivity } from "./workActivityModel";
+import { summarizeComputerUseBlocks } from "./computerUseWorkSummary";
 import { ToolCallPresentation } from "./ToolCallPresentation";
 import { ContentRenderer } from "./ContentRendering";
 
@@ -229,9 +231,15 @@ export const WorkSegmentRenderer = memo(function WorkSegmentRenderer({
 					// 纯 thinking 的兜底组不该说「完成了 0 步操作」。
 					toolBlocks.length === 0
 						? t(isLiveActivity ? "messageList.progressGroup.thinking" : "messageList.progressGroup.thinkingLabel")
-						: done
-							? t("messageList.progressGroup.genericDone", { count: toolBlocks.length })
-							: t("messageList.progressGroup.genericRunning")
+						: !done
+							? t("messageList.progressGroup.genericRunning")
+							: (() => {
+									const summary = summarizeComputerUseBlocks(toolBlocks);
+									if (!summary) return t("messageList.progressGroup.genericDone", { count: toolBlocks.length });
+									return summary.unknown > 0
+										? t("messageList.progressGroup.computerSummary", { ...summary })
+										: t("messageList.progressGroup.computerSummaryNoUnknown", { ...summary });
+								})()
 				}
 				exportMode={exportMode}
 				isLiveActivity={isLiveActivity}

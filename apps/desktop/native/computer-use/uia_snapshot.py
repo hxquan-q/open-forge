@@ -112,7 +112,7 @@ class UiSnapshots:
                         prefix = f"{identity} "
                     else:
                         prefix = ""
-                    state = (" [focused]" if data.focused else "") + (" [disabled]" if not data.enabled else "")
+                    state = (" [unnamed]" if not label else "") + (" [focused]" if data.focused else "") + (" [disabled]" if not data.enabled else "")
                     lines.append(f"{'  ' * depth}{prefix}{data.role} {desktop_label(label)}{state}")
                 if depth < MAX_DEPTH and not (data.protected is None and data.role == "edit"):
                     child = budget.read(self.api.child, node)
@@ -135,6 +135,8 @@ class UiSnapshots:
         summary = "\nSnapshot truncated. Use a screenshot if the target is not listed." if clipped else ""
         if not refs:
             summary += "\nNo usable UI elements. Use a screenshot for this surface."
+        elif "[unnamed]" in "\n".join(lines):
+            summary += "\nUnnamed controls need visual localization. Use a fresh screenshot and point tools if the selected model receives images; otherwise report the limitation."
         return f"UIA snapshotId={revision}; window={desktop_label(target['title'])}\n" + "\n".join(lines) + summary
 
     def act(self, saved, value, cancelled):
@@ -288,7 +290,7 @@ class WindowsUia:
                 return lambda: pattern.SetValue(value["text"])
         elif action == "scroll":
             if value["amount"] == 0:
-                raise DesktopError("invalid_input")
+                raise DesktopError("invalid_scroll_amount")
             check()
             pattern = self.pattern(control, "ScrollPattern")
             check()

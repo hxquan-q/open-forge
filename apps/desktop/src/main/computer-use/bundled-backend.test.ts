@@ -115,9 +115,9 @@ describe("private bundled MCP backend", () => {
 			f.client.isClientInitialized.mockReturnValue(false);
 			throw new Error("connection lost");
 		});
-		await expect(f.backend.invoke({ op: "execute", input: { action: "press", keys: "tab" } })).rejects.toThrow(
-			"connection lost",
-		);
+		await expect(
+			f.backend.invoke({ op: "execute", input: { action: "press", keys: "tab", target: "keyboard" } }),
+		).rejects.toThrow("connection lost");
 		f.createClient.mockReturnValue(next);
 		await expect(f.backend.interrupt()).rejects.toThrow("stop_failed");
 		await expect(f.backend.invoke({ op: "execute", input: { action: "observe" } })).rejects.toThrow("stop_failed");

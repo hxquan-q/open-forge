@@ -12,6 +12,8 @@ export interface ComputerBackendResult {
 	readonly text?: string;
 	readonly needsYield?: boolean;
 	readonly image?: { readonly data: string; readonly mimeType: "image/png" };
+	readonly observationId?: string;
+	readonly progress?: { readonly completed: number; readonly total: number };
 }
 export interface ComputerBackend {
 	invoke(command: ComputerBackendCommand, signal?: AbortSignal): Promise<ComputerBackendResult>;
