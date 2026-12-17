@@ -11,7 +11,6 @@ MAX_NODES = 256
 MAX_LINES = 120
 MAX_DEPTH = 12
 SNAPSHOT_SECONDS = 1.2
-REFERENCE_SECONDS = 90
 UIA_E_NOTSUPPORTED = 0x80040204
 TASKBAR_SEARCH_IDS = frozenset({"searchbutton", "searchbox", "searchboxbutton"})
 STALE_ELEMENT_CODES = frozenset({0x80040201, 0x80010108})  # UIA_E_ELEMENTNOTAVAILABLE, RPC_E_DISCONNECTED
@@ -133,7 +132,7 @@ class UiSnapshots:
             raise DesktopError("uia_unavailable")
         self.windows.validate_observation_target(target)
         revision = uuid.uuid4().hex
-        self.current = (revision, target, root, refs, self.clock())
+        self.current = (revision, target, root, refs)
         summary = "\nSnapshot truncated. Use a screenshot if the target is not listed." if clipped else ""
         if not refs:
             summary += "\nNo usable UI elements. Use a screenshot for this surface."
@@ -152,9 +151,9 @@ class UiSnapshots:
         return self.windows.shell_handle("desktop") == int(target["hwnd"])
 
     def act(self, saved, value, cancelled):
-        if saved is None or saved[0] != value["snapshotId"] or self.clock() - saved[4] > REFERENCE_SECONDS:
+        if saved is None or saved[0] != value["snapshotId"]:
             raise DesktopError("stale_reference")
-        _, target, root, refs, _ = saved
+        _, target, root, refs = saved
         if value["element"] not in refs:
             raise DesktopError("stale_reference")
         # Only the explicit taskbar entry surface can invoke a UIA control while Vetta is in front.

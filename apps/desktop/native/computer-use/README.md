@@ -18,8 +18,9 @@ launch, arbitrary code, focus/physical fallback helpers, memory, skill loading a
 Update the reviewed snapshot and lock deliberately before regenerating; do not hand-edit generated
 primitive files. Product behavior belongs in `executor.py`, `windows.py` and `server.py`. The worker
 captures the virtual desktop as composed by Windows, including visible Vetta windows, and supports explicit shell
-surfaces. After the host yields the main window once per turn, physical input is preflighted and revalidated at
-dispatch; a point hitting Vetta is rejected separately from an expired screenshot.
+surfaces. After the host yields the main window for a desktop screenshot or physical input, that input is preflighted and
+revalidated at dispatch; references are checked against live window, focus and desktop state rather than a fixed age, and a
+point hitting Vetta is rejected separately from a stale reference.
 
 Runtime mutable COM-generated code goes only into the host-provided application cache, not the
 installed resources, system Python or a WinHands user directory. The backend starts with `-I -B`,

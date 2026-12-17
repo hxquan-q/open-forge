@@ -313,6 +313,20 @@ class SnapshotTests(unittest.TestCase):
         self.engine.close()
         self.assertTrue(self.uia.closed)
 
+    def test_snapshot_reference_survives_waiting_when_the_live_target_still_matches(self):
+        now = [100.0]
+        snapshotter = UiSnapshots(self.uia, self.windows, lambda: now[0])
+        text = snapshotter.observe(TARGET, self.cancelled)
+        revision = re.search(r"snapshotId=([a-f0-9]+)", text).group(1)
+        element = int(re.search(r'^\s*(\d+) button "Apply', text, re.M).group(1))
+        saved = snapshotter.take_current()
+        now[0] += 3600
+        snapshotter.act(saved, {"action": "click", "snapshotId": revision, "element": element}, self.cancelled)
+        self.assertEqual([call[1:] for call in self.uia.actions], [("click", None)])
+        self.button.data = replace(self.button.data, runtime_id=(1000,))
+        with self.assertRaisesRegex(DesktopError, "stale_reference"):
+            snapshotter.act(saved, {"action": "click", "snapshotId": revision, "element": element}, self.cancelled)
+
     def test_unnamed_icon_without_pattern_falls_back_only_with_a_fresh_screenshot_revision(self):
         self.uia.tree = Node(1, "Desktop", "window", children=[Node(2, "", "button")])
         observed = self.run_action("snapshot")

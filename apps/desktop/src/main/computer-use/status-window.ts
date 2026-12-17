@@ -23,15 +23,7 @@ button { font: inherit; padding: 6px 10px; white-space: nowrap; }
 function statusLabel(event: DesktopStatusEvent): string {
 	if (event.status === "released" && event.returnToChat) return mainT("computerStatus.ended");
 	if (event.status !== "interrupted") return mainT(`computerStatus.${event.status}`);
-	const reason =
-		event.reason === "input_yield_target_changed"
-			? "targetChanged"
-			: event.reason === "input_yield_recalled"
-				? "recalled"
-				: event.reason === "input_yield_expired"
-					? "expired"
-					: "blocked";
-	return mainT("computerStatus.interrupted", { reason: mainT(`computerStatus.${reason}`) });
+	return mainT("computerStatus.interrupted", { reason: mainT("computerStatus.recalled") });
 }
 
 /** Non-activating companion. Its two actions are scoped to the displayed owner and phase. */

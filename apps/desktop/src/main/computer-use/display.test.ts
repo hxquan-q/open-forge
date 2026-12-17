@@ -74,6 +74,8 @@ describe("computer use display", () => {
 					if (command.op === "execute") {
 						if (command.input.action === "type") sent.push(command.input.text);
 						if (command.input.action === "press") sent.push(command.input.keys);
+						if (command.input.action === "observe")
+							return { ok: true, image: { data: "cG5n", mimeType: "image/png" } };
 					}
 					return { ok: true };
 				},
@@ -86,7 +88,7 @@ describe("computer use display", () => {
 		);
 		const action = (input: ComputerUseRequest["input"]) => execution.execute({ ...turn, input }, abort.signal);
 		const target = "observed-window-and-control";
-		await action({ action: "snapshot" });
+		await action({ action: "observe" });
 		expect(main.actions).toEqual(["minimize"]);
 		await action({ action: "type", target, text: "first" });
 		await action({ action: "press", target, keys: "enter" });
@@ -103,6 +105,44 @@ describe("computer use display", () => {
 		expect(sent).toEqual(["first", "enter", "second", "stop confirmed"]);
 		expect(main.actions).toEqual(["minimize"]);
 		expect(other.actions).toEqual(["minimize"]);
+	});
+	it("leaves the main window visible for read-only UIA queries and minimizes only when desktop control begins", async () => {
+		const { display, main } = fixture();
+		const prepared: string[] = [];
+		const execution = new ComputerUseExecution(
+			{
+				async invoke(command) {
+					if (command.op === "prepare_input") return { ok: true, needsYield: false };
+					if (command.op === "execute" && command.input.action === "observe")
+						return { ok: true, image: { data: "cG5n", mimeType: "image/png" } };
+					return { ok: true };
+				},
+				async interrupt() {},
+				async dispose() {},
+			},
+			display,
+			undefined,
+			async () => {
+				prepared.push("prepare");
+				return true;
+			},
+		);
+		const turn = { sessionId: "one", turnId: "turn", scope: "scope" };
+		const signal = new AbortController().signal;
+		const action = (input: ComputerUseRequest["input"]) => execution.execute({ ...turn, input }, signal);
+		try {
+			await action({ action: "snapshot" });
+			await action({ action: "list_windows" });
+			expect(main.actions).toEqual([]);
+			expect(prepared).toEqual([]);
+			expect(main.visible()).toBe(true);
+			await action({ action: "observe" });
+			expect(prepared).toEqual(["prepare"]);
+			expect(main.actions).toEqual(["minimize"]);
+			expect(main.minimized()).toBe(true);
+		} finally {
+			await execution.endTurn(turn);
+		}
 	});
 	it("only yields the main window and restores it without activating it", () => {
 		const { main, other, display } = fixture();

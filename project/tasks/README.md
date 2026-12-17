@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0645` | `verifying` | PLAN-0031 | [Windows 电脑操作：去掉固定节奏限制与只读查询不让位](TASK-0645-computer-use-pacing-intervention.md)：移除 30 秒/90 秒过期与预算、失败计数自动停止，纯 UIA 查询不触发让位；定向测试通过，根门禁仅被既有项阻断，待实机验收。 |
 | `TASK-0644` | `verifying` | PLAN-0031 | [Windows 电脑操作桌面图标名称显示修复](TASK-0644-computer-use-desktop-icon-names.md)：桌面 `ListItemControl` 在 `IsPassword` 不可用时显示名称，其余目标保持保守规则；定向测试通过，待用户验收。 |
 | `TASK-0643` | `verifying` | PLAN-0031 | [Windows 电脑操作：按回合让位与返回聊天](TASK-0643-computer-use-turn-yield.md)：所见即所得续接定向 130 项通过，根门禁有存量阻塞，待 Windows 实机验收。 |
 | `TASK-0642` | `verifying` | — | [缺失 usage 的上下文估算](TASK-0642-missing-usage-context.md)：旧红新绿，77 项定向测试通过；未跑完整门禁或实机。 |

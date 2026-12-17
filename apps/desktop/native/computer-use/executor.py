@@ -3,7 +3,7 @@ import base64
 import json
 import time
 import uuid
-from uia_snapshot import REFERENCE_SECONDS, UiSnapshots, desktop_label
+from uia_snapshot import UiSnapshots, desktop_label
 from windows import DesktopError
 
 MODIFIER_SCANS = {"shift": 42, "ctrl": 29, "alt": 56}
@@ -309,7 +309,7 @@ class Executor:
             raise DesktopError("screenshot_expired")
         self.check_cancelled(cancelled)
         revision = uuid.uuid4().hex
-        self.shot = {"revision": revision, "bounds": bounds, "size": size, "time": time.monotonic(), "surface": surface}
+        self.shot = {"revision": revision, "bounds": bounds, "size": size, "surface": surface}
         text = (
             f"Full desktop screenshot; revision={revision}; size={size[0]}x{size[1]}; "
             f"virtual desktop origin=({bounds[0]},{bounds[1]}). Image is in this tool result, not a file. "
@@ -319,9 +319,6 @@ class Executor:
         self.check_cancelled(cancelled)
         return {"ok": True, "text": text, "observationId": revision, "image": {"data": base64.b64encode(image).decode("ascii"), "mimeType": "image/png"}}
 
-    def screenshot_time_valid(self, shot):
-        return bool(shot) and time.monotonic() - shot["time"] <= REFERENCE_SECONDS
-
     def map_point(self, shot, x, y):
         width, height = shot["size"]
         if not (0 <= x < width and 0 <= y < height):
@@ -330,7 +327,7 @@ class Executor:
         return left + round(x * (right - left) / width), top + round(y * (bottom - top) / height)
 
     def validate_shot(self, value, shot):
-        if not shot or value.get("revision") != shot["revision"] or not self.screenshot_time_valid(shot):
+        if not shot or value.get("revision") != shot["revision"]:
             raise DesktopError("screenshot_expired")
         if shot["bounds"] != self.windows.desktop_bounds() or shot["surface"] != self.windows.screen_windows():
             raise DesktopError("screenshot_expired")
@@ -362,14 +359,12 @@ class Executor:
             return "\nNo safe keyboard target. Observe a focused external control before sending keys."
         if observed_id is not None and focus[0] != observed_id:
             return "\nNo keyboard target in this snapshot. Observe the focused external window before sending keys."
-        now = time.monotonic()
-        if not self.keyboard or self.keyboard[1] != focus or now - self.keyboard[2] > REFERENCE_SECONDS:
-            self.keyboard = uuid.uuid4().hex, focus, now
+        if not self.keyboard or self.keyboard[1] != focus:
+            self.keyboard = uuid.uuid4().hex, focus
         return f"\nkeyboardTarget={self.keyboard[0]} (use as target for physical keyboard input)."
 
     def require_keyboard(self, value):
-        if (not self.keyboard or value.get("target") != self.keyboard[0]
-                or time.monotonic() - self.keyboard[2] > REFERENCE_SECONDS):
+        if not self.keyboard or value.get("target") != self.keyboard[0]:
             raise DesktopError("no_safe_keyboard_target")
         try:
             if self.windows.keyboard_focus(create=False) == self.keyboard[1]:

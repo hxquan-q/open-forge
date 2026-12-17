@@ -364,8 +364,9 @@ describe("computer use host function extension", () => {
 		);
 	});
 
-	it("stops a repeated no-progress cycle with a visible reason and normal workflows keep running", async () => {
-		const failedCalls: string[] = [];
+	it("keeps the turn available after repeated rejections so a fresh observation can continue", async () => {
+		const hostCalls: string[] = [];
+		let observed = false;
 		const failure = {
 			isError: true,
 			content: [
@@ -378,19 +379,27 @@ describe("computer use host function extension", () => {
 		};
 		await withDesktopProvider(
 			(value) => {
-				failedCalls.push(value.action);
-				return failure;
+				hostCalls.push(value.action);
+				if (value.action === "snapshot") {
+					observed = true;
+					return { content: [{ type: "text", text: "snapshot ok" }] };
+				}
+				if (value.action === "click" && !observed) return failure;
+				return { content: [{ type: "text", text: "ok" }], details: { actionSent: "yes", verified: false } };
 			},
 			async (snapshotFor) => {
 				const contexts = await runRecordedTurn(snapshotFor(input), [
 					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
 					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_snapshot", {}]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
 					[],
 				]);
-				expect(failedCalls).toEqual(["click", "click"]);
-				expect(JSON.stringify(contexts[2]?.messages)).toContain("stopped_repeated_failure");
-				expect(contexts[2]?.tools ?? []).toEqual([]);
-				expect(contexts[2]?.systemPrompt ?? "").toContain("halted for this turn");
+				expect(hostCalls).toEqual(["click", "click", "click", "click", "snapshot", "click"]);
+				expect(contexts.at(-1)?.tools?.some(({ name }) => name === "computer_click_element")).toBe(true);
+				expect(contexts.at(-1)?.systemPrompt ?? "").not.toContain("halted for this turn");
 			},
 		);
 
@@ -411,6 +420,38 @@ describe("computer use host function extension", () => {
 				expect(healthyCalls).toEqual(["snapshot", "click", "snapshot", "click"]);
 				expect(contexts.at(-1)?.tools?.some(({ name }) => name === "computer_click_element")).toBe(true);
 				expect(contexts.at(-1)?.systemPrompt ?? "").not.toContain("halted for this turn");
+			},
+		);
+	});
+
+	it("does not stop the turn after reaching the former per-turn action budget", async () => {
+		const invoked: ComputerUseInput[] = [];
+		await withDesktopProvider(
+			(value) => {
+				invoked.push(value);
+				return { content: [{ type: "text", text: "ok" }], details: { actionSent: "yes", verified: false } };
+			},
+			async (snapshotFor) => {
+				const snapshot = await snapshotFor(input);
+				const provider = snapshot.modelCallProviders?.[0];
+				if (!provider) throw new Error("Missing provider");
+				const signal = new AbortController().signal;
+				const contribution = { ...identity, signal, modelBinding: { model: recordedModel } };
+				for (let index = 0; index < 55; index++) {
+					const offer = await provider.contribute(contribution);
+					const click = offer.tools?.find(({ name }) => name === "computer_click_point");
+					expect(click).toBeDefined();
+					if (!click) return;
+					const result = await click.execute({
+						...identity,
+						signal,
+						toolCallId: `call-${index}`,
+						input: { action: "click", revision: "image", x: 1, y: 1 },
+					});
+					expect(result.isError).toBeUndefined();
+				}
+				expect(invoked).toHaveLength(55);
+				expect(invoked.every(({ action }) => action === "click")).toBe(true);
 			},
 		);
 	});
@@ -447,6 +488,76 @@ describe("computer use host function extension", () => {
 				expect(hostCalls).toEqual(["click", "snapshot", "click"]);
 				expect(JSON.stringify(contexts[2]?.messages)).toContain("observation_required");
 				expect(contexts.at(-1)?.systemPrompt ?? "").not.toContain("halted for this turn");
+			},
+		);
+	});
+
+	it("continues after repeated unknown outcomes when each is followed by a fresh observation", async () => {
+		const hostCalls: string[] = [];
+		const image = {
+			type: "image" as const,
+			data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGdUAAAAASUVORK5CYII=",
+			mimeType: "image/png",
+		};
+		let clicks = 0;
+		await withDesktopProvider(
+			(value) => {
+				hostCalls.push(value.action);
+				if (value.action === "snapshot") return { content: [{ type: "text", text: "snapshot ok" }] };
+				if (value.action === "observe")
+					return { content: [{ type: "text", text: "observed; revision=image" }, image] };
+				clicks += 1;
+				if (clicks <= 3)
+					return {
+						isError: true,
+						content: [
+							{
+								type: "text",
+								text: JSON.stringify({ ok: false, code: "action_outcome_unknown", actionSent: "unknown" }),
+							},
+						],
+						details: { code: "action_outcome_unknown", actionSent: "unknown" },
+					};
+				return { content: [{ type: "text", text: "ok" }], details: { actionSent: "yes", verified: false } };
+			},
+			async (snapshotFor) => {
+				const contexts = await runRecordedTurn(snapshotFor(input), [
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_snapshot", {}]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_observe", {}]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_snapshot", {}]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[],
+				]);
+				expect(hostCalls).toEqual(["click", "snapshot", "click", "observe", "click", "snapshot", "click"]);
+				expect(contexts.at(-1)?.tools?.some(({ name }) => name === "computer_click_element")).toBe(true);
+				expect(contexts.at(-1)?.systemPrompt ?? "").not.toContain("halted for this turn");
+			},
+		);
+	});
+
+	it("removes GUI tools and blocks further input when authorization is revoked", async () => {
+		const hostCalls: string[] = [];
+		await withDesktopProvider(
+			(value) => {
+				hostCalls.push(value.action);
+				return {
+					isError: true,
+					content: [{ type: "text", text: JSON.stringify({ ok: false, code: "unauthorized", actionSent: "no" }) }],
+					details: { code: "unauthorized", actionSent: "no" },
+				};
+			},
+			async (snapshotFor) => {
+				const contexts = await runRecordedTurn(snapshotFor(input), [
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[["computer_click_element", { snapshotId: "tree", element: 1 }]],
+					[],
+				]);
+				expect(hostCalls).toEqual(["click"]);
+				expect(contexts[1]?.tools ?? []).toEqual([]);
+				expect(contexts[1]?.systemPrompt ?? "").toContain("halted for this turn");
 			},
 		);
 	});

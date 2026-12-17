@@ -19,6 +19,7 @@ const second = { sessionId: "second", turnId: "turn-2", scope: "scope-2", input:
 
 function fixture(backend: Partial<ComputerBackend> = {}, prepareStatus?: () => Promise<boolean>) {
 	let visible = true;
+	let recall: (() => void) | undefined;
 	const dispatched: ComputerUseRequest["input"][] = [];
 	const statuses: DesktopStatusEvent[] = [];
 	const execution = new ComputerUseExecution(
@@ -33,8 +34,9 @@ function fixture(backend: Partial<ComputerBackend> = {}, prepareStatus?: () => P
 			...backend,
 		},
 		{
-			yield: () => {
+			yield: (onRecall) => {
 				visible = false;
+				recall = onRecall;
 				return {
 					release(mode) {
 						const show = () => {
@@ -49,7 +51,7 @@ function fixture(backend: Partial<ComputerBackend> = {}, prepareStatus?: () => P
 		(event) => statuses.push(event),
 		prepareStatus,
 	);
-	return { execution, visible: () => visible, dispatched, statuses };
+	return { execution, visible: () => visible, dispatched, statuses, recall: () => recall?.() };
 }
 
 describe("shared computer desktop execution", () => {
@@ -229,23 +231,84 @@ describe("shared computer desktop execution", () => {
 		expect(visible()).toBe(true);
 		expect(statuses.at(-1)?.returnToChat).toBeUndefined();
 	});
-	it("reports real yield, an immediate halt that survives read-only calls, and normal release", async () => {
-		const { execution, statuses, visible } = fixture();
+	it("blocks new input immediately after the user recalls Vetta and keeps it blocked through read-only calls", async () => {
+		const { execution, statuses, visible, recall } = fixture();
 		const signal = new AbortController().signal;
 		await execution.execute({ ...first, input: { action: "observe" } }, signal);
 		expect(visible()).toBe(false);
 		expect(statuses.map((event) => event.status)).toEqual(["operating", "waiting"]);
-		await execution.execute(first, signal);
+		recall();
 		const blocked = await execution.execute(
 			{ ...first, input: { action: "click", revision: "current", x: 0, y: 0 } },
 			signal,
 		);
-		expect(blocked).toEqual(computerUseFailure("input_yield_target_changed"));
-		expect(statuses.at(-1)).toMatchObject({ status: "interrupted", reason: "input_yield_target_changed" });
-		await execution.execute({ ...first, input: { action: "observe" } }, signal);
+		expect(blocked).toEqual(computerUseFailure("input_yield_recalled"));
+		expect(statuses.at(-1)).toMatchObject({ status: "interrupted", reason: "input_yield_recalled" });
+		await execution.execute({ ...first, input: { action: "snapshot" } }, signal);
 		expect(statuses.at(-1)?.status).toBe("interrupted");
 		await execution.endTurn(first);
 		expect(statuses.at(-1)?.status).toBe("released");
+	});
+	it("refuses input when the current keyboard target no longer matches and lets a fresh observation continue", async () => {
+		let validTarget = "old";
+		const dispatched: ComputerUseRequest["input"][] = [];
+		const { execution, statuses } = fixture({
+			async invoke(command) {
+				if (command.op === "prepare_input") {
+					if (command.input.action === "type" && "target" in command.input && command.input.target !== validTarget)
+						return { ok: false, code: "no_safe_keyboard_target" };
+					return { ok: true, needsYield: true };
+				}
+				if (command.op === "execute") dispatched.push(command.input);
+				return { ok: true, text: "observed", image: { data: "cG5n", mimeType: "image/png" } };
+			},
+		});
+		const signal = new AbortController().signal;
+		await execution.execute({ ...first, input: { action: "observe" } }, signal);
+		await execution.execute({ ...first, input: { action: "type", target: "old", text: "first" } }, signal);
+		validTarget = "moved";
+		await expect(
+			execution.execute({ ...first, input: { action: "type", target: "new", text: "second" } }, signal),
+		).resolves.toEqual(computerUseFailure("no_safe_keyboard_target"));
+		expect(dispatched.filter(({ action }) => action === "type")).toHaveLength(1);
+		await execution.execute({ ...first, input: { action: "observe" } }, signal);
+		validTarget = "fresh";
+		const resumed = await execution.execute(
+			{ ...first, input: { action: "type", target: "fresh", text: "third" } },
+			signal,
+		);
+		expect(resumed.isError).toBeUndefined();
+		expect(
+			dispatched.filter(({ action }) => action === "type").map((input) => ("text" in input ? input.text : "")),
+		).toEqual(["first", "third"]);
+		expect(statuses.some(({ status }) => status === "interrupted")).toBe(false);
+		await execution.endTurn(first);
+	});
+	it("does not prepare a stop surface, minimize, or report desktop status for read-only UIA queries", async () => {
+		let prepared = 0;
+		const { execution, visible, statuses, dispatched } = fixture({}, async () => {
+			prepared += 1;
+			return true;
+		});
+		const signal = new AbortController().signal;
+		await execution.execute({ ...first, input: { action: "snapshot" } }, signal);
+		await execution.execute({ ...first, input: { action: "list_windows" } }, signal);
+		expect(prepared).toBe(0);
+		expect(visible()).toBe(true);
+		expect(statuses).toEqual([]);
+		expect(dispatched.map(({ action }) => action)).toEqual(["snapshot", "list_windows"]);
+		await execution.execute({ ...first, input: { action: "observe" } }, signal);
+		expect(prepared).toBe(1);
+		expect(visible()).toBe(false);
+		expect(statuses.map(({ status }) => status)).toEqual(["operating", "waiting"]);
+		const input = await execution.execute(
+			{ ...first, input: { action: "type", target: "observed", text: "hi" } },
+			signal,
+		);
+		expect(input.isError).toBeUndefined();
+		expect(visible()).toBe(false);
+		expect(prepared).toBe(1);
+		await execution.endTurn(first);
 	});
 	it("rejects stale citations before input and never repeats a dispatched action after a lost reply", async () => {
 		const phases: string[] = [];
@@ -287,21 +350,61 @@ describe("shared computer desktop execution", () => {
 		await execution.endTurn(first);
 		expect(phases.at(-1)).toBe("restore");
 	});
-	it("ends an idle input yield at the deadline without injecting again in that turn", async () => {
+	it("keeps accepting valid input after waiting beyond the former 30 second input window", async () => {
 		vi.useFakeTimers();
 		try {
-			const { execution, visible, dispatched } = fixture();
+			const { execution, visible, dispatched, statuses } = fixture();
 			const signal = new AbortController().signal;
 			await execution.execute(first, signal);
 			expect(visible()).toBe(false);
 			await vi.advanceTimersByTimeAsync(30_000);
+			await execution.execute({ ...first, input: { action: "observe" } }, signal);
+			const resumed = await execution.execute(first, signal);
+			expect(resumed.isError).toBeUndefined();
 			expect(visible()).toBe(false);
-			await expect(execution.execute(first, signal)).resolves.toEqual(computerUseFailure("input_yield_expired"));
-			expect(dispatched).toEqual([first.input]);
+			expect(dispatched.map(({ action }) => action)).toEqual(["press", "observe", "press"]);
+			expect(statuses.every(({ status }) => status !== "interrupted")).toBe(true);
 			await execution.endTurn(first);
 			expect(visible()).toBe(true);
-			await execution.execute(second, signal);
-			expect(dispatched).toEqual([first.input, second.input]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+	it("does not automatically retry a failed action or resume desktop work after a user stop", async () => {
+		vi.useFakeTimers();
+		try {
+			const calls: string[] = [];
+			const { execution, recall } = fixture({
+				async invoke(command) {
+					calls.push(command.op);
+					if (command.op === "prepare_input") return { ok: true, needsYield: true };
+					if (command.op === "execute" && command.input.action === "click")
+						return { ok: false, code: "uia_pattern_unavailable" };
+					return { ok: true, text: "observed", image: { data: "cG5n", mimeType: "image/png" } };
+				},
+				async interrupt() {
+					calls.push("interrupt");
+				},
+			});
+			const signal = new AbortController().signal;
+			const failed = await execution.execute(
+				{ ...first, input: { action: "click", revision: "image", x: 1, y: 1 } },
+				signal,
+			);
+			expect(failed).toMatchObject({
+				isError: true,
+				details: { code: "uia_pattern_unavailable", actionSent: "no" },
+			});
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(calls.filter((op) => op === "execute")).toHaveLength(1);
+			recall();
+			const blocked = await execution.execute(first, signal);
+			expect(blocked).toEqual(computerUseFailure("input_yield_recalled"));
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(calls.filter((op) => op === "execute")).toHaveLength(1);
+			await execution.endTurn(first);
+			expect(calls.filter((op) => op === "execute")).toHaveLength(1);
+			expect(calls.filter((op) => op === "interrupt")).toHaveLength(1);
 		} finally {
 			vi.useRealTimers();
 		}

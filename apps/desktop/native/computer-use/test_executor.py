@@ -445,21 +445,30 @@ class ExecutorTests(unittest.TestCase):
             self.call(click)
         self.assertEqual(self.native.events, [("click", -50, 100)])
 
-    def test_screenshot_expiry_missing_keyboard_focus_and_failed_dispatch_are_distinct(self):
+    def test_references_remain_valid_past_the_former_age_limit_while_live_mismatch_and_failed_dispatch_stay_distinct(self):
         with patch("executor.time.monotonic", return_value=100):
             _, revision = self.observe()
         click = {"action": "click", "revision": revision, "x": 25, "y": 25}
         with patch("executor.time.monotonic", return_value=191):
-            with self.assertRaisesRegex(DesktopError, "screenshot_expired"):
-                self.engine.run({"op": "prepare_input", "input": click}, self.cancelled)
+            self.assertEqual(
+                self.engine.run({"op": "prepare_input", "input": click}, self.cancelled),
+                {"ok": True, "needsYield": False},
+            )
+            self.assertTrue(self.call(click)["ok"])
+            self.assertIn(("click", -50, 100), self.native.events)
+            observed, _ = self.observe()
+            target = keyboard_target(observed)
+            self.assertTrue(self.call({"action": "type", "target": target, "text": "late"})["ok"])
+            self.windows.foreground["hwnd"] = None
             with self.assertRaisesRegex(DesktopError, "no_safe_keyboard_target"):
-                self.call({"action": "type", "text": "must not arrive"})
-        _, revision = self.observe()
-        with patch.object(self.native, "_raw", side_effect=OSError("unknown wheel dispatch")):
-            with self.assertRaisesRegex(DesktopError, "action_outcome_unknown"):
-                self.call({**click, "revision": revision, "action": "scroll", "amount": 1})
-        self.assertEqual(self.native.events, [])
-        self.assertEqual(self.native.typed_units, [])
+                self.call({"action": "type", "target": target, "text": "must not arrive"})
+            self.windows.foreground["hwnd"] = TARGET["hwnd"]
+            _, revision = self.observe()
+            with patch.object(self.native, "_raw", side_effect=OSError("unknown wheel dispatch")):
+                with self.assertRaisesRegex(DesktopError, "action_outcome_unknown"):
+                    self.call({"action": "scroll", "revision": revision, "x": 25, "y": 25, "amount": 1})
+        self.assertEqual(self.native.events, [("click", -50, 100)])
+        self.assertEqual(self.native.typed_units, list(map(ord, "late")))
 
     def test_moved_desktop_window_invalidates_screenshot_without_injecting_a_click(self):
         _, revision = self.observe()

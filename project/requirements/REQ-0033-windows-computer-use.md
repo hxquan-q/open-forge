@@ -8,7 +8,7 @@ source: user-request-2026-11-10
 created: 2026-11-10
 updated: 2026-12-16
 related_plan: [PLAN-0031]
-related_tasks: [TASK-0482, TASK-0637, TASK-0638, TASK-0639, TASK-0644]
+related_tasks: [TASK-0482, TASK-0637, TASK-0638, TASK-0639, TASK-0644, TASK-0645]
 ---
 <!-- Copyright The Open Forge contributors. -->
 
