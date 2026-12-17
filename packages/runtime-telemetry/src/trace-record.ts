@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { RuntimeObservationContext } from "@vetta/runtime-core/observation";
 
 export type RuntimeTraceState = "running" | "completed" | "error" | "interrupted";
@@ -41,7 +42,16 @@ const STRING_KEYS = new Set([
 	"spanId",
 	"localTraceId",
 	"localSpanId",
+	"providerCode",
+	"requestId",
+	"transport",
+	"stage",
+	"eventType",
+	"persistenceCode",
+	"persistenceStage",
+	"persistencePath",
 ]);
+const VALIDATION_SEGMENT = /^[\w./:@+-]+=(?:[\w.-]+>(?:[\w.-]+)?)?$/;
 const NUMBER_KEYS = new Set([
 	"revision",
 	"configurationRevision",
@@ -54,8 +64,9 @@ const NUMBER_KEYS = new Set([
 	"recoveryAttempts",
 	"phaseCount",
 	"count",
+	"eventSequence",
 ]);
-const BOOLEAN_KEYS = new Set(["isError"]);
+const BOOLEAN_KEYS = new Set(["isError", "retryable"]);
 const USAGE_KEYS = ["input", "output", "cacheRead", "cacheWrite", "totalTokens", "total"] as const;
 
 export function traceIdentifier(value: unknown): string | undefined {
@@ -84,6 +95,12 @@ export function safeTraceMetadata(value: unknown): RuntimeTraceMetadata {
 		if (STRING_KEYS.has(key)) {
 			const text = traceIdentifier(item);
 			if (text) result[key] = text;
+		}
+		if (key === "validation" && typeof item === "string" && item.length <= 2_048) {
+			const parts = item.split(",");
+			if (parts.length > 0 && parts.length <= 5 && parts.every((part) => VALIDATION_SEGMENT.test(part))) {
+				result.validation = item;
+			}
 		}
 		if (NUMBER_KEYS.has(key) && typeof item === "number" && Number.isFinite(item) && item >= 0) result[key] = item;
 		if (BOOLEAN_KEYS.has(key) && typeof item === "boolean") result[key] = item;

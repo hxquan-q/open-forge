@@ -46,6 +46,8 @@ export function ErrorBlockView({ block, exportMode = false }: ErrorBlockProps): 
 		: block.repeated && block.repeated > 1
 			? t("messageList.errorBlock.repeatedNote", { count: block.repeated })
 			: undefined;
+	const validation = block.details?.responseValidation;
+	const persistence = block.details?.persistence;
 	const diagnosticLines = [
 		block.details?.code ? t("messageList.errorBlock.diagnostic.code", { value: block.details.code }) : undefined,
 		block.details?.origin ? t("messageList.errorBlock.diagnostic.origin", { value: block.details.origin }) : undefined,
@@ -61,6 +63,35 @@ export function ErrorBlockView({ block, exportMode = false }: ErrorBlockProps): 
 		block.details?.requestId ? t("messageList.errorBlock.diagnostic.requestId", { value: block.details.requestId }) : undefined,
 		block.details?.retryAfterMs !== undefined
 			? t("messageList.errorBlock.diagnostic.retryAfter", { value: block.details.retryAfterMs })
+			: undefined,
+		validation?.stage ? t("messageList.errorBlock.diagnostic.validationStage", { value: validation.stage }) : undefined,
+		validation?.payloadType
+			? t("messageList.errorBlock.diagnostic.validationPayloadType", { value: validation.payloadType })
+			: undefined,
+		validation?.transport
+			? t("messageList.errorBlock.diagnostic.validationTransport", { value: validation.transport })
+			: undefined,
+		validation?.eventType
+			? t("messageList.errorBlock.diagnostic.validationEventType", { value: validation.eventType })
+			: undefined,
+		validation?.eventSequence !== undefined
+			? t("messageList.errorBlock.diagnostic.validationEventSequence", { value: validation.eventSequence })
+			: undefined,
+		...(validation?.errors ?? []).map((issue) =>
+			t("messageList.errorBlock.diagnostic.validationIssue", {
+				path: issue.path,
+				message: issue.message,
+				expected: issue.expected ?? "—",
+				actual: issue.actual ?? "—",
+			}),
+		),
+		persistence?.code ? t("messageList.errorBlock.diagnostic.persistenceCode", { value: persistence.code }) : undefined,
+		persistence?.stage
+			? t("messageList.errorBlock.diagnostic.persistenceStage", { value: persistence.stage })
+			: undefined,
+		persistence?.path ? t("messageList.errorBlock.diagnostic.persistencePath", { value: persistence.path }) : undefined,
+		persistence?.message
+			? t("messageList.errorBlock.diagnostic.persistenceMessage", { value: persistence.message })
 			: undefined,
 	].filter((line): line is string => Boolean(line));
 

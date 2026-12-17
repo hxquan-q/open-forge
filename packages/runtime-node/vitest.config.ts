@@ -6,6 +6,8 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			"@vetta/agent-core": fileURLToPath(new URL("../agent/src/index.ts", import.meta.url)),
+			"@vetta/ai/testing": fileURLToPath(new URL("../ai/src/testing/index.ts", import.meta.url)),
+			"@vetta/ai": fileURLToPath(new URL("../ai/src/index.ts", import.meta.url)),
 			"@vetta/runtime-node/conversation/legacy": fileURLToPath(
 				new URL("./src/conversation/legacy.ts", import.meta.url),
 			),

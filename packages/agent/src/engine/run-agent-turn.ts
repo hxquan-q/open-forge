@@ -1,6 +1,7 @@
 // Modified by The Open Forge contributors.
 import {
 	type AssistantMessage,
+	aiErrorDiagnostics,
 	createAIErrorFromDetails,
 	EmptyModelResponseError,
 	EventStream,
@@ -459,18 +460,7 @@ function failureOf(error: unknown): AgentRunResult["failure"] {
 			message: error.message,
 			retryable: error.retryable,
 			origin: "provider",
-			details: {
-				...(error.statusCode === undefined ? {} : { statusCode: error.statusCode }),
-				...(error.provider === undefined ? {} : { provider: error.provider }),
-				...(error.modelId === undefined ? {} : { modelId: error.modelId }),
-				...(error.requestId === undefined ? {} : { requestId: error.requestId }),
-				...(error.providerCode === undefined ? {} : { providerCode: error.providerCode }),
-				...(error.phase === undefined ? {} : { phase: error.phase }),
-				...(error.url === undefined ? {} : { url: error.url }),
-				...(error.responseHeaders === undefined ? {} : { responseHeaders: error.responseHeaders }),
-				...(error.responseBodyPreview === undefined ? {} : { responseBodyPreview: error.responseBodyPreview }),
-				...(error.retryAfterMs === undefined ? {} : { retryAfterMs: error.retryAfterMs }),
-			},
+			details: aiErrorDiagnostics(getAIErrorDetails(error)),
 		};
 	}
 	if (error instanceof Error) {

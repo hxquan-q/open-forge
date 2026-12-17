@@ -6,6 +6,7 @@ import {
 	type Api,
 	type AssistantMessage,
 	createAssistantMessage as createProtocolAssistantMessage,
+	getAIErrorDetails,
 } from "../../protocol/index.js";
 import { normalizeProviderError, requireProviderCredential } from "../../provider-kit/index.js";
 import {
@@ -64,12 +65,12 @@ export const openAIResponsesAdapter = createResponsesAdapter<"openai-responses",
 		);
 		const params = buildOpenAIResponsesParams(model, context, options);
 		options?.onPayload?.(params);
+		const transport = options?.transport ?? "sse";
 		const streamOptions = {
 			serviceTier: options?.serviceTier,
 			applyServiceTierPricing,
 		};
 
-		const transport = options?.transport ?? "sse";
 		if (transport !== "sse") {
 			let webSocketStarted = false;
 			try {
@@ -89,7 +90,7 @@ export const openAIResponsesAdapter = createResponsesAdapter<"openai-responses",
 						output,
 						stream,
 						model,
-						streamOptions,
+						{ ...streamOptions, transport: "websocket" },
 					);
 					if (signal?.aborted) keepConnection = false;
 				} catch (error) {
@@ -105,10 +106,17 @@ export const openAIResponsesAdapter = createResponsesAdapter<"openai-responses",
 			}
 		}
 
-		const client = createOpenAIResponsesClient(model, context, apiKey, options);
-		const providerStream = await client.responses.create(params, signal ? { signal } : undefined);
+		let requestId: string | undefined;
+		const clientWithRequestId = createOpenAIResponsesClient(model, context, apiKey, options, (response) => {
+			requestId = response.headers.get("x-request-id") ?? response.headers.get("request-id") ?? undefined;
+		});
+		const providerStream = await clientWithRequestId.responses.create(params, signal ? { signal } : undefined);
 		start();
-		await processResponsesStream(providerStream, output, stream, model, streamOptions);
+		await processResponsesStream(providerStream, output, stream, model, {
+			...streamOptions,
+			transport: "sse",
+			...(requestId ? { requestId } : {}),
+		});
 	},
 	normalizeOpenAISdkError,
 );
@@ -177,6 +185,14 @@ async function produceResponses<TApi extends Api, TOptions extends StreamOptions
 		const normalizedError = signal?.aborted
 			? new AIAbortedError(undefined, { provider: model.provider, modelId: model.id, cause: error })
 			: normalizeError(error, model);
+		const failureDetails = getAIErrorDetails(normalizedError);
+		if (failureDetails.code !== "AI_ABORTED") {
+			try {
+				options?.onProviderFailure?.(failureDetails);
+			} catch {
+				// Observers cannot alter Provider failure semantics.
+			}
+		}
 		failLanguageModelStream(
 			stream,
 			model,

@@ -35,13 +35,22 @@ export function createOpenAIResponsesClient(
 	context: Context,
 	apiKey: string,
 	options?: OpenAIResponsesOptions,
+	onResponse?: (response: Response) => void,
 ): OpenAI {
+	const baseFetch = options?.fetch ?? globalThis.fetch;
+	const fetchWithResponse = onResponse
+		? async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+				const response = await baseFetch(input, init);
+				onResponse(response);
+				return response;
+			}
+		: baseFetch;
 	return new OpenAI({
 		apiKey,
 		baseURL: model.gatewayUrl || model.baseUrl,
 		dangerouslyAllowBrowser: true,
 		defaultHeaders: resolveOpenAIResponsesHeaders(model, context, options),
-		fetch: options?.fetch,
+		fetch: fetchWithResponse,
 		maxRetries: resolveProviderMaxRetries(options?.maxRetries),
 	});
 }

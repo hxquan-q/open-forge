@@ -247,6 +247,7 @@ export class StatelessAgentCoreTurnEngine implements TurnEnginePort {
 					signal,
 				};
 				const generation = telemetry.startGeneration(context, effectiveStreamOptions);
+				const onProviderFailure = (details: AIErrorDetails) => generation.providerFailure(details);
 				const apiKey = request.modelBinding?.credential
 					? await request.modelBinding.credential.resolve()
 					: this.options.resolveApiKey
@@ -257,6 +258,7 @@ export class StatelessAgentCoreTurnEngine implements TurnEnginePort {
 						const source = await streamFn(model, context, {
 							...effectiveStreamOptions,
 							apiKey: apiKey || this.options.streamOptions?.apiKey,
+							onProviderFailure,
 						});
 						return await adaptApiProvider({
 							api: model.api,

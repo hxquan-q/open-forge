@@ -46,6 +46,15 @@ import {
 	isConversationSnapshot,
 } from "@vetta/runtime-storage/conversation";
 import {
+	type ConversationFailureDiagnostics,
+	collectRecordDiagnostics,
+	failureDiagnosticsPath,
+	prepareFailureDiagnostics,
+	readFailureDiagnostics,
+	separateEventDiagnostics,
+	separateSeedDiagnostics,
+} from "./conversation-failure-diagnostics.js";
+import {
 	conversationFromFile,
 	createDocumentEntryReference,
 	documentFromFile,
@@ -270,7 +279,7 @@ export class FileConversationRepository
 					parentSessionPath: sourceSessionPath,
 					parentEntryId: carried.sourceEntryId,
 				};
-				const seedCandidate: unknown = {
+				const preparedSeed = separateSeedDiagnostics({
 					recordType: "conversation.continuation.seed",
 					schemaVersion: CONVERSATION_SCHEMA_VERSION,
 					sourceSessionId: input.sourceSessionId,
@@ -279,7 +288,8 @@ export class FileConversationRepository
 					reason: input.reason,
 					entries: carried.entries,
 					activeLeafId: carried.activeLeafId,
-				};
+				});
+				const seedCandidate: unknown = preparedSeed.base;
 				if (!isConversationContinuationSeedRecord(seedCandidate)) {
 					throw new ConversationStorageError(
 						CONVERSATION_STORAGE_ERROR_CODES.CORRUPT,
@@ -344,6 +354,9 @@ export class FileConversationRepository
 				await this.ensureRoot();
 				let targetPublished = false;
 				try {
+					const diagnostics: ConversationFailureDiagnostics = {};
+					collectRecordDiagnostics(diagnostics, seed, preparedSeed.attachment);
+					await prepareFailureDiagnostics(sessionPath, diagnostics);
 					await publishConversationFileExclusive(
 						sessionPath,
 						[
@@ -356,6 +369,7 @@ export class FileConversationRepository
 					await appendFile(sourceSessionPath, serializeConversationLine(transferredRecord), "utf8");
 				} catch (error) {
 					if (targetPublished) await rm(sessionPath, { force: true });
+					await rm(failureDiagnosticsPath(sessionPath), { force: true });
 					throw error;
 				} finally {
 					// 源会话文件被直接追加（绕过 append 的缓存维护路径），丢弃缓存条目，
@@ -395,32 +409,42 @@ export class FileConversationRepository
 						`Conversation ${sessionId} is at version ${state.eventCount}, expected ${expectedVersion}`,
 					);
 				}
-				for (const event of events) validateConversationEvent(sessionId, event);
+				const prepared = events.map((event) => {
+					const split = separateEventDiagnostics(event);
+					validateConversationEvent(sessionId, split.base);
+					return split;
+				});
 				if (events.length === 0) return { version: expectedVersion };
 
 				let document = state.document;
-				const records = events.map((event, index) => {
+				const diagnostics: ConversationFailureDiagnostics = {};
+				const records = prepared.map(({ base, attachment }, index) => {
 					const sequence = expectedVersion + index + 1;
 					if (state.schemaVersion !== CONVERSATION_SCHEMA_VERSION) {
-						return {
+						const record = {
 							recordType: "conversation.event" as const,
 							schemaVersion: state.schemaVersion,
 							sequence,
-							event,
+							event: base,
 						};
+						collectRecordDiagnostics(diagnostics, record, attachment);
+						return record;
 					}
+					const event = events[index]!;
 					const documentEntry = createDocumentEntryReference(event, sequence, document.activeLeafId);
 					const record = {
 						recordType: "conversation.event" as const,
 						schemaVersion: CONVERSATION_SCHEMA_VERSION,
 						sequence,
-						event,
+						event: base,
 						documentEntry,
 					} satisfies ConversationEventRecord;
 					document = applyStoredEventToConversationDocument(document, event, sequence, documentEntry ?? undefined);
+					collectRecordDiagnostics(diagnostics, record, attachment);
 					return record;
 				});
 				const serialized = records.map(serializeConversationLine).join("");
+				await prepareFailureDiagnostics(this.conversationPath(sessionId), diagnostics);
 				await appendFile(this.conversationPath(sessionId), serialized, "utf8");
 				if (state.schemaVersion === CONVERSATION_SCHEMA_VERSION) {
 					this.writeCache.write(sessionId, {
@@ -544,7 +568,7 @@ export class FileConversationRepository
 			throw error;
 		}
 
-		return parseConversationFile(text, sessionId);
+		return parseConversationFile(text, sessionId, await readFailureDiagnostics(this.conversationPath(sessionId)));
 	}
 
 	private async writeFork(
@@ -597,10 +621,11 @@ export class FileConversationRepository
 			document,
 			branch.filter((entry) => sourceSeedEntryIds.has(entry.id)),
 		);
-		const seedCandidate: unknown =
+		const diagnostics: ConversationFailureDiagnostics = {};
+		const preparedSeed =
 			seedEntries.length === 0
 				? undefined
-				: {
+				: separateSeedDiagnostics({
 						recordType: "conversation.continuation.seed",
 						schemaVersion: CONVERSATION_SCHEMA_VERSION,
 						sourceSessionId: sessionId,
@@ -609,7 +634,8 @@ export class FileConversationRepository
 						reason: "fork",
 						entries: seedEntries,
 						activeLeafId: seedEntries.at(-1)?.id ?? null,
-					};
+					});
+		const seedCandidate: unknown = preparedSeed?.base;
 		if (seedCandidate !== undefined && !isConversationContinuationSeedRecord(seedCandidate)) {
 			throw new ConversationStorageError(
 				CONVERSATION_STORAGE_ERROR_CODES.CORRUPT,
@@ -617,6 +643,7 @@ export class FileConversationRepository
 			);
 		}
 		const seed: ConversationContinuationSeedRecord | undefined = seedCandidate;
+		if (seed && preparedSeed) collectRecordDiagnostics(diagnostics, seed, preparedSeed.attachment);
 		const records: Array<ConversationEventRecord | ConversationDocumentOperationRecord> = [];
 		const targetIdentity = {
 			sessionId: newSessionId,
@@ -675,30 +702,39 @@ export class FileConversationRepository
 			if (sourceReference && !selectedEntryIds.has(sourceReference.id)) continue;
 			const entry = sourceReference ? finalEntries.get(sourceReference.id) : undefined;
 			eventSequence += 1;
+			const event = { ...source.event, sessionId: newSessionId };
+			const { base, attachment } = separateEventDiagnostics(event);
 			const record = {
 				recordType: "conversation.event",
 				schemaVersion: CONVERSATION_SCHEMA_VERSION,
 				sequence: eventSequence,
-				event: { ...source.event, sessionId: newSessionId },
+				event: base,
 				documentEntry: entry ? { id: entry.id, parentId: entry.parentId, timestamp: entry.timestamp } : null,
 			} satisfies ConversationEventRecord;
 			records.push(record);
+			collectRecordDiagnostics(diagnostics, record, attachment);
 			targetDocument = applyStoredEventToConversationDocument(
 				targetDocument,
-				record.event,
+				event,
 				record.sequence,
 				record.documentEntry ?? undefined,
 			);
 		}
 		await this.ensureRoot();
-		await publishConversationFileExclusive(
-			newPath,
-			[
-				serializeConversationLine(header),
-				...(seed ? [serializeConversationLine(seed)] : []),
-				...records.map(serializeConversationLine),
-			].join(""),
-		);
+		try {
+			await prepareFailureDiagnostics(newPath, diagnostics);
+			await publishConversationFileExclusive(
+				newPath,
+				[
+					serializeConversationLine(header),
+					...(seed ? [serializeConversationLine(seed)] : []),
+					...records.map(serializeConversationLine),
+				].join(""),
+			);
+		} catch (error) {
+			await rm(failureDiagnosticsPath(newPath), { force: true });
+			throw error;
+		}
 		return { sessionId: newSessionId, path: newPath, text };
 	}
 

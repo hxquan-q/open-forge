@@ -508,7 +508,7 @@ describe("FileConversationRepository", () => {
 		await expect(repository.append("session-1", 0, [invalidEvent])).rejects.toMatchObject({
 			code: CONVERSATION_STORAGE_ERROR_CODES.INVALID_EVENT,
 			message:
-				"Stored message.appended event for session-1 does not match the schema at /message: Expected union value",
+				"Stored message.appended event for session-1 does not match the schema at /message/role: Expected known message role",
 		});
 		expect((await repository.load("session-1")).version).toBe(0);
 	});

@@ -1058,7 +1058,17 @@
 				"providerCode": "供应商错误码：{{value}}",
 				"phase": "阶段：{{value}}",
 				"requestId": "请求 ID：{{value}}",
-				"retryAfter": "建议等待：{{value}} ms"
+				"retryAfter": "建议等待：{{value}} ms",
+				"validationStage": "响应校验阶段：{{value}}",
+				"validationPayloadType": "响应校验载荷：{{value}}",
+				"validationTransport": "传输方式：{{value}}",
+				"validationEventType": "流事件类型：{{value}}",
+				"validationEventSequence": "流事件序号：{{value}}",
+				"validationIssue": "校验字段：{{path}}（{{message}}；期望 {{expected}}，实际 {{actual}}）",
+				"persistenceCode": "存储错误码：{{value}}",
+				"persistenceStage": "存储失败阶段：{{value}}",
+				"persistencePath": "存储失败字段：{{value}}",
+				"persistenceMessage": "存储错误信息：{{value}}"
 			},
 			"kinds": {
 				"rate_limit": {

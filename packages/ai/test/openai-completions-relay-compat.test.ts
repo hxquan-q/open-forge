@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it } from "vitest";
 import { streamModel } from "../src/runtime/stream-model.js";
 import { createProviderTestTransport, sseResponse } from "../src/testing/provider-test-transport.js";
@@ -92,9 +93,15 @@ describe("openai-completions relay compatibility", () => {
 		await expect(response.result).rejects.toMatchObject({
 			code: "AI_RESPONSE_VALIDATION_FAILED",
 			metadata: {
-				errors: [expect.objectContaining({ path: "/choices", received: '"invalid"' })],
+				payloadType: "OpenAI chat completion chunk",
+				stage: "wire_shape",
+				errors: [expect.objectContaining({ path: "/choices", expected: "array", actual: "string" })],
 			},
 		});
+		const error = await response.result.catch((reason: unknown) => reason);
+		const metadata = (error as { readonly metadata?: { readonly errors?: readonly Record<string, unknown>[] } })
+			.metadata;
+		expect(metadata?.errors?.[0]).not.toHaveProperty("received");
 	});
 });
 

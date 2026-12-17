@@ -1058,7 +1058,17 @@
 				"providerCode": "Provider error code: {{value}}",
 				"phase": "Phase: {{value}}",
 				"requestId": "Request ID: {{value}}",
-				"retryAfter": "Suggested wait: {{value}} ms"
+				"retryAfter": "Suggested wait: {{value}} ms",
+				"validationStage": "Response validation stage: {{value}}",
+				"validationPayloadType": "Response validation payload: {{value}}",
+				"validationTransport": "Transport: {{value}}",
+				"validationEventType": "Stream event type: {{value}}",
+				"validationEventSequence": "Stream event sequence: {{value}}",
+				"validationIssue": "Validation field: {{path}} ({{message}}; expected {{expected}}, actual {{actual}})",
+				"persistenceCode": "Storage error code: {{value}}",
+				"persistenceStage": "Storage failure stage: {{value}}",
+				"persistencePath": "Storage failure field: {{value}}",
+				"persistenceMessage": "Storage error message: {{value}}"
 			},
 			"kinds": {
 				"rate_limit": {

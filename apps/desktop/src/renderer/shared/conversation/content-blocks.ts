@@ -1,5 +1,7 @@
 // Modified by The Open Forge contributors.
 import type { DesktopMcpAppAttachment } from "@preload/api";
+import type { AIResponseValidationDetails } from "@vetta/ai";
+import type { RuntimePersistenceFailure } from "@vetta/runtime-core/failures";
 import type { ToolResultReview } from "@vetta/runtime-storage/conversation";
 import type { CardDescriptor } from "@vetta-org/plugin-sdk";
 
@@ -158,6 +160,8 @@ export interface ChatErrorDetails {
 	providerCode?: string;
 	phase?: "resolve" | "request" | "response" | "stream" | "decode";
 	retryAfterMs?: number;
+	responseValidation?: AIResponseValidationDetails;
+	persistence?: RuntimePersistenceFailure;
 }
 
 export type ContentBlock = TextBlock | ThinkingBlock | ToolCallBlock | ToolResultBlock | ErrorBlock;

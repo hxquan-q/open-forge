@@ -1,10 +1,15 @@
+// Modified by The Open Forge contributors.
 import type { AgentExecutionEvent, AgentRunResult } from "@vetta/agent-core";
 import {
+	type AIErrorDetails,
+	type AIResponseValidationDetails,
 	type Api,
 	type AssistantMessage,
 	aggregatePromptCacheUsage,
 	type Context,
 	calculatePromptCacheMetrics,
+	getAIErrorDetails,
+	isAIError,
 	type Message,
 	type Model,
 	type SimpleStreamOptions,
@@ -13,6 +18,10 @@ import type { RuntimeObservationPublisher } from "../observation/contracts.js";
 import { RUNTIME_EXECUTION_TRACE } from "../observation/execution-trace.js";
 import { runtimeObservationFailure } from "../observation/observation.js";
 import type { AgentCoreTurnEngineOptions } from "./agent-core-turn-engine-options.js";
+import {
+	RUNTIME_PROVIDER_FAILURE_OBSERVATION,
+	type RuntimeProviderFailureObservation,
+} from "./provider-failure-observation.js";
 
 type RuntimeTracer = NonNullable<AgentCoreTurnEngineOptions["tracer"]>;
 type RuntimeObservation = ReturnType<RuntimeTracer["startObservation"]>;
@@ -32,6 +41,7 @@ export interface AgentEngineTelemetryOptions {
 export interface GenerationTelemetry {
 	completed(message: AssistantMessage): void;
 	failed(error: unknown): void;
+	providerFailure(details: AIErrorDetails): void;
 }
 
 export class AgentEngineTelemetry {
@@ -84,42 +94,81 @@ export class AgentEngineTelemetry {
 	}
 
 	startGeneration(context: Context, streamOptions: SimpleStreamOptions | undefined): GenerationTelemetry {
-		if (!this.agentObservation || !this.traceChildren) return NOOP_GENERATION;
 		const modelCallId = this.options.turnId
 			? `${this.options.turnId}:model-call:${++this.modelCallIndex}`
 			: undefined;
-		const observation = safely(() =>
-			this.agentObservation!.startObservation(
-				`llm.${this.options.model.provider}.${this.options.model.id}`,
-				{
-					...traceAttributes(this.options.tracing, this.options.sessionId),
-					input: this.captureContent
-						? context
-						: {
-								messageCount: context.messages.length,
-								systemPromptLength: context.systemPrompt?.length ?? 0,
-								tools: context.tools?.map(({ name }) => name) ?? [],
+		const observation =
+			this.agentObservation && this.traceChildren
+				? safely(() =>
+						this.agentObservation!.startObservation(
+							`llm.${this.options.model.provider}.${this.options.model.id}`,
+							{
+								...traceAttributes(this.options.tracing, this.options.sessionId),
+								input: this.captureContent
+									? context
+									: {
+											messageCount: context.messages.length,
+											systemPromptLength: context.systemPrompt?.length ?? 0,
+											tools: context.tools?.map(({ name }) => name) ?? [],
+										},
+								model: this.options.model.id,
+								modelParameters: modelParameters(streamOptions, this.options.model),
+								metadata: {
+									turnId: this.options.turnId,
+									modelCallId,
+									api: this.options.model.api,
+									provider: this.options.model.provider,
+									messageCount: context.messages.length,
+									toolCount: context.tools?.length ?? 0,
+								},
 							},
-					model: this.options.model.id,
-					modelParameters: modelParameters(streamOptions, this.options.model),
-					metadata: {
-						turnId: this.options.turnId,
-						modelCallId,
-						api: this.options.model.api,
-						provider: this.options.model.provider,
-						messageCount: context.messages.length,
-						toolCount: context.tools?.length ?? 0,
-					},
-				},
-				{ type: "generation" },
-			),
-		);
-		if (!observation) return NOOP_GENERATION;
-		const terminal = this.track(observation);
+							{ type: "generation" },
+						),
+					)
+				: undefined;
+		// Provider 失败诊断独立于 trace 与持久化：没有 tracer 或 tracing 关闭时
+		// 仍必须把有界结构化诊断发布到 observation 通道。
+		const terminal = observation ? this.track(observation) : undefined;
+		let providerDiagnostic: RuntimeProviderFailureObservation | undefined;
+		const recordProviderFailure = (details: AIErrorDetails) => {
+			// Cancellation is not a Provider failure; keep abort semantics separate.
+			if (details.code === "AI_ABORTED") return;
+			const diagnostic = providerFailureObservation(details, this.options.model, streamOptions);
+			providerDiagnostic = diagnostic;
+			try {
+				this.options.observations?.record(RUNTIME_PROVIDER_FAILURE_OBSERVATION, diagnostic, {
+					sessionId: this.options.sessionId,
+					turnId: this.options.turnId,
+					...(modelCallId ? { modelCallId } : {}),
+					...(observation ? { traceId: observation.traceId } : {}),
+				});
+			} catch {
+				// Diagnostics never alter execution or persistence.
+			}
+		};
 		return {
-			completed: (message) => terminal.end(assistantUpdate(message, this.captureContent)),
-			failed: (error) =>
-				terminal.end({ level: "ERROR", statusMessage: this.captureContent ? errorMessage(error) : undefined }),
+			completed: (message) => terminal?.end(assistantUpdate(message, this.captureContent)),
+			failed: (error) => {
+				if (!providerDiagnostic && isAIError(error)) recordProviderFailure(getAIErrorDetails(error));
+				if (!terminal) return;
+				const validation = providerDiagnostic?.responseValidation;
+				terminal.end({
+					level: "ERROR",
+					statusMessage: this.captureContent ? errorMessage(error) : undefined,
+					metadata: {
+						...(providerDiagnostic?.code ? { code: providerDiagnostic.code } : {}),
+						...(providerDiagnostic?.retryable === undefined ? {} : { retryable: providerDiagnostic.retryable }),
+						...(providerDiagnostic?.providerCode ? { providerCode: providerDiagnostic.providerCode } : {}),
+						...(providerDiagnostic?.requestId ? { requestId: providerDiagnostic.requestId } : {}),
+						...(providerDiagnostic?.transport ? { transport: providerDiagnostic.transport } : {}),
+						...(validation?.stage ? { stage: validation.stage } : {}),
+						...(validation?.eventType ? { eventType: validation.eventType } : {}),
+						...(validation?.eventSequence ? { eventSequence: validation.eventSequence } : {}),
+						...(validation ? { validation: validationSummary(validation) } : {}),
+					},
+				});
+			},
+			providerFailure: recordProviderFailure,
 		};
 	}
 
@@ -252,10 +301,35 @@ class TerminalObservation {
 	}
 }
 
-const NOOP_GENERATION: GenerationTelemetry = {
-	completed() {},
-	failed() {},
-};
+function providerFailureObservation(
+	details: AIErrorDetails,
+	model: Model<Api>,
+	options: SimpleStreamOptions | undefined,
+): RuntimeProviderFailureObservation {
+	return {
+		code: details.code,
+		...(details.message ? { message: details.message.slice(0, 1_000) } : {}),
+		retryable: details.retryable,
+		phase: details.phase ?? "stream",
+		provider: details.provider ?? model.provider,
+		model: details.modelId ?? model.id,
+		api: model.api,
+		...(details.providerCode ? { providerCode: details.providerCode } : {}),
+		...(details.requestId ? { requestId: details.requestId } : {}),
+		...(details.responseValidation?.transport
+			? { transport: details.responseValidation.transport }
+			: options?.transport === "sse" || options?.transport === "websocket"
+				? { transport: options.transport }
+				: {}),
+		...(details.responseValidation ? { responseValidation: details.responseValidation } : {}),
+	};
+}
+
+function validationSummary(details: AIResponseValidationDetails): string {
+	return details.errors
+		.map((issue) => `${issue.path}=${issue.expected ?? "schema"}>${issue.actual ?? "unknown"}`)
+		.join(",");
+}
 
 function traceAttributes(tracing: TracingOptions, sessionId: string) {
 	return {

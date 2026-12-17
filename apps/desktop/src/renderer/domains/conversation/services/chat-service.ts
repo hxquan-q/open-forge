@@ -21,8 +21,9 @@ import type {
 	ToolCallUiDetails,
 	ToolImagePreview,
 } from "@shared/store/atoms";
-import type { Usage } from "@vetta/ai";
+import { readAIProviderFailureDiagnostics, type Usage } from "@vetta/ai";
 import type { HistoryEntry, PromptAttachmentRef, PromptResourceRef } from "@vetta/runtime-core";
+import { readRuntimePersistenceFailure } from "@vetta/runtime-core/failures";
 import { readMcpAppAttachment } from "@vetta/runtime-mcp/browser";
 import { parseToolResultReview } from "@vetta/runtime-storage/conversation";
 import type { CardDescriptor } from "@vetta-org/plugin-sdk";
@@ -44,29 +45,28 @@ export function toChatErrorDetails(
 				details?: unknown;
 				provider?: unknown;
 				modelId?: unknown;
+				persistence?: unknown;
+				responseValidation?: unknown;
 		  }
 		| null
 		| undefined,
 ): ChatErrorDetails | undefined {
-	const details = error?.details && typeof error.details === "object" ? error.details : undefined;
-	const source = details && !Array.isArray(details) ? (details as Record<string, unknown>) : {};
+	const raw = error && typeof error === "object" && !Array.isArray(error) ? (error as Record<string, unknown>) : {};
+	const nested =
+		raw.details && typeof raw.details === "object" && !Array.isArray(raw.details)
+			? (raw.details as Record<string, unknown>)
+			: undefined;
+	const source = nested ? { ...raw, ...nested } : raw;
 	const result: ChatErrorDetails = {};
-	if (typeof error?.code === "string" && error.code.trim()) result.code = error.code.trim();
-	if (
-		error?.origin === "runtime" ||
-		error?.origin === "provider" ||
-		error?.origin === "tool" ||
-		error?.origin === "extension"
-	) {
-		result.origin = error.origin;
+	if (typeof raw.code === "string" && raw.code.trim()) result.code = raw.code.trim();
+	if (raw.origin === "runtime" || raw.origin === "provider" || raw.origin === "tool" || raw.origin === "extension") {
+		result.origin = raw.origin;
 	}
-	if (typeof error?.retryable === "boolean") result.retryable = error.retryable;
-	if (typeof error?.provider === "string" && error.provider.trim()) result.provider = error.provider.trim();
-	if (typeof error?.modelId === "string" && error.modelId.trim()) result.modelId = error.modelId.trim();
-	if (typeof source.statusCode === "number" && Number.isFinite(source.statusCode))
-		result.statusCode = source.statusCode;
+	if (typeof raw.retryable === "boolean") result.retryable = raw.retryable;
 	if (typeof source.provider === "string" && source.provider.trim()) result.provider = source.provider.trim();
 	if (typeof source.modelId === "string" && source.modelId.trim()) result.modelId = source.modelId.trim();
+	if (typeof source.statusCode === "number" && Number.isFinite(source.statusCode))
+		result.statusCode = source.statusCode;
 	if (typeof source.requestId === "string" && source.requestId.trim()) result.requestId = source.requestId.trim();
 	if (typeof source.providerCode === "string" && source.providerCode.trim())
 		result.providerCode = source.providerCode.trim();
@@ -81,6 +81,12 @@ export function toChatErrorDetails(
 	}
 	if (typeof source.retryAfterMs === "number" && Number.isFinite(source.retryAfterMs))
 		result.retryAfterMs = source.retryAfterMs;
+	const responseValidation = readAIProviderFailureDiagnostics({
+		responseValidation: raw.responseValidation ?? source.responseValidation,
+	})?.responseValidation;
+	if (responseValidation) result.responseValidation = responseValidation;
+	const persistence = readRuntimePersistenceFailure(raw.persistence ?? source.persistence);
+	if (persistence) result.persistence = persistence;
 	return Object.keys(result).length > 0 ? result : undefined;
 }
 
@@ -490,6 +496,23 @@ function createDeferredHistoryErrors() {
  * Convert history messages (user, assistant, toolResult) into ChatMessages.
  * Tool results are merged into their corresponding tool_call blocks.
  */
+function assistantMessageErrorDetails(message: {
+	readonly failure?: unknown;
+	readonly details?: unknown;
+	readonly provider?: string;
+	readonly model?: string;
+}): ChatErrorDetails | undefined {
+	const failure =
+		message.failure && typeof message.failure === "object" && !Array.isArray(message.failure)
+			? (message.failure as Record<string, unknown>)
+			: {};
+	return toChatErrorDetails({
+		...failure,
+		...(message.details === undefined ? {} : { details: message.details }),
+		provider: message.provider,
+		modelId: message.model,
+	});
+}
 export function historyToChat(
 	history: Array<{
 		role: string;
@@ -501,6 +524,7 @@ export function historyToChat(
 		errorMessage?: string;
 		stopReason?: string;
 		details?: unknown;
+		failure?: unknown;
 		provider?: string;
 		model?: string;
 		usage?: Usage;
@@ -560,7 +584,7 @@ export function historyToChat(
 				historyErrors.defer({
 					target,
 					message: m.errorMessage,
-					details: toChatErrorDetails({ details: m.details, provider: m.provider, modelId: m.model }),
+					details: assistantMessageErrorDetails(m),
 				});
 			}
 		} else if (m.role === "toolResult" && m.toolCallId) {
@@ -725,6 +749,7 @@ export function fullHistoryToChatWithSpans(
 					origin: entry.origin,
 					retryable: entry.retryable,
 					details: entry.details,
+					persistence: entry.persistence,
 				}),
 			);
 			if (!target.text && joinAgentTextBlocks(target.blocks!) === "") target.text = entry.message;
@@ -741,6 +766,7 @@ export function fullHistoryToChatWithSpans(
 			errorMessage?: string;
 			stopReason?: string;
 			details?: unknown;
+			failure?: unknown;
 			provider?: string;
 			model?: string;
 			usage?: Usage;
@@ -805,7 +831,7 @@ export function fullHistoryToChatWithSpans(
 				historyErrors.defer({
 					target,
 					message: m.errorMessage,
-					details: toChatErrorDetails({ details: m.details, provider: m.provider, modelId: m.model }),
+					details: assistantMessageErrorDetails(m),
 				});
 			}
 			// 回填本轮 user 消息实际使用的模型：从末尾向前找到第一条尚未标注 model 的 user 消息。

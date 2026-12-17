@@ -61,16 +61,23 @@ export type {
 	RuntimeFailureDetails,
 	RuntimeFailureLockHolder,
 	RuntimeFailureOrigin,
+	RuntimePersistenceFailure,
 } from "./failure-contract.js";
-export { readRuntimeFailure } from "./failure-contract.js";
+export {
+	readRuntimeFailure,
+	readRuntimeFailureDetails,
+	readRuntimePersistenceFailure,
+} from "./failure-contract.js";
 export { runtimeFailureFromAIErrorDetails, runtimeFailureFromError } from "./failure-projection.js";
 export {
 	ConsecutiveFailureCircuitBreaker,
 	type ConsecutiveFailureCircuitBreakerOptions,
 	type ConsecutiveFailureCircuitBreakerSnapshot,
+	RUNTIME_PROVIDER_FAILURE_OBSERVATION,
 	type RuntimeContextUsage,
 	RuntimeContextUsageTracker,
 	type RuntimeContextUsageTrackerOptions,
+	type RuntimeProviderFailureObservation,
 } from "./kernel/index.js";
 export * from "./observation/index.js";
 export * from "./retry/index.js";

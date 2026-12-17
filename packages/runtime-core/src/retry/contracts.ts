@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { RuntimeFailure } from "../failure-contract.js";
 
 export interface RuntimeTurnRetrySettings {
@@ -10,6 +11,7 @@ export interface RuntimeTurnRetrySettings {
 export type RuntimeTurnRetryStopReason =
 	| "disabled"
 	| "not-retryable"
+	| "persistence-failed"
 	| "attempts-exhausted"
 	| "retry-after-exceeds-max-delay"
 	| "invalid-settings";

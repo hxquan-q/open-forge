@@ -1,7 +1,8 @@
+// Modified by The Open Forge contributors.
 import { defineRuntimeObservation } from "@vetta/runtime-core/observation";
 import { describe, expect, it, vi } from "vitest";
 import type { RuntimeObservation, RuntimeTracer } from "./index.js";
-import { parseRuntimeTraceRecord, type RuntimeTraceRecord } from "./trace-record.js";
+import { parseRuntimeTraceRecord, type RuntimeTraceRecord, safeTraceMetadata } from "./trace-record.js";
 import { RuntimeTraceRecorder } from "./trace-recorder.js";
 
 describe("safe local/native Trace recorder", () => {
@@ -94,6 +95,41 @@ describe("safe local/native Trace recorder", () => {
 		expect(issue).toHaveBeenCalledWith("TRACE_CAPACITY");
 		expect(issue).toHaveBeenCalledWith("TRACE_ADAPTER_FAILED");
 		expect(JSON.stringify(write.mock.calls)).not.toContain("private");
+	});
+
+	it("retains bounded provider failure metadata and rejects raw diagnostics", () => {
+		const metadata = safeTraceMetadata({
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			retryable: false,
+			providerCode: "invalid_payload",
+			requestId: "req-1",
+			transport: "sse",
+			stage: "wire_shape",
+			eventType: "response.output_text.delta",
+			eventSequence: 7,
+			validation: "/delta=string>object,/item/arguments=object>array",
+			received: "raw-frame-secret",
+			message: "raw-provider-secret",
+			prompt: "secret",
+		});
+		expect(metadata).toEqual({
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			retryable: false,
+			providerCode: "invalid_payload",
+			requestId: "req-1",
+			transport: "sse",
+			stage: "wire_shape",
+			eventType: "response.output_text.delta",
+			eventSequence: 7,
+			validation: "/delta=string>object,/item/arguments=object>array",
+		});
+		expect(JSON.stringify(metadata)).not.toContain("secret");
+		expect(safeTraceMetadata({ validation: "/delta=string>object raw-secret" })).toEqual({});
+		expect(
+			safeTraceMetadata({
+				validation: Array.from({ length: 6 }, (_, index) => `/field${index}=string>object`).join(","),
+			}),
+		).toEqual({});
 	});
 
 	it("rejects unknown or invalid persisted formats and strips unknown nested fields", () => {

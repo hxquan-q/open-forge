@@ -125,7 +125,7 @@ export class RuntimeHostSessionOperations {
 				return {
 					status: "failed",
 					turnId: error.turnId,
-					error: { ...failure, retryable: false },
+					error: failure,
 				};
 			}
 			this.options.events.broadcastSyntheticEvent(sessionKey, {
@@ -180,7 +180,7 @@ export class RuntimeHostSessionOperations {
 				return {
 					status: "failed",
 					turnId: error.turnId,
-					error: { ...failure, retryable: false },
+					error: failure,
 				};
 			}
 			this.options.events.broadcastSyntheticEvent(sessionKey, {
