@@ -1,24 +1,25 @@
 // Copyright The Open Forge contributors.
 import { join } from "node:path";
+import { getVettaHomePath } from "@vetta/action-rpc";
 import { app, BrowserWindow, screen } from "electron";
 import { type ComputerStatusView, computerStatusChannels } from "../../shared/computer-use-status.js";
 import { mainT } from "../i18n/index.js";
 import { getAppLogger } from "../logger.js";
+import { computerStatusDocumentHtml } from "./computer-status-document.js";
 import type { DesktopStatusEvent, TurnOwner } from "./execution.js";
+import {
+	DEFAULT_STATUS_WINDOW_ANCHOR,
+	nextStatusWindowAnchor,
+	STATUS_WINDOW_HEIGHT,
+	STATUS_WINDOW_WIDTH,
+	type StatusWindowAnchor,
+	snapStatusWindowAnchor,
+	statusWindowAnchorKey,
+	statusWindowBoundsForAnchor,
+} from "./status-window-anchor.js";
+import { createStatusWindowPreferences, type StatusWindowPreferences } from "./status-window-preferences.js";
 
-const width = 480;
-const height = 72;
-const documentUrl = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<style>
-:root { color-scheme: light dark; font: menu; }
-body { background: Canvas; color: CanvasText; box-sizing: border-box; margin: 0; min-height: 100vh;
-  border: 1px solid GrayText; padding: 10px 14px; display: flex; align-items: center; gap: 14px; }
-p { margin: 0; flex: 1; }
-button { font: inherit; padding: 6px 10px; white-space: nowrap; }
-</style>
-<p role="status"></p><button type="button" hidden></button>`)}`;
+const documentUrl = `data:text/html;charset=utf-8,${encodeURIComponent(computerStatusDocumentHtml)}`;
 
 function statusLabel(event: DesktopStatusEvent): string {
 	if (event.status === "released" && event.returnToChat) return mainT("computerStatus.ended");
@@ -34,8 +35,15 @@ export class ComputerStatusWindow {
 	private current?: DesktopStatusEvent;
 	private version = 0;
 	private dismiss?: ReturnType<typeof setTimeout>;
+	private anchor: StatusWindowAnchor = DEFAULT_STATUS_WINDOW_ANCHOR;
+	private preferences?: StatusWindowPreferences;
 
-	constructor(private readonly stop: (owner: TurnOwner) => void) {}
+	constructor(
+		private readonly stop: (owner: TurnOwner) => void,
+		preferences?: StatusWindowPreferences,
+	) {
+		this.preferences = preferences;
+	}
 
 	/** Prepare while Vetta is still visible; never start yielding into a missing stop surface. */
 	async prepare(owner?: TurnOwner): Promise<boolean> {
@@ -74,13 +82,22 @@ export class ComputerStatusWindow {
 		if (this.window && !this.window.isDestroyed()) this.window.destroy();
 	}
 
+	private getPreferences(): StatusWindowPreferences {
+		this.preferences ??= createStatusWindowPreferences(
+			join(getVettaHomePath(), "computer-use", "status-window-preferences.json"),
+		);
+		return this.preferences;
+	}
+
 	private create(): void {
+		this.anchor = this.getPreferences().load();
 		const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+		const position = statusWindowBoundsForAnchor(workArea, this.anchor);
 		const win = new BrowserWindow({
-			x: workArea.x + workArea.width - width - 12,
-			y: workArea.y + 12,
-			width,
-			height,
+			x: position.x,
+			y: position.y,
+			width: STATUS_WINDOW_WIDTH,
+			height: STATUS_WINDOW_HEIGHT,
 			show: false,
 			frame: false,
 			focusable: false,
@@ -109,6 +126,7 @@ export class ComputerStatusWindow {
 			this.loading = undefined;
 			if (owner) this.stop(owner);
 		});
+		win.on("moved", () => this.settleAfterDrag(win));
 		win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 		win.webContents.on("will-navigate", (event) => event.preventDefault());
 		win.webContents.ipc.on(computerStatusChannels.stop, (event, version: unknown) => {
@@ -127,6 +145,10 @@ export class ComputerStatusWindow {
 			if (!returnToChat) return;
 			this.dispose();
 			returnToChat();
+		});
+		win.webContents.ipc.on(computerStatusChannels.cycleAnchor, (event, version: unknown) => {
+			if (this.window !== win || event.senderFrame !== win.webContents.mainFrame || version !== this.version) return;
+			this.applyAnchor(win, nextStatusWindowAnchor(this.anchor));
 		});
 		win.webContents.on("render-process-gone", () => {
 			if (this.window !== win) return;
@@ -159,14 +181,37 @@ export class ComputerStatusWindow {
 			.finally(() => clearTimeout(timeout));
 	}
 
+	private settleAfterDrag(win: BrowserWindow): void {
+		if (this.window !== win || win.isDestroyed() || !this.ready) return;
+		const bounds = win.getBounds();
+		const { workArea } = screen.getDisplayMatching(bounds);
+		const anchor = snapStatusWindowAnchor(bounds, workArea);
+		const target = statusWindowBoundsForAnchor(workArea, anchor);
+		if (anchor === this.anchor && bounds.x === target.x && bounds.y === target.y) return;
+		this.applyAnchor(win, anchor);
+	}
+
+	/** Dock to a corner of the display the bar currently occupies; absolute coordinates are never persisted. */
+	private applyAnchor(win: BrowserWindow, anchor: StatusWindowAnchor): void {
+		const { workArea } = screen.getDisplayMatching(win.getBounds());
+		const position = statusWindowBoundsForAnchor(workArea, anchor);
+		this.anchor = anchor;
+		win.setBounds({ x: position.x, y: position.y, width: STATUS_WINDOW_WIDTH, height: STATUS_WINDOW_HEIGHT });
+		this.pushState(win);
+		void this.getPreferences()
+			.setAnchor(anchor)
+			.catch((error: unknown) => {
+				getAppLogger("computer-use").warn("status window preferences unavailable", error);
+			});
+	}
+
 	private canStop(event: DesktopStatusEvent): boolean {
 		return event.status === "operating" || event.status === "waiting" || event.status === "interrupted";
 	}
 
-	private render(): void {
-		const { window: win, current } = this;
-		if (!win || !this.ready || !current) return;
-		const view: ComputerStatusView = {
+	private view(current: DesktopStatusEvent): ComputerStatusView {
+		const anchorName = mainT(`computerStatus.${statusWindowAnchorKey(this.anchor)}`);
+		return {
 			version: this.version,
 			label: statusLabel(current),
 			stopLabel: mainT("computerStatus.stop"),
@@ -174,8 +219,22 @@ export class ComputerStatusWindow {
 			...(current.status === "released" && current.returnToChat
 				? { returnLabel: mainT("computerStatus.returnToChat") }
 				: {}),
+			anchor: this.anchor,
+			dockLabel: mainT("computerStatus.dock"),
+			cycleAnchorLabel: mainT("computerStatus.cycleAnchor", { position: anchorName }),
+			dragLabel: mainT("computerStatus.drag"),
 		};
-		win.webContents.send(computerStatusChannels.state, view);
+	}
+
+	private pushState(win: BrowserWindow): void {
+		if (this.window !== win || !this.ready || !this.current) return;
+		win.webContents.send(computerStatusChannels.state, this.view(this.current));
+	}
+
+	private render(): void {
+		const { window: win, current } = this;
+		if (!win || !this.ready || !current) return;
+		win.webContents.send(computerStatusChannels.state, this.view(current));
 		if (!win.isVisible()) win.showInactive();
 		if (current.status === "released" && !current.returnToChat) this.dismissLater(win, current);
 	}

@@ -6,9 +6,9 @@ priority: P1
 requirement: REQ-0033
 owner: desktop
 created: 2026-11-10
-updated: 2026-12-16
+updated: 2026-12-17
 related_requirement: [REQ-0033]
-related_tasks: [TASK-0482, TASK-0637, TASK-0638, TASK-0639, TASK-0644, TASK-0645]
+related_tasks: [TASK-0482, TASK-0637, TASK-0638, TASK-0639, TASK-0644, TASK-0645, TASK-0647]
 depends_on: []
 ---
 <!-- Copyright The Open Forge contributors. -->

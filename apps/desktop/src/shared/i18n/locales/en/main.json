@@ -30,7 +30,14 @@
 		"ended": "Computer use has ended",
 		"unconfirmed": "Stop not confirmed. Do not take over yet.",
 		"stop": "Stop and take over",
-		"returnToChat": "Return to chat"
+		"returnToChat": "Return to chat",
+		"dock": "Move to next corner",
+		"cycleAnchor": "Move to next corner (currently: {{position}})",
+		"drag": "Drag to move the status bar",
+		"topLeft": "top-left",
+		"topRight": "top-right",
+		"bottomRight": "bottom-right",
+		"bottomLeft": "bottom-left"
 	},
 	"computerUse": {
 		"clickBlockedByVetta": "A Vetta window covers this point. No click was sent.",

@@ -19,6 +19,7 @@ import { createHiddenWindowLedger, restoreLegacyComputerWindows } from "./hidden
 import { ComputerUseSessionAuthority } from "./session-authority.js";
 import { createComputerUseSessionPreferences } from "./session-preferences.js";
 import { ComputerStatusWindow } from "./status-window.js";
+import { createStatusWindowPreferences } from "./status-window-preferences.js";
 
 const supported = process.platform === "win32" && process.arch === "x64";
 const authority = new ComputerUseSessionAuthority();
@@ -29,7 +30,20 @@ let availability: Promise<ComputerUseAvailability> | undefined;
 let recovery: Promise<void> | undefined;
 let closing = false;
 const stoppingTurns = new Map<string, Set<string>>();
-const statusWindow = new ComputerStatusWindow(stopAndTakeOver);
+
+function computerUseStatePath(file: string): string {
+	return join(getVettaHomePath(), "computer-use", file);
+}
+
+let statusWindow: ComputerStatusWindow | undefined;
+
+function getStatusWindow(): ComputerStatusWindow {
+	statusWindow ??= new ComputerStatusWindow(
+		stopAndTakeOver,
+		createStatusWindowPreferences(computerUseStatePath("status-window-preferences.json")),
+	);
+	return statusWindow;
+}
 
 function stopAndTakeOver(owner: TurnOwner): void {
 	execution?.stop(owner, () => {
@@ -41,10 +55,6 @@ function stopAndTakeOver(owner: TurnOwner): void {
 			getAppLogger("computer-use").warn("session cancellation failed", error);
 		});
 	});
-}
-
-function computerUseStatePath(file: string): string {
-	return join(getVettaHomePath(), "computer-use", file);
 }
 
 function sessionPreferences() {
@@ -80,9 +90,9 @@ function getExecution(): ComputerUseExecution {
 		getBackend(),
 		new ComputerWindowDisplay(getMainWindow),
 		(event) => {
-			if (!closing) statusWindow.update(event);
+			if (!closing) getStatusWindow().update(event);
 		},
-		(owner) => statusWindow.prepare(owner),
+		(owner) => getStatusWindow().prepare(owner),
 		stopAndTakeOver,
 	);
 	return execution;
@@ -206,7 +216,7 @@ export function initializeComputerUseRecovery(): void {
 
 export async function disposeComputerUse(): Promise<void> {
 	closing = true;
-	statusWindow.dispose();
+	statusWindow?.dispose();
 	await recovery;
 	if (execution) await execution.dispose();
 	else await backend?.dispose();

@@ -1,39 +1,64 @@
 // Copyright The Open Forge contributors.
-import { expect, it, vi } from "vitest";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, expect, it, vi } from "vitest";
 import { type ComputerStatusView, computerStatusChannels } from "../../shared/computer-use-status.js";
 import { deferred } from "../../test/deferred.js";
 import type { ComputerBackendCommand } from "./contracts.js";
 import { ComputerUseExecution, computerUseFailure, type TurnOwner } from "./execution.js";
 import { ComputerStatusWindow } from "./status-window.js";
+import { createStatusWindowPreferences } from "./status-window-preferences.js";
+
+type Rect = { x: number; y: number; width: number; height: number };
+type IpcHandler = (event: { senderFrame: object }, version: unknown) => void;
 
 const windowBoundary = vi.hoisted(() => {
+	const primaryWorkArea = { x: 0, y: 0, width: 1000, height: 700 };
+	const secondaryWorkArea = { x: -1280, y: -200, width: 1280, height: 800 };
 	class Window {
 		static current: Window;
 		visible = false;
 		protected = false;
 		destroyed = false;
+		focusCalls = 0;
 		view?: ComputerStatusView;
-		stop?: (event: { senderFrame: object }, version: unknown) => void;
-		returnToChat?: Window["stop"];
+		channels = new Map<string, IpcHandler>();
+		listeners = new Map<string, Array<() => void>>();
+		options: {
+			x: number;
+			y: number;
+			width: number;
+			height: number;
+			focusable: boolean;
+			show: boolean;
+			alwaysOnTop: boolean;
+		};
+		bounds: Rect;
 		webContents = {
 			mainFrame: {},
 			send: (channel: string, view: ComputerStatusView) => {
 				if (channel === computerStatusChannels.state) this.view = view;
 			},
 			ipc: {
-				on: (channel: string, handler: NonNullable<Window["stop"]>) => {
-					if (channel === computerStatusChannels.stop) this.stop = handler;
-					if (channel === computerStatusChannels.returnToChat) this.returnToChat = handler;
+				on: (channel: string, handler: IpcHandler) => {
+					this.channels.set(channel, handler);
 				},
 			},
 			setWindowOpenHandler: () => {},
 			on: () => {},
 			once: () => {},
 		};
-		constructor(readonly options: { focusable: boolean; show: boolean }) {
+		constructor(options: Window["options"]) {
+			this.options = options;
+			this.bounds = { x: options.x, y: options.y, width: options.width, height: options.height };
 			Window.current = this;
 		}
-		on() {}
+		on(event: string, listener: () => void) {
+			const list = this.listeners.get(event) ?? [];
+			list.push(listener);
+			this.listeners.set(event, list);
+		}
 		once() {}
 		async loadURL() {}
 		setContentProtection(value: boolean) {
@@ -41,6 +66,23 @@ const windowBoundary = vi.hoisted(() => {
 		}
 		showInactive() {
 			this.visible = true;
+		}
+		focus() {
+			this.focusCalls++;
+		}
+		getBounds(): Rect {
+			return { ...this.bounds };
+		}
+		setBounds(next: Partial<Rect>) {
+			this.bounds = { ...this.bounds, ...next };
+		}
+		/** Simulates the user releasing a manual drag: Electron emits `moved` after the bounds change. */
+		dragTo(x: number, y: number) {
+			this.bounds = { ...this.bounds, x, y };
+			for (const listener of this.listeners.get("moved") ?? []) listener();
+		}
+		dragBy(dx: number, dy: number) {
+			this.dragTo(this.bounds.x + dx, this.bounds.y + dy);
 		}
 		isDestroyed() {
 			return this.destroyed;
@@ -53,7 +95,7 @@ const windowBoundary = vi.hoisted(() => {
 			this.visible = false;
 		}
 	}
-	return Window;
+	return Object.assign(Window, { primaryWorkArea, secondaryWorkArea });
 });
 
 vi.mock("electron", () => ({
@@ -61,11 +103,40 @@ vi.mock("electron", () => ({
 	BrowserWindow: windowBoundary,
 	screen: {
 		getCursorScreenPoint: () => ({ x: 0, y: 0 }),
-		getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1000 } }),
+		getDisplayNearestPoint: () => ({ workArea: windowBoundary.primaryWorkArea }),
+		getDisplayMatching: (bounds: Rect) =>
+			bounds.x + bounds.width / 2 < 0
+				? { workArea: windowBoundary.secondaryWorkArea }
+				: { workArea: windowBoundary.primaryWorkArea },
 	},
 }));
-vi.mock("../i18n/index.js", () => ({ mainT: (key: string) => key }));
+vi.mock("../i18n/index.js", () => ({
+	mainT: (key: string, options?: Record<string, unknown>) =>
+		options && "position" in options ? `${key}(${String(options.position)})` : key,
+}));
 vi.mock("../logger.js", () => ({ getAppLogger: () => ({ warn: () => {} }) }));
+
+const cleanup: string[] = [];
+afterEach(async () => {
+	for (const dir of cleanup.splice(0)) await rm(dir, { recursive: true, force: true });
+});
+
+async function preferencePath(): Promise<string> {
+	const dir = await mkdtemp(join(tmpdir(), "computer-status-window-"));
+	cleanup.push(dir);
+	return join(dir, "status-window-preferences.json");
+}
+
+function send(
+	channel: string,
+	win: InstanceType<typeof windowBoundary>,
+	version: unknown,
+	frame = win.webContents.mainFrame,
+) {
+	const handler = win.channels.get(channel);
+	if (!handler) throw new Error(`Expected ${channel} handler`);
+	handler({ senderFrame: frame }, version);
+}
 
 it("shows without activation or capture exclusion and rejects a delayed Stop or dismissal from the preceding owner", async () => {
 	vi.useFakeTimers();
@@ -85,10 +156,10 @@ it("shows without activation or capture exclusion and rejects a delayed Stop or 
 		overlay.update({ owner: first, status: "released" });
 		overlay.update({ owner: second, status: "waiting" });
 		const latest = win.view?.version;
-		win.stop?.({ senderFrame: win.webContents.mainFrame }, old);
-		win.stop?.({ senderFrame: {} }, latest);
+		send(computerStatusChannels.stop, win, old);
+		send(computerStatusChannels.stop, win, latest, {});
 		expect(cancelled).toEqual([]);
-		win.stop?.({ senderFrame: win.webContents.mainFrame }, latest);
+		send(computerStatusChannels.stop, win, latest);
 		expect(cancelled).toEqual([second]);
 		await vi.advanceTimersByTimeAsync(4_000);
 		expect(win.visible).toBe(true);
@@ -111,8 +182,7 @@ it("keeps the ended notice visible until the owner-bound Return to chat action",
 		const stale = win.view?.version;
 		expect(await overlay.prepare(owner)).toBe(true);
 		const latest = win.view?.version;
-		const frame = { senderFrame: win.webContents.mainFrame };
-		win.returnToChat?.(frame, latest);
+		send(computerStatusChannels.returnToChat, win, latest);
 		expect(returned).toEqual([]);
 		overlay.update({ owner, status: "released", returnToChat: () => returned.push(owner) });
 		expect(win.view).toMatchObject({
@@ -122,13 +192,13 @@ it("keeps the ended notice visible until the owner-bound Return to chat action",
 		});
 		await vi.advanceTimersByTimeAsync(4_000);
 		expect(win.visible).toBe(true);
-		win.returnToChat?.(frame, stale);
-		win.returnToChat?.({ senderFrame: {} }, latest);
-		win.stop?.(frame, latest);
+		send(computerStatusChannels.returnToChat, win, stale);
+		send(computerStatusChannels.returnToChat, win, latest, {});
+		send(computerStatusChannels.stop, win, latest);
 		expect(returned).toEqual([]);
 		expect(stopped).toEqual([]);
-		win.returnToChat?.(frame, latest);
-		win.returnToChat?.(frame, latest);
+		send(computerStatusChannels.returnToChat, win, latest);
+		send(computerStatusChannels.returnToChat, win, latest);
 		expect(returned).toEqual([owner]);
 		expect(win.visible).toBe(false);
 	} finally {
@@ -179,7 +249,7 @@ it("routes a floating-bar click through the executor and keeps input blocked unt
 		const pendingInput = execution.execute(request, signal);
 		await inputEntered.promise;
 		const win = windowBoundary.current;
-		win.stop?.({ senderFrame: win.webContents.mainFrame }, win.view?.version);
+		send(computerStatusChannels.stop, win, win.view?.version);
 		expect(cancelled).toEqual([{ sessionId: request.sessionId, turnId: request.turnId }]);
 		expect(win.view).toMatchObject({ label: "computerStatus.stopping", canStop: false });
 		await expect(execution.execute(request, signal)).resolves.toEqual(computerUseFailure("busy"));
@@ -191,5 +261,170 @@ it("routes a floating-bar click through the executor and keeps input blocked unt
 		expect(win.view).toMatchObject({ label: "computerStatus.released", canStop: false });
 	} finally {
 		surface.dispose();
+	}
+});
+
+it("opens at the saved corner without activation and restores that corner after the window is recreated", async () => {
+	const path = await preferencePath();
+	const cancelled: TurnOwner[] = [];
+	const prefs = createStatusWindowPreferences(path);
+	await prefs.setAnchor("bottom-left");
+	const first = new ComputerStatusWindow((owner) => cancelled.push(owner), createStatusWindowPreferences(path));
+	const owner = { sessionId: "session", turnId: "turn" };
+	try {
+		expect(await first.prepare(owner)).toBe(true);
+		const win = windowBoundary.current;
+		expect(win.options).toMatchObject({
+			x: 12,
+			y: 616,
+			width: 480,
+			height: 72,
+			focusable: false,
+			alwaysOnTop: true,
+			show: false,
+		});
+		expect(win.view).toMatchObject({
+			anchor: "bottom-left",
+			dockLabel: "computerStatus.dock",
+			cycleAnchorLabel: "computerStatus.cycleAnchor(computerStatus.bottomLeft)",
+			dragLabel: "computerStatus.drag",
+			canStop: true,
+		});
+		expect(win.visible).toBe(true);
+		expect(win.focusCalls).toBe(0);
+		first.dispose();
+
+		const recreated = new ComputerStatusWindow((next) => cancelled.push(next), createStatusWindowPreferences(path));
+		try {
+			expect(await recreated.prepare(owner)).toBe(true);
+			const nextWin = windowBoundary.current;
+			expect({ x: nextWin.bounds.x, y: nextWin.bounds.y }).toEqual({ x: 12, y: 616 });
+			expect(nextWin.options).toMatchObject({ focusable: false });
+			expect(nextWin.focusCalls).toBe(0);
+			expect(nextWin.view?.anchor).toBe("bottom-left");
+		} finally {
+			recreated.dispose();
+		}
+		expect(cancelled).toEqual([]);
+	} finally {
+		first.dispose();
+	}
+});
+
+it("snaps a dragged bar to the nearest corner of the display it was dropped on and persists it", async () => {
+	const path = await preferencePath();
+	const overlay = new ComputerStatusWindow(() => {}, createStatusWindowPreferences(path));
+	try {
+		expect(await overlay.prepare({ sessionId: "session", turnId: "drag" })).toBe(true);
+		const win = windowBoundary.current;
+		expect({ x: win.bounds.x, y: win.bounds.y }).toEqual({ x: 508, y: 12 });
+		expect(win.options.focusable).toBe(false);
+		win.dragTo(30, 40);
+		expect(win.bounds).toEqual({ x: 12, y: 12, width: 480, height: 72 });
+		expect(win.view).toMatchObject({
+			anchor: "top-left",
+			cycleAnchorLabel: "computerStatus.cycleAnchor(computerStatus.topLeft)",
+			canStop: true,
+		});
+		await vi.waitFor(async () => {
+			expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ schemaVersion: 1, anchor: "top-left" });
+		});
+		expect(win.options.focusable).toBe(false);
+		expect(win.focusCalls).toBe(0);
+		expect(win.visible).toBe(true);
+
+		// Dropped on a secondary display: the snap uses that display's own work area (negative origin).
+		win.dragTo(-1200, -100);
+		expect(win.bounds).toEqual({ x: -1268, y: -188, width: 480, height: 72 });
+		expect(win.view?.anchor).toBe("top-left");
+		win.dragTo(-700, -110);
+		expect(win.bounds).toEqual({ x: -492, y: -188, width: 480, height: 72 });
+		expect(win.view?.anchor).toBe("top-right");
+		win.dragTo(-700, 520);
+		expect(win.bounds).toEqual({ x: -492, y: 516, width: 480, height: 72 });
+		expect(win.view?.anchor).toBe("bottom-right");
+		await vi.waitFor(() => {
+			expect(createStatusWindowPreferences(path).load()).toBe("bottom-right");
+		});
+
+		// A drag that lands exactly on the current dock is not rewritten.
+		const stored = await readFile(path, "utf8");
+		win.dragTo(-492, 516);
+		expect(win.bounds).toEqual({ x: -492, y: 516, width: 480, height: 72 });
+		expect(await readFile(path, "utf8")).toBe(stored);
+	} finally {
+		overlay.dispose();
+	}
+});
+
+it("cycles through all four corners on owner-bound dock clicks and ignores stale or foreign clicks", async () => {
+	const path = await preferencePath();
+	const stopped: TurnOwner[] = [];
+	const overlay = new ComputerStatusWindow((owner) => stopped.push(owner), createStatusWindowPreferences(path));
+	const owner = { sessionId: "session", turnId: "dock" };
+	try {
+		expect(await overlay.prepare(owner)).toBe(true);
+		const win = windowBoundary.current;
+		expect(win.view?.anchor).toBe("top-right");
+		const version = win.view?.version;
+
+		send(computerStatusChannels.cycleAnchor, win, 999, win.webContents.mainFrame);
+		send(computerStatusChannels.cycleAnchor, win, version, {});
+		expect(win.view?.anchor).toBe("top-right");
+		expect({ x: win.bounds.x, y: win.bounds.y }).toEqual({ x: 508, y: 12 });
+
+		overlay.update({ owner, status: "waiting" });
+		send(computerStatusChannels.cycleAnchor, win, version, {});
+		send(computerStatusChannels.cycleAnchor, win, "stale", win.webContents.mainFrame);
+		expect(win.view?.anchor).toBe("top-right");
+
+		const current = win.view?.version;
+		send(computerStatusChannels.cycleAnchor, win, current);
+		expect(win.view).toMatchObject({
+			anchor: "bottom-right",
+			cycleAnchorLabel: "computerStatus.cycleAnchor(computerStatus.bottomRight)",
+			canStop: true,
+			stopLabel: "computerStatus.stop",
+		});
+		expect(win.bounds).toEqual({ x: 508, y: 616, width: 480, height: 72 });
+		await vi.waitFor(async () => {
+			expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ schemaVersion: 1, anchor: "bottom-right" });
+		});
+
+		send(computerStatusChannels.cycleAnchor, win, current);
+		expect(win.bounds).toEqual({ x: 12, y: 616, width: 480, height: 72 });
+		expect(win.view?.anchor).toBe("bottom-left");
+		send(computerStatusChannels.cycleAnchor, win, current);
+		expect(win.bounds).toEqual({ x: 12, y: 12, width: 480, height: 72 });
+		expect(win.view?.anchor).toBe("top-left");
+		send(computerStatusChannels.cycleAnchor, win, current);
+		expect(win.bounds).toEqual({ x: 508, y: 12, width: 480, height: 72 });
+		expect(win.view?.anchor).toBe("top-right");
+		await vi.waitFor(() => {
+			expect(createStatusWindowPreferences(path).load()).toBe("top-right");
+		});
+		expect(win.options.focusable).toBe(false);
+		expect(win.focusCalls).toBe(0);
+		expect(stopped).toEqual([]);
+
+		// The stop button keeps working after the bar has been moved.
+		send(computerStatusChannels.stop, win, current);
+		expect(stopped).toEqual([owner]);
+	} finally {
+		overlay.dispose();
+	}
+});
+
+it("falls back to the top-right corner when the stored preference file is corrupt", async () => {
+	const path = await preferencePath();
+	await writeFile(path, '{"schemaVersion":1,"anchor":"center","x":10}');
+	const overlay = new ComputerStatusWindow(() => {}, createStatusWindowPreferences(path));
+	try {
+		expect(await overlay.prepare({ sessionId: "session", turnId: "fallback" })).toBe(true);
+		const win = windowBoundary.current;
+		expect({ x: win.bounds.x, y: win.bounds.y }).toEqual({ x: 508, y: 12 });
+		expect(win.view?.anchor).toBe("top-right");
+	} finally {
+		overlay.dispose();
 	}
 });

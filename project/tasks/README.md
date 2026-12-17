@@ -30,6 +30,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
+| `TASK-0647` | `verifying` | PLAN-0031 | [Windows 电脑操作：悬浮状态栏拖动与切换停靠位置](TASK-0647-computer-use-status-window-anchor.md)：角落锚点、拖动吸附、按钮切换与偏好持久化；定向 13 文件 72 项通过，待审查与实机验收。 |
 | `TASK-0646` | `verifying` | — | [Provider 失败、持久化及观测合同](TASK-0646-provider-failure-diagnostics.md)：共享诊断合同、失败落盘与版本化附件；定向测试通过，完整检查仅剩既有项，待用户验收。 |
 | `TASK-0645` | `verifying` | PLAN-0031 | [Windows 电脑操作：去掉固定节奏限制与只读查询不让位](TASK-0645-computer-use-pacing-intervention.md)：移除 30 秒/90 秒过期与预算、失败计数自动停止，纯 UIA 查询不触发让位；定向测试通过，根门禁仅被既有项阻断，待实机验收。 |
 | `TASK-0644` | `verifying` | PLAN-0031 | [Windows 电脑操作桌面图标名称显示修复](TASK-0644-computer-use-desktop-icon-names.md)：桌面 `ListItemControl` 在 `IsPassword` 不可用时显示名称，其余目标保持保守规则；定向测试通过，待用户验收。 |
