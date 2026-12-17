@@ -1,7 +1,7 @@
 // Modified by The Open Forge contributors.
 import OpenAI from "openai";
 import type { ResponseCreateParamsStreaming } from "openai/resources/responses/responses.js";
-import type { Context, Model, Usage } from "../../types.js";
+import type { Context, FetchFunction, Model, Usage } from "../../types.js";
 import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from "../github-copilot-headers.js";
 import { resolveProviderMaxRetries } from "../retry-policy.js";
 import { convertResponsesMessages, convertResponsesTools } from "./messages.js";
@@ -38,8 +38,8 @@ export function createOpenAIResponsesClient(
 	onResponse?: (response: Response) => void,
 ): OpenAI {
 	const baseFetch = options?.fetch ?? globalThis.fetch;
-	const fetchWithResponse = onResponse
-		? async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+	const fetchWithResponse: FetchFunction = onResponse
+		? async (input, init) => {
 				const response = await baseFetch(input, init);
 				onResponse(response);
 				return response;

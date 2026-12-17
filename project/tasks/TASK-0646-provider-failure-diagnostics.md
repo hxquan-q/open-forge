@@ -54,3 +54,10 @@ updated: 2026-12-17
 - 快照路径不承载新诊断；Legacy JSONL 导入显式拒绝带新字段的消息。Renderer 实时与重开一致性由服务投影、历史投影与 ErrorBlock 单测覆盖，未新增完整 Renderer 实机端到端测试。
 - 附件以基础记录指纹关联，异常中断可能留下未被引用的孤立附件条目（读取时忽略，不影响基础记录）；未实现附件压缩清理。
 - 发布说明已写入 `.github/release-notes/fragments/v0.1.6/provider-failure-diagnostics.md`；当前 manifest `0.1.5` 已发布，`v0.1.6` 为下一开发版本，未汇编正文。
+
+## 交付后续：@vetta/ai 包构建修复（2026-12-17）
+
+- `bun run dev` 前置 `prepare:workspace:dev` 构建 `@vetta/ai` 失败：`src/providers/openai-responses/request.ts(42,19): error TS2552: Cannot find name 'RequestInfo'`。根因是 `packages/ai/tsconfig.build.json` 只继承 `lib: ["ES2022"]`（无 DOM），而 `RequestInfo` 只在 DOM lib 声明；根 tsconfig 含 DOM 所以 `bun run check` 未暴露。
+- 修复：`fetchWithResponse` 显式标注为包内 `FetchFunction`（`typeof globalThis.fetch`），由上下文推断 `input`/`init` 参数类型，不再依赖 DOM 全局 `RequestInfo`；运行时行为不变。
+- 验证：`cd packages/ai && bun run build` 通过；`bun x turbo run build --filter=@vetta/desktop... --filter=@vetta-org/plugin-vite... --filter=@vetta-org/plugin-cli... --filter=!@vetta/desktop` 28/28 通过（此前 13/14，`@vetta/ai#build` 失败）；`packages/ai` 定向 `openai-responses-stream-diagnostics` / `openai-responses-adapters` / `openai-responses-tool-call-stream` 3 文件 88 项通过；`check:quick` 仅剩既有守卫失败（与本改动无关）。
+- 发布说明：`.github/release-notes/fragments/v0.1.6/task-0646-ai-responses-build-fetch-type.md`。
