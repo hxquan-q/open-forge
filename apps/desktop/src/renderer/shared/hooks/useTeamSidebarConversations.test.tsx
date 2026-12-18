@@ -53,11 +53,13 @@ describe("useTeamSidebarConversations", () => {
 		const list = vi.fn(async () => {
 			if (phase === "refresh") {
 				return [
-					{ id: "first", title: "第一次" },
-					{ id: "refreshed", title: "名单变化后" },
+					{ teamId: "team-1", teamSessionId: "first", sessionTitle: "第一次" },
+					{ teamId: "team-1", teamSessionId: "refreshed", sessionTitle: "名单变化后" },
 				];
 			}
-			return mountCall++ === 0 ? [{ id: "first", title: "第一次" }] : [{ id: "duplicate", title: "重复拉取" }];
+			return mountCall++ === 0
+				? [{ teamId: "team-1", teamSessionId: "first", sessionTitle: "第一次" }]
+				: [{ teamId: "team-1", teamSessionId: "duplicate", sessionTitle: "重复拉取" }];
 		});
 		stubSidebarConversations(list);
 		const { result, rerender } = renderHook(({ paths }: { paths: string[] }) => useTeamSidebarConversations(paths), {
@@ -66,18 +68,18 @@ describe("useTeamSidebarConversations", () => {
 		});
 
 		await waitFor(() => expect(result.current.loading).toBe(false));
-		expect(result.current.conversations.map((item) => item.id)).toEqual(["first"]);
+		expect(result.current.conversations.map((item) => item.teamSessionId)).toEqual(["first"]);
 
 		// 项目册回填：首次空名单 -> 实际名单不重复拉取。
 		rerender({ paths: ["/proj/a"] });
 		await new Promise((resolve) => setTimeout(resolve, 0));
-		expect(result.current.conversations.map((item) => item.id)).toEqual(["first"]);
+		expect(result.current.conversations.map((item) => item.teamSessionId)).toEqual(["first"]);
 
 		// 运行中项目名单真正变化才刷新投影。
 		phase = "refresh";
 		rerender({ paths: ["/proj/a", "/proj/b"] });
 		await waitFor(() =>
-			expect(result.current.conversations.map((item) => item.id)).toEqual(["first", "refreshed"]),
+			expect(result.current.conversations.map((item) => item.teamSessionId)).toEqual(["first", "refreshed"]),
 		);
 	});
 });
