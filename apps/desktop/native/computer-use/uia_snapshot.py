@@ -14,6 +14,9 @@ SNAPSHOT_SECONDS = 1.2
 UIA_E_NOTSUPPORTED = 0x80040204
 TASKBAR_SEARCH_IDS = frozenset({"searchbutton", "searchbox", "searchboxbutton"})
 STALE_ELEMENT_CODES = frozenset({0x80040201, 0x80010108})  # UIA_E_ELEMENTNOTAVAILABLE, RPC_E_DISCONNECTED
+RECT_TOLERANCE = 4
+# Shell surfaces whose target handle is a shell child window rather than a foregroundable top-level window.
+SHELL_SURFACES = frozenset({"taskbar", "desktop"})
 TARGET_ROLES = frozenset({"button", "check box", "combo box", "data item", "document", "edit", "hyperlink",
     "list", "list item", "menu item", "radio button", "scroll bar", "slider", "split button", "spinner",
     "tab item", "table", "tree", "tree item"})
@@ -36,6 +39,19 @@ class Element:
     focused: bool
     automation_id: str = ""
     name_display_only: bool = False
+
+
+def targetable(element):
+    return element.protected is False and element.enabled and not element.offscreen
+
+
+def same_target(previous, current, tolerance=RECT_TOLERANCE):
+    """Compare identity fields only; focus, visibility and small geometry jitter are not identity changes."""
+    if previous.runtime_id != current.runtime_id or previous.role != current.role or previous.name != current.name:
+        return False
+    if previous.protected != current.protected:
+        return False
+    return all(abs(before - after) <= tolerance for before, after in zip(previous.rect, current.rect))
 
 
 class BudgetExceeded(Exception):
@@ -69,6 +85,7 @@ class UiSnapshots:
         self.windows = windows
         self.clock = clock
         self.current = None
+        self.retired = None
 
     def take_current(self):
         saved = self.current
@@ -77,6 +94,7 @@ class UiSnapshots:
 
     def observe(self, target, cancelled):
         self.current = None
+        self.retired = None
         budget = ScanBudget(cancelled, self.clock)
         refs, lines, visited = {}, [], set()
         clipped = False
@@ -88,7 +106,8 @@ class UiSnapshots:
             while pending and count < MAX_NODES and len(lines) < MAX_LINES:
                 node, depth = pending.pop()
                 count += 1
-                data = budget.read(self.api.describe, node, budget.checkpoint, desktop_icon_view and depth > 0)
+                icon_view = desktop_icon_view and depth > 0
+                data = budget.read(self.api.describe, node, budget.checkpoint, icon_view)
                 if data.runtime_id and data.runtime_id in visited:
                     clipped = True
                     continue
@@ -109,7 +128,7 @@ class UiSnapshots:
                     identity = len(refs) + 1
                     left, top, right, bottom = data.rect
                     if data.role in TARGET_ROLES and data.protected is False and data.runtime_id and data.enabled and right > left and bottom > top:
-                        refs[identity] = (node, data)
+                        refs[identity] = (node, data, icon_view)
                         prefix = f"{identity} "
                     else:
                         prefix = ""
@@ -151,28 +170,36 @@ class UiSnapshots:
         return self.windows.shell_handle("desktop") == int(target["hwnd"])
 
     def act(self, saved, value, cancelled):
-        if saved is None or saved[0] != value["snapshotId"]:
+        if saved is None:
+            if self.retired is not None and self.retired == value["snapshotId"]:
+                raise DesktopError("snapshot_consumed")
             raise DesktopError("stale_reference")
-        _, target, root, refs = saved
+        if saved[0] != value["snapshotId"]:
+            raise DesktopError("stale_reference")
+        revision, target, root, refs = saved
         if value["element"] not in refs:
             raise DesktopError("stale_reference")
-        # Only the explicit taskbar entry surface can invoke a UIA control while Vetta is in front.
-        taskbar = target.get("surface") == "taskbar" or target["className"] in TASKBAR_CLASSES
-        foreground = target.get("surface") != "taskbar"
+        # Shell surfaces are validated as their explicit shell handle rather than by foreground ownership:
+        # the desktop icon view is a child of the shell window and is never GetForegroundWindow() itself,
+        # and Vetta stays in front during a read-only UIA snapshot. Every element is still revalidated live.
+        surface = target.get("surface")
+        taskbar = surface == "taskbar" or target["className"] in TASKBAR_CLASSES
+        foreground = surface not in SHELL_SURFACES
         self.windows.validate_observation_target(target, require_foreground=foreground)
-        node, previous = refs[value["element"]]
+        node, previous, desktop_icon_view = refs[value["element"]]
         if taskbar and (value["action"] != "click" or previous.automation_id.lower() not in TASKBAR_SEARCH_IDS):
             raise DesktopError("uia_pattern_unavailable")
         budget = ScanBudget(cancelled, self.clock)
         try:
-            current = budget.read(self.api.describe, node, budget.checkpoint)
-            if current != previous or current.protected is not False or current.offscreen or not current.enabled:
+            current = budget.read(self.api.describe, node, budget.checkpoint, desktop_icon_view)
+            if not same_target(previous, current) or not targetable(current):
                 raise DesktopError("stale_reference")
             perform = budget.read(self.api.prepare, node, value, budget.checkpoint)
             if perform is None:
                 raise DesktopError("uia_pattern_unavailable")
             # Pattern acquisition is itself a provider call; it may outlive the element it was queried for.
-            if budget.read(self.api.describe, node, budget.checkpoint) != current:
+            after = budget.read(self.api.describe, node, budget.checkpoint, desktop_icon_view)
+            if not same_target(current, after) or not targetable(after):
                 raise DesktopError("stale_reference")
             ancestor = node
             for _ in range(MAX_DEPTH + 1):
@@ -195,7 +222,10 @@ class UiSnapshots:
         try:
             perform()
         except Exception as error:
-            # The provider may have applied the action before failing. Never inject a second action.
+            # The provider may have applied the action before failing. Never inject a second action,
+            # and retire this snapshot so a retry needs a fresh observation.
+            self.retired = revision
+            self.current = None
             raise DesktopError("action_outcome_unknown") from error
 
 

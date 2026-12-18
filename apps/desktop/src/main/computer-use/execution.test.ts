@@ -151,6 +151,14 @@ describe("shared computer desktop execution", () => {
 		await execution.endTurn(first);
 	});
 
+	it("reports a snapshot retired by an unknown outcome as not sent with re-observation guidance", () => {
+		const failure = computerUseFailure("snapshot_consumed");
+		expect(failure).toMatchObject({ isError: true, details: { code: "snapshot_consumed", actionSent: "no" } });
+		const payload = JSON.parse((failure.content[0] as { text: string }).text);
+		expect(payload).toMatchObject({ ok: false, code: "snapshot_consumed", actionSent: "no" });
+		expect(payload.guidance).toContain("Observe the target again");
+	});
+
 	it("does not minimize or send input if the status surface cannot open", async () => {
 		const { execution, visible, dispatched } = fixture({}, async () => false);
 		const signal = new AbortController().signal;

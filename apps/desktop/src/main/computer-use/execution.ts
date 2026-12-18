@@ -37,6 +37,7 @@ const NO_SEND_CODES = new Set([
 	"screenshot_expired",
 	"point_blocked_by_vetta",
 	"stale_reference",
+	"snapshot_consumed",
 	"stale_target",
 	"uia_pattern_unavailable",
 	"uia_unavailable",
@@ -82,6 +83,8 @@ const recoveryHints: Readonly<Record<string, string>> = {
 	invalid_scroll_amount: "amount must be a non-zero integer between -120 and 120; no input was sent.",
 	stale_reference:
 		"The element, snapshot, or window reference is stale. Observe the target again before acting; no input was sent.",
+	snapshot_consumed:
+		"The previous action outcome was unknown, so that snapshot was retired. Observe the target again before any further input; do not repeat the action.",
 	stale_target: "The window instance changed or is gone. List and observe windows again; no input was sent.",
 	invalid_input: "The input was rejected during validation before any desktop input was sent.",
 	incomplete_locator:

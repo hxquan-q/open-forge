@@ -212,7 +212,7 @@ class Executor:
         if keyboard:
             self.prepare_keyboard(value)
         shot = self.shot
-        snapshot = self.invalidate_visual_refs()
+        self.shot = None
         if action == "focus_window":
             self.check_cancelled(cancelled)
             self.keyboard = None
@@ -222,7 +222,9 @@ class Executor:
             self.keyboard = None
             if self.uia is None:
                 raise DesktopError("stale_reference")
-            self.uia.act(snapshot, value, cancelled)
+            # UIA references stay valid until the next snapshot, stop, or unknown outcome;
+            # act revalidates the live element and target window before dispatching.
+            self.uia.act(self.uia.current, value, cancelled)
             return self.action_receipt(cancelled)
 
         self.load()

@@ -147,6 +147,42 @@ class ServerProtocolTests(unittest.TestCase):
         self.assertEqual(native.events, [("press", "enter")])
         self.assertEqual(windows.user.shown, [])
 
+    def test_desktop_icon_element_click_from_vetta_foreground_is_revalidated_and_dispatched(self):
+        windows, native = native_fixture(), NativeFixture()
+        vetta, desktop = 101, 202
+        windows.host_pid = 90
+        windows.user.foreground = vetta
+        windows.user.GetShellWindow = lambda: desktop
+        windows.user.FindWindowW = lambda *_args: 0
+        windows.user.FindWindowExW = lambda _parent, _child, cls, _title: desktop if cls == "SHELLDLL_DefView" else 0
+        windows.user.GetClassNameW = lambda _hwnd, value, _size: setattr(value, "value", "SHELLDLL_DefView")
+
+        def thread_pid(hwnd, pid):
+            pid._obj.value = 90 if hwnd == vetta else 9
+            return hwnd
+
+        windows.user.GetWindowThreadProcessId = thread_pid
+        trees = {desktop: Node(1, "Desktop", "window", children=[Node(2, "pwsl", "list item")])}
+
+        class ShellUia(FakeUia):
+            def root(self, hwnd):
+                return trees[hwnd]
+
+        automation = ShellUia(None)
+        from executor import Executor
+        engine = Executor(windows, native.input_factory, lambda: automation)
+        cancelled = threading.Event()
+
+        def call(action, **fields):
+            return server.run_native(engine.run, {"op": "execute", "input": {"action": action, **fields}}, cancelled)
+
+        tree = call("snapshot", window="desktop")
+        revision = re.search(r"snapshotId=([a-f0-9]+)", tree["text"])[1]
+        element = int(re.search(r'^\s*(\d+) list item "pwsl"', tree["text"], re.M)[1])
+        result = call("click", snapshotId=revision, element=element)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(automation.actions, [("pwsl", "click", None)])
+
     def test_from_vetta_foreground_native_double_click_opens_a_shortcut_only_after_reobservation(self):
         from PIL import Image
         inputs, output, errors = InputPipe(), ProtocolOutput(), io.StringIO()

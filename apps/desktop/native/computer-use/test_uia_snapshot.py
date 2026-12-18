@@ -20,6 +20,13 @@ class Node:
             child.parent = self
 
 
+def describe_element(data, desktop_icon_view=False):
+    """Mirror WindowsUia.describe: the display-only name rule depends on the observation flag."""
+    display_only = data.protected is None and desktop_icon_view and data.role == "list item"
+    name = data.name if data.protected is False or display_only else ""
+    return replace(data, name=name, name_display_only=display_only)
+
+
 class FakeUia:
     def __init__(self, root):
         self.tree = root
@@ -28,6 +35,7 @@ class FakeUia:
         self.supported = True
         self.uncertain = False
         self.closed = False
+        self.described = []
 
     def root(self, hwnd):
         return self.tree
@@ -35,7 +43,8 @@ class FakeUia:
     def describe(self, node, check, desktop_icon_view=False):
         self.reads += 1
         check()
-        return node.data
+        self.described.append((node, desktop_icon_view))
+        return describe_element(node.data, desktop_icon_view)
 
     def child(self, node):
         return next(iter(node.children), None)
@@ -153,6 +162,8 @@ class ShellTargetWindows(FakeWindows):
         if "surface" in target:
             if target != self.shell_target_value or self.shell_handle(target["surface"]) != int(target["hwnd"]):
                 raise DesktopError("stale_reference")
+            if require_foreground and self.foreground["hwnd"] != target["hwnd"]:
+                raise DesktopError("stale_reference")
             return dict(target)
         return super().validate_observation_target(target, require_foreground)
 
@@ -182,6 +193,18 @@ class SnapshotTests(unittest.TestCase):
         fields = {} if window is None else {"window": window}
         engine = Executor(windows, self.native.input_factory, lambda: control_adapter(root))
         return engine.run({"op": "execute", "input": {"action": "snapshot", **fields}}, threading.Event())["text"]
+
+    def native_engine(self, root, windows, actions=None):
+        adapter = control_adapter(root)
+        if actions is not None:
+            def prepare(control, value, check):
+                check()
+                return lambda: actions.append((control.Name, value["action"]))
+            adapter.prepare = prepare
+        return Executor(windows, self.native.input_factory, lambda: adapter)
+
+    def native_action(self, engine, action, **fields):
+        return engine.run({"op": "execute", "input": {"action": action, **fields}}, threading.Event())
 
     @staticmethod
     def shell_target(surface, hwnd, class_name):
@@ -225,6 +248,69 @@ class SnapshotTests(unittest.TestCase):
                 self.assertNotIn("pwsl", text)
                 self.assertEqual(item.name_reads, 0)
 
+    def test_desktop_icon_click_from_vetta_foreground_is_not_rejected_as_stale(self):
+        _, windows = self.shell_target("desktop", "777", "SHELLDLL_DefView")
+        item = UiaControl(2, "pwsl", "ListItemControl", False)
+        root = UiaControl(1, "Desktop", "PaneControl", False, children=[item])
+        actions = []
+        engine = self.native_engine(root, windows, actions)
+        text = self.native_action(engine, "snapshot", window="desktop")["text"]
+        revision = re.search(r"snapshotId=([a-f0-9]+)", text).group(1)
+        element = int(re.search(r'^\s*(\d+) list item "pwsl"', text, re.M).group(1))
+        self.assertEqual(windows.foreground["hwnd"], "123")  # Vetta is in front; the desktop child view is not foreground.
+        result = self.native_action(engine, "click", snapshotId=revision, element=element)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(actions, [("pwsl", "click")])
+
+    def test_desktop_icon_act_describes_with_the_same_display_only_flag_as_observe(self):
+        target, windows = self.shell_target("desktop", "777", "SHELLDLL_DefView")
+        icon = Node(2, "pwsl", "list item", protected=False)
+        self.uia.tree = Node(1, "Desktop", "window", children=[icon])
+        snapshotter = UiSnapshots(self.uia, windows)
+        text = snapshotter.observe(target, self.cancelled)
+        revision = re.search(r"snapshotId=([a-f0-9]+)", text).group(1)
+        element = int(re.search(r'^\s*(\d+) list item "pwsl"', text, re.M).group(1))
+        observed = [flag for node, flag in self.uia.described if node is icon]
+        snapshotter.act(snapshotter.current, {"action": "click", "snapshotId": revision, "element": element}, self.cancelled)
+        acted = [flag for node, flag in self.uia.described if node is icon][len(observed):]
+        self.assertEqual(observed, [True])
+        self.assertTrue(acted)
+        self.assertEqual(set(acted), set(observed))
+
+    def test_act_tolerates_focus_and_small_geometry_drift_but_not_large_movement(self):
+        element, _ = self.snapshot("button", "Apply [misleading]")
+        self.button.data = replace(self.button.data, focused=True, automation_id="drifted", rect=(2, 3, 31, 41))
+        self.run_action("click", **element)
+        self.assertEqual([call[1:] for call in self.uia.actions], [("click", None)])
+        self.button.data = replace(self.button.data, rect=(10, 3, 31, 41))
+        with self.assertRaisesRegex(DesktopError, "stale_reference"):
+            self.run_action("click", **element)
+
+    def test_physical_keyboard_input_does_not_retire_a_still_valid_uia_snapshot(self):
+        element, text = self.snapshot("button", "Apply [misleading]")
+        target = re.search(r"keyboardTarget=([a-f0-9]+)", text).group(1)
+        self.run_action("press", target=target, keys="enter")
+        self.run_action("click", **element)
+        self.assertEqual([call[1:] for call in self.uia.actions], [("click", None)])
+
+    def test_taskbar_click_only_allows_the_recognized_search_entry(self):
+        target, windows = self.shell_target("taskbar", "778", "Shell_TrayWnd")
+        search = Node(2, "Search", "button")
+        search.data = replace(search.data, automation_id="SearchButton")
+        other = Node(3, "Vetta", "button")
+        self.uia.tree = Node(1, "Taskbar", "window", children=[search, other])
+        snapshotter = UiSnapshots(self.uia, windows)
+        text = snapshotter.observe(target, self.cancelled)
+        revision = re.search(r"snapshotId=([a-f0-9]+)", text).group(1)
+        search_element = int(re.search(r'^\s*(\d+) button "Search"', text, re.M).group(1))
+        other_element = int(re.search(r'^\s*(\d+) button "Vetta"', text, re.M).group(1))
+        with self.assertRaisesRegex(DesktopError, "uia_pattern_unavailable"):
+            snapshotter.act(snapshotter.current, {"action": "click", "snapshotId": revision, "element": other_element}, self.cancelled)
+        with self.assertRaisesRegex(DesktopError, "uia_pattern_unavailable"):
+            snapshotter.act(snapshotter.current, {"action": "type", "snapshotId": revision, "element": search_element, "text": "x"}, self.cancelled)
+        snapshotter.act(snapshotter.current, {"action": "click", "snapshotId": revision, "element": search_element}, self.cancelled)
+        self.assertEqual([call[1:] for call in self.uia.actions], [("click", None)])
+
     def test_window_list_focus_snapshot_click_replace_scroll_and_reobserve_without_coordinates(self):
         windows = self.run_action("list_windows")["text"]
         ref = windows.splitlines()[1].split()[0]
@@ -237,13 +323,13 @@ class SnapshotTests(unittest.TestCase):
         self.assertNotIn("child value", tree)
         self.assertIn("[protected]", tree)
         self.run_action("click", **element)
-        with self.assertRaisesRegex(DesktopError, "stale_reference"):
-            self.run_action("click", **element)
+        # References stay live until the next snapshot or stop; each act still revalidates the element.
+        self.run_action("click", **element)
         editor, _ = self.snapshot("edit", "Text")
         self.run_action("type", **editor, text="new text")
         scrolling, _ = self.snapshot("list", "Items")
         self.run_action("scroll", **scrolling, amount=-1)
-        self.assertEqual([call[1:] for call in self.uia.actions], [("click", None), ("type", "new text"), ("scroll", -1)])
+        self.assertEqual([call[1:] for call in self.uia.actions], [("click", None), ("click", None), ("type", "new text"), ("scroll", -1)])
         self.assertEqual(self.native.events, [])
 
     def test_moved_foreground_and_replaced_element_refuse_input(self):
@@ -296,7 +382,7 @@ class SnapshotTests(unittest.TestCase):
         element, _ = self.snapshot("button", "Apply [misleading]")
         with self.assertRaisesRegex(DesktopError, "action_outcome_unknown"):
             self.run_action("click", **element)
-        with self.assertRaisesRegex(DesktopError, "stale_reference"):
+        with self.assertRaisesRegex(DesktopError, "snapshot_consumed"):
             self.run_action("click", **element)
         self.assertEqual(len(self.uia.actions), 1)
         self.assertEqual(self.native.events, [])
@@ -338,7 +424,8 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(DesktopError, "uia_pattern_unavailable"):
             self.run_action("click", snapshotId=snapshot_id, element=int(element))
         self.assertEqual(self.native.events, [])
-        with self.assertRaisesRegex(DesktopError, "stale_reference"):
+        # An unavailable pattern dispatches nothing and does not consume the snapshot; the same refusal repeats.
+        with self.assertRaisesRegex(DesktopError, "uia_pattern_unavailable"):
             self.run_action("click", snapshotId=snapshot_id, element=int(element))
         screenshot = self.run_action("observe")
         revision = re.search(r"revision=([a-f0-9]+)", screenshot["text"]).group(1)
