@@ -172,6 +172,109 @@ describe("in-app browser picker guest", () => {
 		await expect(pick).resolves.toEqual({ cancelled: true });
 	});
 
+	it("打开批注后焦点归属批注输入框，键入文字进入批注并在提交时带回", async () => {
+		document.body.innerHTML = `<form><input id="email" name="email" type="email"><button type="submit" id="go">Go</button></form>`;
+		const input = document.getElementById("email");
+		if (!(input instanceof HTMLInputElement)) throw new Error("missing input");
+		const pick = runInAppBrowserGuestCommand("start") as Promise<Record<string, unknown>>;
+		input.focus();
+		expect(document.activeElement).toBe(input);
+		const down = new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 8, clientY: 8 });
+		input.dispatchEvent(down);
+		expect(down.defaultPrevented).toBe(true);
+		const field = document.querySelector("[data-vetta-annotation] textarea");
+		if (!(field instanceof HTMLTextAreaElement)) throw new Error("missing annotation field");
+		// jsdom 不会在事件派发后按指针落点固定焦点；这里显式模拟 Chromium 把焦点回抢到原输入框。
+		input.focus();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(document.activeElement).toBe(field);
+		const focused = document.activeElement;
+		if (!(focused instanceof HTMLTextAreaElement)) throw new Error("typing target is not the annotation field");
+		focused.value += "把邮箱改成必填";
+		focused.dispatchEvent(new Event("input", { bubbles: true }));
+		document
+			.querySelector("[data-vetta-annotation]")
+			?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+		const result = await pick;
+		expect(result.comment).toBe("把邮箱改成必填");
+		expect(input.value).toBe("");
+	});
+
+	it("点击批注框的完整指针序列保持焦点，页面抢焦点后仍补回批注框且页面收不到点击", async () => {
+		document.body.innerHTML = `<form><input id="email" name="email" type="email"><button id="go">Go</button></form>`;
+		const input = document.getElementById("email");
+		if (!(input instanceof HTMLInputElement)) throw new Error("missing input");
+		let pageSawClick = 0;
+		document.addEventListener("click", () => {
+			pageSawClick += 1;
+		});
+		const pick = runInAppBrowserGuestCommand("start") as Promise<Record<string, unknown>>;
+		input.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 8, clientY: 8 }));
+		input.focus();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const box = document.querySelector("[data-vetta-annotation]");
+		const field = box?.querySelector("textarea");
+		if (!(box instanceof HTMLElement) || !(field instanceof HTMLTextAreaElement)) {
+			throw new Error("missing annotation");
+		}
+		expect(document.activeElement).toBe(field);
+		for (const type of ["pointerdown", "mousedown", "mouseup", "click"]) {
+			field.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+			if (type === "mousedown") input.focus();
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			expect(document.activeElement).toBe(field);
+		}
+		expect(pageSawClick).toBe(0);
+		field.value = "按钮改成蓝色";
+		box.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+		await expect(pick).resolves.toMatchObject({ comment: "按钮改成蓝色" });
+	});
+
+	it("点击批注发送按钮不被当作页面点击，也不会清空已输入的批注", async () => {
+		document.body.innerHTML = `<button id="go">Go</button>`;
+		const pick = runInAppBrowserGuestCommand("start") as Promise<Record<string, unknown>>;
+		const go = document.getElementById("go");
+		if (!go) throw new Error("missing button");
+		go.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 8, clientY: 8 }));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const box = document.querySelector("[data-vetta-annotation]");
+		const field = box?.querySelector("textarea");
+		const send = box?.querySelector("button");
+		if (
+			!(box instanceof HTMLElement) ||
+			!(field instanceof HTMLTextAreaElement) ||
+			!(send instanceof HTMLButtonElement)
+		) {
+			throw new Error("missing annotation");
+		}
+		field.value = "把按钮改成蓝色";
+		const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+		send.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }));
+		send.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+		send.dispatchEvent(click);
+		expect(click.defaultPrevented).toBe(false);
+		box.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+		await expect(pick).resolves.toMatchObject({ comment: "把按钮改成蓝色" });
+	});
+
+	it("在批注框里按键不触发页面快捷键，Escape 仍停止点选", async () => {
+		document.body.innerHTML = `<button id="go">Go</button>`;
+		const pick = runInAppBrowserGuestCommand("start") as Promise<Record<string, unknown>>;
+		const go = document.getElementById("go");
+		if (!go) throw new Error("missing button");
+		go.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 8, clientY: 8 }));
+		const field = document.querySelector("[data-vetta-annotation] textarea");
+		if (!(field instanceof HTMLTextAreaElement)) throw new Error("missing annotation");
+		let pageKeys = 0;
+		document.addEventListener("keydown", () => {
+			pageKeys += 1;
+		});
+		field.dispatchEvent(new KeyboardEvent("keydown", { key: "k", bubbles: true, cancelable: true }));
+		expect(pageKeys).toBe(0);
+		field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+		await expect(pick).resolves.toEqual({ cancelled: true });
+	});
+
 	it("注入脚本整段求值也能完成点选（与 executeJavaScript 同一入口）", async () => {
 		document.body.innerHTML = `<button id="go">Go</button>`;
 		const button = document.getElementById("go");

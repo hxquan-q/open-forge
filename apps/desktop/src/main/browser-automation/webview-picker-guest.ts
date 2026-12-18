@@ -550,7 +550,18 @@ function inAppBrowserGuestRuntime(
 		},
 		onClick: (event) => {
 			const eventTarget = event.target;
-			if (eventTarget instanceof Node && state.annotation?.contains(eventTarget)) return;
+			if (eventTarget instanceof Node && state.annotation?.contains(eventTarget)) {
+				// 批注浮层属于 picker，不交给页面处理；不取消默认行为，光标定位、选区与提交按钮照常工作。
+				event.stopPropagation();
+				if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
+				const onButton = eventTarget instanceof Element && eventTarget.closest("button") !== null;
+				if (!onButton && (event.type === "pointerdown" || event.type === "mousedown" || event.type === "click")) {
+					// 浏览器在捕获监听返回后才按指针落点固定焦点；若页面抢回焦点，下一任务再补一次。
+					focusAnnotationField();
+					setTimeout(focusAnnotationField, 0);
+				}
+				return;
+			}
 			const point = event as MouseEvent;
 			// 右键留给页面。主键的点选落在 pointerdown：Chromium 取消 pointerdown 后
 			// 不再派发 click，若只在 click 里打开批注，输入框永远不会出现。
@@ -586,13 +597,25 @@ function inAppBrowserGuestRuntime(
 		},
 		onKey: (event) => {
 			const keyEvent = event as KeyboardEvent;
-			if (keyEvent.key !== "Escape") return;
+			if (keyEvent.key !== "Escape") {
+				// 在批注框里打字不触发页面级快捷键。
+				const target = event.target;
+				if (target instanceof Node && state.annotation?.contains(target)) event.stopPropagation();
+				return;
+			}
 			event.preventDefault();
 			event.stopPropagation();
 			void inAppBrowserGuestRuntime("stop", null, deps);
 		},
 	};
 	const maxSelections = 4;
+
+	function focusAnnotationField(): void {
+		const box = state.annotation;
+		const field = box?.querySelector("textarea");
+		if (!box || state.disposed || !(field instanceof HTMLTextAreaElement) || !field.isConnected) return;
+		if (document.activeElement !== field) field.focus({ preventScroll: true });
+	}
 
 	function placeHighlight(element: Element): void {
 		placeMark(highlight, element);
@@ -791,7 +814,11 @@ function inAppBrowserGuestRuntime(
 		syncHighlights();
 		refreshSelectionStatus();
 		placeAnnotation(box, target.getBoundingClientRect());
-		field.focus();
+		// 不能在已 preventDefault 的 pointerdown 捕获阶段同步聚焦：Chromium 会在监听返回后
+		// 把焦点固定到本次按下的页面元素上，输入就串回网页原输入框。改为下一任务再设焦。
+		setTimeout(() => {
+			if (state.annotation === box) focusAnnotationField();
+		}, 0);
 	}
 
 	store[stateKey] = state;
