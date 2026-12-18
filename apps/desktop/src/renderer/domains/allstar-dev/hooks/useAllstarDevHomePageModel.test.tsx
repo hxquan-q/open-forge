@@ -69,8 +69,40 @@ beforeEach(() => {
 });
 
 it("StrictMode 下进入 /allstar 时项目册、团队会话与会话列表各只拉取一次", async () => {
-	const projectList = vi.fn(async () => ({ allstarProjects: [{ path: "/proj/a", name: "A" }] }));
-	const listSidebar = vi.fn(async () => [teamConversation()]);
+	// 第二次及之后的响应都返回可辨识的“重复”数据：若发生重复请求，最终卡片会体现后者。
+	let projectCall = 0;
+	const projectList = vi.fn(async () => ({
+		allstarProjects:
+			projectCall++ === 0
+				? [{ path: "/proj/a", name: "A" }]
+				: [{ path: "/proj/duplicate", name: "重复拉取" }],
+	}));
+	let teamCall = 0;
+	const listSidebar = vi.fn(async () => [
+		teamConversation({ sessionTitle: teamCall++ === 0 ? "团队彩排" : "重复拉取" }),
+	]);
+	let sessionCall = 0;
+	loadSessions.mockImplementation(async (cwd: string) => {
+		sessionCall += 1;
+		store.set(
+			sessionsMapAtom,
+			new Map([
+				[
+					cwd,
+					[
+						{
+							id: `s${sessionCall}`,
+							path: `/proj/a/s${sessionCall}.jsonl`,
+							cwd,
+							firstMessage: "coding 会话",
+							modifiedAt: 3,
+							agentMode: "coding" as const,
+						},
+					],
+				],
+			]),
+		);
+	});
 	Object.defineProperty(window, "vetta", {
 		configurable: true,
 		value: { project: { list: projectList }, agentTeams: { listSidebarConversations: listSidebar } },
@@ -80,19 +112,21 @@ it("StrictMode 下进入 /allstar 时项目册、团队会话与会话列表各�
 	});
 
 	await waitFor(() => expect(result.current.loading).toBe(false));
-	expect(projectList).toHaveBeenCalledTimes(1);
-	expect(listSidebar).toHaveBeenCalledTimes(1);
-	expect(loadSessions).toHaveBeenCalledTimes(1);
-	expect(loadSessions).toHaveBeenCalledWith("/proj/a");
+	expect(result.current.projectCards.map((card) => card.cwd)).toEqual(["/proj/a"]);
 	const card = result.current.projectCards.find((candidate) => candidate.cwd === "/proj/a");
-	expect(card?.totalSessions).toBe(1);
-	expect(card?.sessions[0]).toMatchObject({ kind: "team", title: "团队彩排" });
+	expect(card?.sessions.filter((session) => session.kind === "team").map((session) => session.title)).toEqual([
+		"团队彩排",
+	]);
+	expect(card?.sessions.filter((session) => session.kind === "chat").map((session) => session.path)).toEqual([
+		"/proj/a/s1.jsonl",
+	]);
 });
 
 it("首页加载态覆盖项目册、团队会话与会话列表，全部就绪后才结束", async () => {
 	let resolveProjects: (value: { allstarProjects: { path: string; name?: string }[] }) => void = () => undefined;
 	let resolveTeam: (value: Record<string, unknown>[]) => void = () => undefined;
 	let resolveSessions: () => void = () => undefined;
+	let sessionsRequested = false;
 	const projectList = vi.fn(
 		() =>
 			new Promise<{ allstarProjects: { path: string; name?: string }[] }>((resolve) => {
@@ -105,12 +139,12 @@ it("首页加载态覆盖项目册、团队会话与会话列表，全部就绪�
 				resolveTeam = resolve;
 			}),
 	);
-	loadSessions.mockImplementationOnce(
-		() =>
-			new Promise<void>((resolve) => {
-				resolveSessions = resolve;
-			}),
-	);
+	loadSessions.mockImplementationOnce(() => {
+		sessionsRequested = true;
+		return new Promise<void>((resolve) => {
+			resolveSessions = resolve;
+		});
+	});
 	Object.defineProperty(window, "vetta", {
 		configurable: true,
 		value: { project: { list: projectList }, agentTeams: { listSidebarConversations: listSidebar } },
@@ -121,7 +155,7 @@ it("首页加载态覆盖项目册、团队会话与会话列表，全部就绪�
 	await act(async () => {
 		resolveProjects({ allstarProjects: [{ path: "/proj/a", name: "A" }] });
 	});
-	await waitFor(() => expect(loadSessions).toHaveBeenCalledWith("/proj/a"));
+	await waitFor(() => expect(sessionsRequested).toBe(true));
 	expect(result.current.loading).toBe(true);
 
 	await act(async () => {

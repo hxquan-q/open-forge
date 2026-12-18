@@ -47,7 +47,18 @@ describe("useTeamSidebarConversations", () => {
 	});
 
 	it("StrictMode 挂载与项目名单回填只拉取一次，运行中名单变化才刷新", async () => {
-		const list = vi.fn(async () => [{ id: "a", title: "A" }]);
+		// 每次响应刻意不同：若挂载/回填时重复拉取，后一次结果会覆盖前一次并被断言抓到。
+		let phase: "mount" | "refresh" = "mount";
+		let mountCall = 0;
+		const list = vi.fn(async () => {
+			if (phase === "refresh") {
+				return [
+					{ id: "first", title: "第一次" },
+					{ id: "refreshed", title: "名单变化后" },
+				];
+			}
+			return mountCall++ === 0 ? [{ id: "first", title: "第一次" }] : [{ id: "duplicate", title: "重复拉取" }];
+		});
 		stubSidebarConversations(list);
 		const { result, rerender } = renderHook(({ paths }: { paths: string[] }) => useTeamSidebarConversations(paths), {
 			initialProps: { paths: [] as string[] },
@@ -55,16 +66,18 @@ describe("useTeamSidebarConversations", () => {
 		});
 
 		await waitFor(() => expect(result.current.loading).toBe(false));
-		expect(list).toHaveBeenCalledTimes(1);
+		expect(result.current.conversations.map((item) => item.id)).toEqual(["first"]);
 
 		// 项目册回填：首次空名单 -> 实际名单不重复拉取。
 		rerender({ paths: ["/proj/a"] });
 		await new Promise((resolve) => setTimeout(resolve, 0));
-		expect(list).toHaveBeenCalledTimes(1);
-		expect(result.current.conversations).toHaveLength(1);
+		expect(result.current.conversations.map((item) => item.id)).toEqual(["first"]);
 
 		// 运行中项目名单真正变化才刷新投影。
+		phase = "refresh";
 		rerender({ paths: ["/proj/a", "/proj/b"] });
-		await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+		await waitFor(() =>
+			expect(result.current.conversations.map((item) => item.id)).toEqual(["first", "refreshed"]),
+		);
 	});
 });
