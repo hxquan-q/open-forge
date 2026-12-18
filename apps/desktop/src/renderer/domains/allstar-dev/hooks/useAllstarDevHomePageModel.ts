@@ -17,10 +17,27 @@ import {
 } from "@shared/store/atoms";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type projectCatalog from "../../../../shared/i18n/locales/en/project.json";
 import { type AllstarProjectConfigModel, useAllstarProjectConfig } from "./useAllstarProjectConfig";
+
+type ProjectListSnapshot = Awaited<ReturnType<typeof window.vetta.project.list>>;
+
+/**
+ * 挂载期并发调用（含 StrictMode 双调用）共享同一趟 IPC；手动刷新（openAllstar/removeAllstar
+ * 之后）才强制发新请求，避免拿到配置变更前的旧快照。请求结束即释放。
+ */
+let inFlightProjectList: Promise<ProjectListSnapshot> | null = null;
+
+function requestAllstarProjectList(force: boolean): Promise<ProjectListSnapshot> {
+	if (!force && inFlightProjectList) return inFlightProjectList;
+	const request = window.vetta.project.list().finally(() => {
+		if (inFlightProjectList === request) inFlightProjectList = null;
+	});
+	inFlightProjectList = request;
+	return request;
+}
 
 export type AllstarProjectConfigLabels = typeof projectCatalog.allstarDev.projectConfig;
 
@@ -155,19 +172,22 @@ export function useAllstarDevHomePageModel(): AllstarDevHomePageModel {
 	// 挂载时拉一次；openAllstar / removeAllstar 后手动 refresh。
 	const [allstarProjects, setAllstarProjects] = useState<readonly { cwd: string; name?: string }[]>([]);
 	const [allstarVersion, setAllstarVersion] = useState(0);
+	const [projectsLoaded, setProjectsLoaded] = useState(false);
 	const refreshAllstar = useCallback(() => setAllstarVersion((v) => v + 1), []);
 	useEffect(() => {
-		// allstarVersion 是手动刷新的重触发哨兵，本身不参与逻辑。
-		void allstarVersion;
+		// allstarVersion 是手动刷新的重触发哨兵；非 0 表示配置已变，必须拿新快照。
 		let cancelled = false;
-		void window.vetta.project
-			.list()
+		void requestAllstarProjectList(allstarVersion > 0)
 			.then((snapshot) => {
-				if (!cancelled) setAllstarProjects(snapshot.allstarProjects.map((e) => ({ cwd: e.path, name: e.name })));
+				if (cancelled) return;
+				setAllstarProjects(snapshot.allstarProjects.map((e) => ({ cwd: e.path, name: e.name })));
+				setProjectsLoaded(true);
 			})
 			.catch(() => {
 				// 拉不到版块册（非阻断性）：退化为仅会话池派生卡片，不影响首页可用。
-				if (!cancelled) setAllstarProjects([]);
+				if (cancelled) return;
+				setAllstarProjects([]);
+				setProjectsLoaded(true);
 			});
 		return () => {
 			cancelled = true;
@@ -260,15 +280,29 @@ export function useAllstarDevHomePageModel(): AllstarDevHomePageModel {
 	// 列表加载：ui-first-async——页面壳先渲染，会话数据 effect 内补齐（loadSessions 自带
 	// 去重，与侧栏共用同一份请求）。项目清单变化（新增/移除）时对新 cwd 补拉。
 	const projectCwds = useMemo(() => projectOptions.map((option) => option.cwd).join("\n"), [projectOptions]);
+	const projectCwdList = useMemo(() => (projectCwds ? projectCwds.split("\n") : []), [projectCwds]);
+	const [settledSessionCwds, setSettledSessionCwds] = useState<ReadonlySet<string>>(() => new Set());
+	const startedSessionCwdsRef = useRef(new Set<string>());
+	const settledSessionCwdsRef = useRef<ReadonlySet<string>>(settledSessionCwds);
+	settledSessionCwdsRef.current = settledSessionCwds;
 	useEffect(() => {
 		if (!projectsInitialized) return;
-		const cwds = projectCwds ? (projectCwds.split("\n") as string[]) : [];
-		for (const cwd of cwds) {
-			if (!sessionsMap.has(cwd)) void loadSessions(cwd);
-		}
-		// sessionsMap 不进 deps：回填后重跑没有意义（已加载的 cwd 由 loadSessions 去重），
-		// 加载只由项目清单与初始化状态驱动。
-	}, [loadSessions, projectCwds, projectsInitialized, sessionsMap]);
+		// 已加载（sessionsMap 命中）、已发起（StrictMode 第二次挂载或上一轮仍在途）与已结算的 cwd 都不重复请求；
+		// sessionsMap 只用于判断是否已有数据，不驱动额外请求。
+		const pending = projectCwdList.filter(
+			(cwd) =>
+				!sessionsMap.has(cwd) && !settledSessionCwdsRef.current.has(cwd) && !startedSessionCwdsRef.current.has(cwd),
+		);
+		if (pending.length === 0) return;
+		for (const cwd of pending) startedSessionCwdsRef.current.add(cwd);
+		void Promise.allSettled(pending.map((cwd) => loadSessions(cwd))).then(() => {
+			// 失败的 cwd 也记入 settled：单个项目加载失败不应让首页一直停在加载态。
+			const next = new Set(settledSessionCwdsRef.current);
+			for (const cwd of pending) next.add(cwd);
+			settledSessionCwdsRef.current = next;
+			setSettledSessionCwds(next);
+		});
+	}, [loadSessions, projectCwdList, projectsInitialized, sessionsMap]);
 
 	const onOpenSession = useCallback(
 		(cwd: string, session: AllstarDevCardSession) => {
@@ -419,8 +453,12 @@ export function useAllstarDevHomePageModel(): AllstarDevHomePageModel {
 		[refreshAllstar],
 	);
 
+	const sessionsPending = projectCwdList.some((cwd) => !sessionsMap.has(cwd) && !settledSessionCwds.has(cwd));
+
 	return {
-		loading: !projectsInitialized,
+		// 首页加载态覆盖全部数据源：项目初始化、版块册、团队会话与会话列表都就绪后才结束，
+		// 避免卡片先空后全地闪几次。
+		loading: !projectsInitialized || !projectsLoaded || teamSidebar.loading || sessionsPending,
 		labels: {
 			title: t("allstarDev.home.title"),
 			intro: t("allstarDev.home.intro"),
