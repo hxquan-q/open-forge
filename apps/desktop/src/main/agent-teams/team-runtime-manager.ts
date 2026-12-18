@@ -66,6 +66,13 @@ export interface TeamRuntimeManagerOptions {
 	 * 隐藏无 WebView 后端的 browser_tab；缺省回落 Composition 默认源。
 	 */
 	readonly memberSessionExtensionFunctions?: () => SessionExtensionFunctionSource | undefined;
+	/**
+	 * 协调（队长）会话的 Session Extension 函数源：由宿主把团队会话 workspaceId
+	 * 注入 browser_tab 请求；缺省回落 Composition 默认源。
+	 */
+	readonly coordinationSessionExtensionFunctions?: (
+		teamSessionId: string,
+	) => SessionExtensionFunctionSource | undefined;
 }
 
 /** Owns Team Runtime creation, restoration, configuration, policy, and disposal boundaries. */
@@ -148,6 +155,9 @@ export class TeamRuntimeManager {
 		sessionId?: string,
 		executionMode: SessionExecutionMode = "full-access",
 	): Promise<NonNullable<TeamSessionDocument["coordinationRuntime"]>> {
+		const sessionExtensionFunctions = sessionId
+			? this.options.coordinationSessionExtensionFunctions?.(sessionId)
+			: undefined;
 		const resolved = await resolveDesktopSessionConfig(
 			{
 				cwd,
@@ -156,6 +166,7 @@ export class TeamRuntimeManager {
 				capabilityProfile: TEAM_CAPABILITY_PROFILE,
 				...(sessionPath ? { sessionPath } : {}),
 				...(sessionId ? { sessionId } : {}),
+				...(sessionExtensionFunctions ? { sessionExtensionFunctions } : {}),
 			},
 			"other",
 			"interactive",
