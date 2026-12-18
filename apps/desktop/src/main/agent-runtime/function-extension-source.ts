@@ -4,6 +4,7 @@ import {
 	CODING_AGENT_ASK_USER_QUESTION_FUNCTION,
 	CODING_AGENT_ATTACH_ARTIFACT_FUNCTION,
 	CODING_AGENT_BROWSER_TAB_FUNCTION,
+	CODING_AGENT_BROWSER_TAB_SCOPE_FUNCTION,
 	CODING_AGENT_FILE_ORGANIZE_FUNCTION,
 	CODING_AGENT_PLAN_REVIEW_FUNCTION,
 	CODING_AGENT_SANDBOX_AUTHORIZATION_FUNCTION,
@@ -18,6 +19,7 @@ import {
 	type SessionExtensionFunctionSource,
 } from "@vetta/runtime-core/session-extensions";
 import { invokeDesktopBrowserTab } from "../browser-automation/in-app-browser-tab-host.js";
+import { getInAppBrowserSessionController } from "../browser-automation/webview-session-controller.js";
 import type { invokeComputerUse, scopeComputerUse } from "../computer-use/host.js";
 import { getDesktopPlanReviewBroker } from "../conversations/plan-review-broker.js";
 import { getDesktopSandboxAuthorizationBroker } from "../conversations/sandbox-authorization-broker.js";
@@ -102,6 +104,10 @@ export function createDesktopCodingAgentFunctionSource(
 	);
 	// 应用内 WebView 会话能力由 Desktop 恒常提供；无页面时由 host 返回 no_browser_session。
 	registry.register(CODING_AGENT_BROWSER_TAB_FUNCTION, options.invokeBrowserTab ?? invokeDesktopBrowserTab);
+	// turn 终态释放 browser_tab 的 TurnOwner 租约，避免取消/异常路径把工作空间留在 busy。
+	registry.register(CODING_AGENT_BROWSER_TAB_SCOPE_FUNCTION, async (request) => {
+		getInAppBrowserSessionController().endTurn({ sessionId: request.sessionId, turnId: request.turnId });
+	});
 	const unavailable = new Set<string>();
 	const readAvailability = (functionId: string, available: boolean): boolean => {
 		if (available) {
@@ -134,7 +140,10 @@ export function createDesktopCodingAgentFunctionSource(
 					(options.invokeComputerUse !== undefined && options.scopeComputerUse !== undefined) ||
 					(process.platform === "win32" && process.arch === "x64")
 				);
-			if (token.id === CODING_AGENT_BROWSER_TAB_FUNCTION.id) {
+			if (
+				token.id === CODING_AGENT_BROWSER_TAB_FUNCTION.id ||
+				token.id === CODING_AGENT_BROWSER_TAB_SCOPE_FUNCTION.id
+			) {
 				return true;
 			}
 			return false;

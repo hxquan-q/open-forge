@@ -32,6 +32,7 @@ export const BROWSER_TAB_TOOL_ERROR_CODES = [
 	"policy_denied",
 	"invalid_input",
 	"cancelled",
+	"busy",
 	"unimplemented",
 ] as const;
 
@@ -188,6 +189,7 @@ export const BrowserTabToolErrorSchema = Type.Object(
 			Type.Literal("policy_denied"),
 			Type.Literal("invalid_input"),
 			Type.Literal("cancelled"),
+			Type.Literal("busy"),
 			Type.Literal("unimplemented"),
 		]),
 		message: Type.String(),
@@ -249,6 +251,22 @@ export const CODING_AGENT_BROWSER_TAB_FUNCTION = defineSessionExtensionFunction<
 	CodingAgentBrowserTabFunctionRequest,
 	CodingAgentBrowserTabFunctionResult
 >(CODING_AGENT_BROWSER_TAB_EXTENSION_ID, "invoke");
+
+/**
+ * 浏览器工作空间租约的 turn 终态释放入口：coding-agent 在 turn.completed/failed/cancelled
+ * 与 turn binding 释放时调用，宿主据此释放该 (sessionId, turnId) 在任意 workspace 持有的
+ * TurnOwner 租约，避免异常/取消路径把工作空间永久留在 busy。
+ */
+export interface CodingAgentBrowserTabScopeRequest {
+	readonly action: "release";
+	readonly sessionId: string;
+	readonly turnId: string;
+}
+
+export const CODING_AGENT_BROWSER_TAB_SCOPE_FUNCTION = defineSessionExtensionFunction<
+	CodingAgentBrowserTabScopeRequest,
+	void
+>(CODING_AGENT_BROWSER_TAB_EXTENSION_ID, "scope");
 
 const BROWSER_TAB_NO_SESSION_GUIDANCE =
 	"Ask the user to open the intended page in the in-app Browser, then retry snapshot. " +
@@ -512,6 +530,9 @@ function formatBrowserTabToolError(error: BrowserTabToolError): string {
 	}
 	if (error.code === "policy_denied") {
 		return `policy_denied: ${error.message}`;
+	}
+	if (error.code === "busy") {
+		return `busy: ${error.message} Wait for the other turn to finish or be cancelled, then retry; do not issue concurrent browser actions.`;
 	}
 	return `${error.code}: ${error.message}`;
 }

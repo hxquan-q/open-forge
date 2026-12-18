@@ -352,6 +352,95 @@ describe("browser_tab 宿主函数", () => {
 		expect(controller.getSession(WORKSPACE).agentActivity).toBeUndefined();
 	});
 
+	it("同一 workspace 被一个 owner turn 占用时，其它 turn 得到 busy 而不是并发执行；endTurn 后恢复", async () => {
+		let finish: ((value: unknown) => void) | undefined;
+		const contents = fakeContents({
+			executeJavaScript: async (code) => {
+				if (code.includes('"kind":"snapshot"')) {
+					if (!finish)
+						return new Promise((resolve) => {
+							finish = resolve;
+						});
+					return snapshotPayload;
+				}
+				return undefined;
+			},
+		});
+		const { deps, controller } = makeDeps(contents);
+		const first = invokeDesktopBrowserTab(
+			{ sessionId: "s1", turnId: "t1", input: { action: "snapshot" } },
+			new AbortController().signal,
+			deps,
+		);
+		const second = await invokeDesktopBrowserTab(
+			{ sessionId: "s1", turnId: "t2", input: { action: "snapshot" } },
+			new AbortController().signal,
+			deps,
+		);
+		expect(second).toMatchObject({ ok: false, code: "busy", action: "snapshot" });
+		expect(second.ok ? "" : second.message).toContain("another turn");
+		finish?.(snapshotPayload);
+		expect(await first).toMatchObject({ ok: true, action: "snapshot" });
+
+		// turn 租约跨工具调用持有：首个动作完成但 turn 未结束，t2 仍 busy。
+		const whileHolding = await invokeDesktopBrowserTab(
+			{ sessionId: "s1", turnId: "t2", input: { action: "snapshot" } },
+			new AbortController().signal,
+			deps,
+		);
+		expect(whileHolding).toMatchObject({ ok: false, code: "busy" });
+
+		expect(controller.endTurn({ sessionId: "s1", turnId: "t1" })).toBe(true);
+		const recovered = await invokeDesktopBrowserTab(
+			{ sessionId: "s1", turnId: "t2", input: { action: "snapshot" } },
+			new AbortController().signal,
+			deps,
+		);
+		expect(recovered).toMatchObject({ ok: true, action: "snapshot" });
+	});
+
+	it("动作抛错与中止不会自行丢掉 turn 租约，turn 终态 endTurn 后其它 turn 恢复", async () => {
+		let fail = true;
+		const contents = fakeContents({
+			executeJavaScript: async (code) => {
+				if (code.includes('"kind":"snapshot"')) {
+					if (fail) {
+						fail = false;
+						throw new Error("guest failure");
+					}
+					return snapshotPayload;
+				}
+				return undefined;
+			},
+		});
+		const { deps, controller } = makeDeps(contents);
+		await expect(
+			invokeDesktopBrowserTab(
+				{ sessionId: "s1", turnId: "t1", input: { action: "snapshot" } },
+				new AbortController().signal,
+				deps,
+			),
+		).rejects.toThrow("guest failure");
+		expect(controller.readAgentActivityState(WORKSPACE).active).toBe(true);
+		expect(
+			await invokeDesktopBrowserTab(
+				{ sessionId: "s1", turnId: "t2", input: { action: "snapshot" } },
+				new AbortController().signal,
+				deps,
+			),
+		).toMatchObject({ ok: false, code: "busy" });
+
+		// turn.cancelled / turn.failed 在真实链路里由扩展 observer 调 scope 释放；这里直接走 endTurn。
+		controller.endTurn({ sessionId: "s1", turnId: "t1" });
+		expect(
+			await invokeDesktopBrowserTab(
+				{ sessionId: "s1", turnId: "t2", input: { action: "snapshot" } },
+				new AbortController().signal,
+				deps,
+			),
+		).toMatchObject({ ok: true, action: "snapshot" });
+	});
+
 	it("信号取消返回 cancelled", async () => {
 		const controller = new AbortController();
 		controller.abort();

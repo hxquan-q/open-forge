@@ -439,8 +439,11 @@ describe("InAppBrowserViewHost", () => {
 			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
 			host.detach("ws-1");
 			vi.advanceTimersByTime(60_000);
-			const activity = getInAppBrowserSessionController().beginAgentAction("ws-1", "snapshot");
-			activity.dispose();
+			const owner = { sessionId: "agent-session", turnId: "turn-1" };
+			const activity = getInAppBrowserSessionController().beginAgentAction("ws-1", "snapshot", owner);
+			if (!activity.ok) throw new Error("expected lease");
+			activity.lease.dispose();
+			getInAppBrowserSessionController().endTurn(owner);
 
 			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS - 60_000);
 			expect(views[0].webContents.destroyed).toBe(false);
@@ -460,11 +463,14 @@ describe("InAppBrowserViewHost", () => {
 			const { host, views } = makeHost();
 			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
 			host.detach("ws-1");
-			const activity = getInAppBrowserSessionController().beginAgentAction("ws-1", "snapshot");
+			const owner = { sessionId: "agent-session", turnId: "turn-1" };
+			const activity = getInAppBrowserSessionController().beginAgentAction("ws-1", "snapshot", owner);
+			if (!activity.ok) throw new Error("expected lease");
 
 			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS);
 			expect(views[0].webContents.destroyed).toBe(false);
-			activity.dispose();
+			activity.lease.dispose();
+			getInAppBrowserSessionController().endTurn(owner);
 			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS - 1);
 			expect(views[0].webContents.destroyed).toBe(false);
 			vi.advanceTimersByTime(1);

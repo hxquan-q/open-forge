@@ -94,6 +94,13 @@ export function useBrowserElementPicker(input: { workspaceId: string; hasPage: b
 	}, []);
 	const activeSession = session?.workspaceId === workspaceId ? session : null;
 	const pickerEnabled = activeSession?.pickerEnabled ?? false;
+	// 关闭 picker 或工作空间切换/组件卸载时释放主进程的 user:picker 租约，避免残留占用。
+	useEffect(() => {
+		if (!pickerEnabled) return;
+		return () => {
+			void window.vetta.browserTab.setPicker({ workspaceId, enabled: false });
+		};
+	}, [pickerEnabled, workspaceId]);
 	const [selection, setSelection] = useState<BrowserElementPickedSelection | null>(null);
 	const [promptAttachment, setPromptAttachment] = useAtom(promptAttachmentAtom);
 	const attachmentRef = useRef(promptAttachment);

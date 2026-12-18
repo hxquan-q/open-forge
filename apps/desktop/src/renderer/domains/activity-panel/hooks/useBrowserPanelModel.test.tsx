@@ -14,15 +14,17 @@ import type { BrowserPanelModel } from "./useBrowserPanelModel";
 vi.mock("react-i18next", () => ({
 	useTranslation: () => ({ t: (key: string) => key }),
 }));
+const pickerMock = vi.hoisted(() => ({
+	enabled: false,
+	pickerEnabled: false,
+	selection: null,
+	selectionRef: null,
+	onTogglePicker: vi.fn(),
+	confirmSelection: vi.fn(),
+	discardSelection: vi.fn(),
+}));
 vi.mock("./useBrowserElementPicker", () => ({
-	useBrowserElementPicker: () => ({
-		pickerEnabled: false,
-		selection: null,
-		selectionRef: null,
-		onTogglePicker: vi.fn(),
-		confirmSelection: vi.fn(),
-		discardSelection: vi.fn(),
-	}),
+	useBrowserElementPicker: () => ({ ...pickerMock, pickerEnabled: pickerMock.enabled }),
 }));
 vi.mock("./useBrowserLiveEdit", () => ({
 	useBrowserLiveEdit: () => ({
@@ -120,6 +122,8 @@ function renderPanel(
 describe("useBrowserPanelModel（WebContentsView 占位宿主）", () => {
 	const store = getDefaultStore();
 	let viewListener: ((envelope: { workspaceId: string; state: DesktopBrowserViewState }) => void) | undefined;
+	const pickerCalls: Array<{ workspaceId: string; enabled: boolean }> = [];
+	let setPickerMock: ReturnType<typeof vi.fn>;
 	let api: {
 		attach: ReturnType<typeof vi.fn>;
 		update: ReturnType<typeof vi.fn>;
@@ -132,6 +136,12 @@ describe("useBrowserPanelModel（WebContentsView 占位宿主）", () => {
 
 	beforeEach(() => {
 		viewListener = undefined;
+		pickerMock.enabled = false;
+		pickerCalls.length = 0;
+		setPickerMock = vi.fn(async (request: { workspaceId: string; enabled: boolean }) => {
+			pickerCalls.push({ workspaceId: request.workspaceId, enabled: request.enabled });
+			return { ok: true, pickerEnabled: false };
+		});
 		api = {
 			attach: vi.fn(async () => ({ ok: true, state: viewState() })),
 			update: vi.fn(async () => undefined),
@@ -146,7 +156,10 @@ describe("useBrowserPanelModel（WebContentsView 占位宿主）", () => {
 				};
 			}),
 		};
-		window.vetta = { browserView: api } as unknown as Window["vetta"];
+		window.vetta = {
+			browserView: api,
+			browserTab: { setPicker: setPickerMock },
+		} as unknown as Window["vetta"];
 		store.set(browserUrlByWorkspaceAtom, new Map());
 		RecordingResizeObserver.instances = [];
 		vi.stubGlobal("ResizeObserver", RecordingResizeObserver);
@@ -621,6 +634,25 @@ describe("useBrowserPanelModel（WebContentsView 占位宿主）", () => {
 				bounds: { x: 8, y: 80, width: 640, height: 480 },
 			}),
 		);
+	});
+
+	it("切走浏览器页签时关闭元素点选并释放 user:picker 租约", async () => {
+		pickerMock.enabled = true;
+		const harness: Harness = { model: { current: null } };
+		const panel = renderPanel(harness, { active: true });
+		// 页签仍活动时保持 picker 开启，不发关闭请求。
+		expect(pickerCalls).toEqual([]);
+
+		panel.rerender(
+			<ActivityPanelContextProvider
+				value={{ workspace: { id: "ws-1", cwd: null, runtimeIds: [] }, knowledgeHistory: false }}
+			>
+				<ActivityTabActivationContextProvider value={false}>
+					<Probe harness={harness} />
+				</ActivityTabActivationContextProvider>
+			</ActivityPanelContextProvider>,
+		);
+		await waitFor(() => expect(pickerCalls).toContainEqual({ workspaceId: "ws-1", enabled: false }));
 	});
 
 	it("卸载时摘下 view（view 本体在主进程保活供 agent 复用）", async () => {

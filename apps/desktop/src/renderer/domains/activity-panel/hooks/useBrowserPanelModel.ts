@@ -268,6 +268,11 @@ export function useBrowserPanelModel(): BrowserPanelModel {
 
 	const picker = useBrowserElementPicker({ workspaceId, hasPage });
 	const liveEdit = useBrowserLiveEdit({ workspaceId, elementRef: picker.selectionRef });
+	// 用户切走浏览页签时关闭元素点选，释放主进程的 user:picker 租约。
+	useEffect(() => {
+		if (tabActive || !picker.pickerEnabled) return;
+		void window.vetta.browserTab.setPicker({ workspaceId, enabled: false });
+	}, [tabActive, picker.pickerEnabled, workspaceId]);
 
 	const liveEditView = useMemo((): BrowserLiveEditCardProps | undefined => {
 		const selection = picker.selection;

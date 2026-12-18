@@ -6,6 +6,7 @@ import { createCodingAgentBrowserTabSessionExtension } from "../../../src/featur
 import {
 	BROWSER_TAB_TOOL_NAME,
 	CODING_AGENT_BROWSER_TAB_FUNCTION,
+	CODING_AGENT_BROWSER_TAB_SCOPE_FUNCTION,
 } from "../../../src/features/browser-tab/browser-tab-tool-contract.js";
 
 const signal = new AbortController().signal;
@@ -147,6 +148,79 @@ describe("browser_tab session extension", () => {
 		const result = await tool.execute({ ...request, toolCallId: "c3", input: { action: "click", elementRef: ref } });
 		expect(result.isError).toBeUndefined();
 		expect(result.details).toMatchObject({ ok: true, action: "click", pageRevision: 3 });
+	});
+	it("宿主提供 scope 函数时，turn 终态与 binding 释放都会调用租约释放（完成/失败/取消全覆盖）", async () => {
+		const releases: unknown[] = [];
+		const functions = new SessionExtensionFunctionRegistry();
+		functions.register(CODING_AGENT_BROWSER_TAB_FUNCTION, async () => ({
+			ok: true as const,
+			action: "snapshot" as const,
+			pageRevision: 0,
+			nodes: [],
+		}));
+		functions.register(CODING_AGENT_BROWSER_TAB_SCOPE_FUNCTION, async (request) => {
+			releases.push(request);
+		});
+		disposals.push(() => functions.close());
+		const composition = await SessionExtensionComposition.create({
+			functions,
+			definitions: [createCodingAgentBrowserTabSessionExtension()],
+		});
+		disposals.push(() => composition.dispose());
+		const prepared = await composition.features[0]!.prepare({ signal });
+		disposals.push(() => prepared.dispose());
+		const contribution = await prepared.contribute({ signal } as ModelCallContributionContext);
+		expect(contribution.tools?.map((tool) => tool.name)).toEqual([BROWSER_TAB_TOOL_NAME]);
+		const provider = contribution.modelCallProviders?.[0];
+		expect(provider).toBeDefined();
+		const bound = await provider?.bindForTurn?.({
+			sessionId: "s1",
+			operationId: "t1",
+			signal,
+			reason: "turn",
+		});
+		expect(bound).toBeDefined();
+		await bound?.releaseTurnBinding?.();
+		expect(releases.at(-1)).toEqual({ action: "release", sessionId: "s1", turnId: "t1" });
+
+		const observer = contribution.observers?.[0];
+		expect(observer).toBeDefined();
+		for (const type of ["turn.completed", "turn.failed", "turn.cancelled"] as const) {
+			await observer?.observe(
+				{ type, sessionId: "s1", turnId: "t1", timestamp: 1 } as Parameters<typeof observer.observe>[0],
+				signal,
+			);
+			expect(releases.at(-1)).toEqual({ action: "release", sessionId: "s1", turnId: "t1" });
+		}
+		const count = releases.length;
+		await observer?.observe(
+			{ type: "turn.started", sessionId: "s1", turnId: "t2", timestamp: 2 } as Parameters<
+				typeof observer.observe
+			>[0],
+			signal,
+		);
+		expect(releases).toHaveLength(count);
+	});
+
+	it("宿主只注册 browser_tab、没有 scope 函数时不挂租约钩子", async () => {
+		const functions = new SessionExtensionFunctionRegistry();
+		functions.register(CODING_AGENT_BROWSER_TAB_FUNCTION, async () => ({
+			ok: true as const,
+			action: "snapshot" as const,
+			pageRevision: 0,
+			nodes: [],
+		}));
+		disposals.push(() => functions.close());
+		const composition = await SessionExtensionComposition.create({
+			functions,
+			definitions: [createCodingAgentBrowserTabSessionExtension()],
+		});
+		disposals.push(() => composition.dispose());
+		const prepared = await composition.features[0]!.prepare({ signal });
+		disposals.push(() => prepared.dispose());
+		const contribution = await prepared.contribute({ signal } as ModelCallContributionContext);
+		expect(contribution.modelCallProviders).toBeUndefined();
+		expect(contribution.observers).toBeUndefined();
 	});
 });
 
