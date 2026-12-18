@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it } from "vitest";
 import { parseInputSegments } from "./parse";
 import { MultipleSceneReferencesError, prepareInputPrompt } from "./prepare";
@@ -252,6 +253,19 @@ describe("prepareInputPrompt", () => {
 
 	it("拒绝在一条消息中选择多个 scene", () => {
 		expect(() => prepareInputPrompt("@scene:first @scene:second 检查")).toThrow(MultipleSceneReferencesError);
+	});
+
+	it("多行编号列表发送边界：promptReq.text 保留每一行换行", () => {
+		const text = "1.检查输入\n2.修复焦点\n3.回归测试\n4.发布说明";
+		expect(prepareInputPrompt(text).text).toBe(text);
+		expect(prepareInputPrompt(text).text.split("\n")).toHaveLength(4);
+
+		// 带行内 token 的多行文本经序列化→发送准备后，换行仍不被折叠或吞掉。
+		const serialized = serializeInputSegments([
+			{ kind: "skill", name: "review" },
+			{ kind: "text", text: `\n${text}` },
+		]);
+		expect(prepareInputPrompt(serialized.text).text).toBe(`@skill:review\n${text}`);
 	});
 });
 
