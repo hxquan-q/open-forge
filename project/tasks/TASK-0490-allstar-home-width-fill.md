@@ -1,7 +1,7 @@
 ---
 id: TASK-0490
 type: task
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement: REQ-0030
@@ -26,9 +26,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -72,3 +72,13 @@ updated: 2026-11-19
 ### 遗留
 
 - 无自动化布局不变量锁定（jsdom 无布局引擎，且不应断言 class 名）；建议后续 `/allstar` E2E 与 `BUG-0188` 的遗留项合并断言「页面根 `offsetWidth` == 内容区宽度」。
+
+## 2026-12-14 收尾
+
+人工验收完成：用户提供 dev 实例 `/allstar` 截图（PNG 1920×1140 物理像素，125% 缩放 → 逻辑视口 1536×912；36 个项目），像素量测结果与合同 Given/When/Then 一致：
+
+- 页面根宽度等于内容区宽度——网格右缘 x=1855，其后仅 `px-8`（40 物理px）与竖向滚动条滑块，右侧无大片空白（修前为「3 列止于中线、右侧约 400px 空白」）。
+- 网格按可用宽度自动增列：4 列，列宽 339 物理px = 271 逻辑px（≥ 260 最小轨宽），列间距 40 物理px = 32 逻辑px；可用宽 1206 逻辑px 下 `auto-fill` 算出 4 列，与截图一致。
+- 页头右簇最右非背景像素 x=1869，贴内容区右缘。
+
+状态变更：`verifying → done`，`integration_status: pending → integrated`（改动早已在 `chenxvhua` 上任，本次仅补验收结论）。发布说明沿用 `fragments/v0.1.5/bug-0193-allstar-home-width-fill.md`，本次无新增文案改动。本次无代码改动，故未重跑定向测试；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

@@ -1,7 +1,7 @@
 ---
 id: TASK-0636
 type: task
-status: verifying
+status: done
 priority: P1
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0032
@@ -20,9 +20,9 @@ write_paths: [packages/plugins/presets/eform-craft, project/tasks, project/requi
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -76,3 +76,19 @@ updated: 2026-12-10
 ## 记录
 
 - 2026-12-10：按 v2 设计草案完成 `eform-craft` 原地改造并提交（`1821da9bb`），preset 0.3.0；同日补建本 Task 与 REQ-0032 同步，状态置 `verifying`，等用户实机跑任务测试。
+
+## 2026-12-14 收尾
+
+验收面：按 `test/acceptance-cases.md` 第 1–11 条跑真实团队，重点看双模式（原型 / 全栈）是否串味、菜单是否被重复注册、验收门禁是否真能挡住硬化。这次实跑覆盖该链路；11 条用例未逐条单独存证，见下条边界说明。
+
+记录边界：本次以「系列整体实跑通过」为验收依据，未逐条重跑本 Task 验收面上的每个分支场景；随包文本合同只能证明指令在场且自洽，模型是否遵循由这次实跑背书。
+
+状态变更：`verifying → done`。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。
+
+### 实跑证据（`D://Coding//WorkSpace//Practice//xiaoai//121003`，2026-12-10 ~ 12-11）
+
+该目录下 18 段会话覆盖 v2 正式团队从阶段 0 到阶段 8 的完整链路，三张表单（清场原始记录表 / IQC 来料检验报告 18542 AC 马达 / CT 检验记录 检1110）分别走完「需求 → 原型 → 原型部署 → 用户验收 → 硬化 → 完整路线测试 → 修复复验 → 全栈构建与执行单」。提交序列（项目仓）：`c3fd339` 清场原型 → `ea94f25` 清场硬化 → `5c1a064` 文档口径 → `fc20e45` IQC 原型 → `4f5c175` IQC 硬化（46 文件）→ `c6cee23` CT 原型；dev 合入 `04ed395` / `db09ff9` / `cc88441`。
+
+门禁逐阶段留下结论：阶段 2 六项门禁通过；阶段 3 原型部署（菜单 id=552、路由 `/home/custom-dev/iqc-inspection`）；阶段 4 用户回「通过」、验收基线 `fc20e45`；阶段 5 澄清关闭后才进阶段 6；阶段 6 硬化门禁（语义保留说明 + SQL 正反向成对）；阶段 7 首轮 81 项通过 + 1 项失败 + 6 个缺陷 → 修复 → 定向复验通过（残余 3 项待审计开关）；阶段 8 执行单门禁通过。`test/acceptance-cases.md` 的 11 条未逐条对号，见边界说明。

@@ -1,3 +1,4 @@
+// Copyright The Open Forge contributors.
 // @vitest-environment jsdom
 import { Provider, createStore } from "jotai";
 import { render, screen } from "@testing-library/react";
@@ -11,7 +12,11 @@ vi.mock("react-i18next", () => ({
 			if (key === "messageList.progressGroup.thinkingActivity") return `思考：${values?.text}`;
 			if (key === "messageList.progressGroup.fallbackTitle") return "正在处理";
 			if (key === "messageList.progressGroup.genericRunning") return "正在处理…";
-			if (key === "messageList.progressGroup.genericDone") return `完成了 ${values?.count} 步操作`;
+			if (key === "messageList.progressGroup.genericDone") return `调用了 ${values?.count} 次工具`;
+			if (key === "messageList.progressGroup.computerSummary")
+				return `观察 ${values?.observations} 次 · 已发送操作 ${values?.sent} 次（目标未验证） · 未发送失败 ${values?.failed} 次 · 结果未知 ${values?.unknown} 次`;
+			if (key === "messageList.progressGroup.computerSummaryNoUnknown")
+				return `观察 ${values?.observations} 次 · 已发送操作 ${values?.sent} 次（目标未验证） · 未发送失败 ${values?.failed} 次`;
 			if (key === "messageList.progressGroup.thinking") return "正在思考";
 			if (key === "messageList.progressGroup.thinkingLabel") return "思考";
 			return key;
@@ -99,6 +104,54 @@ function renderSegment(segment: ProgressGroupSegment, isLiveActivity = true): vo
 }
 
 describe("WorkSegmentRenderer live activity", () => {
+	it("电脑操作工具组不把调用次数说成已完成步骤", () => {
+		render(
+			<Provider store={createStore()}>
+				<WorkSegmentRenderer
+					segment={{
+						type: "tool_group",
+						blocks: [
+							tool("computer_observe", { toolCallId: "observe-1", status: "success" }),
+							tool("computer_click_element", {
+								toolCallId: "element-1",
+								status: "error",
+								result: JSON.stringify({ ok: false, code: "uia_pattern_unavailable", actionSent: "no" }),
+							}),
+							tool("computer_click_point", { toolCallId: "point-1", status: "success" }),
+							tool("computer_click_point", {
+								toolCallId: "point-2",
+								status: "error",
+								result: JSON.stringify({ ok: false, code: "action_outcome_unknown", actionSent: "unknown" }),
+							}),
+						],
+					}}
+				/>
+			</Provider>,
+		);
+
+		expect(screen.getByTestId("group-title").textContent).toBe(
+			"观察 1 次 · 已发送操作 1 次（目标未验证） · 未发送失败 1 次 · 结果未知 1 次",
+		);
+		expect(screen.queryByText(/完成了/)).toBeNull();
+	});
+	it("普通工具组只说明调用次数", () => {
+		render(
+			<Provider store={createStore()}>
+				<WorkSegmentRenderer
+					segment={{
+						type: "tool_group",
+						blocks: [
+							tool("read", { toolCallId: "read-1", status: "success" }),
+							tool("grep", { toolCallId: "grep-1", status: "success" }),
+						],
+					}}
+				/>
+			</Provider>,
+		);
+
+		expect(screen.getByTestId("group-title").textContent).toBe("调用了 2 次工具");
+		expect(screen.queryByText(/完成了/)).toBeNull();
+	});
 	it("用当前工具阶段取代运行中阶段的笼统标题", () => {
 		renderSegment(stage([tool("read", { currentPhase: "正在解析配置文件" })]));
 

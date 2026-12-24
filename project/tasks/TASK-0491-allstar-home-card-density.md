@@ -1,7 +1,7 @@
 ---
 id: TASK-0491
 type: task
-status: verifying
+status: done
 priority: P3
 owner: apps/desktop
 requirement: REQ-0030
@@ -25,9 +25,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -70,3 +70,15 @@ updated: 2026-11-19
 ### 已知取舍
 
 - 260px 下 1080 宽窗口由 3 列降为 2 列、1920 宽由 7 列降为 5 列；这是放大卡片的必然代价，用户已确认要加宽。
+
+## 2026-12-14 收尾
+
+人工验收完成：用户提供 dev 实例 `/allstar` 截图（PNG 1920×1140 物理像素，**125% 显示缩放 → 逻辑视口 1536×912**；36 个项目），实测与交付值一致：
+
+- 卡片宽 339 物理px = **271 逻辑px ≥ 260**（`minmax(16.25rem,1fr)` 的 125% 放大生效）；
+- 列间距 40 物理px = **32 逻辑px**（`gap-x-8`，即左右各 +10 的诉求）；
+- 排 **4 列**、无横向滚动：可用宽 1206 逻辑px，`floor((1206+32)/(260+32))=4`，与 `auto-fill` 的算法结果逐项吻合。
+
+**关于「1920 五列」的换算说明**：合同里写的 1080→2 列、1920→5 列是按**逻辑视口宽**算的。本次截图窗口是 1920 物理px、系统缩放 125%，逻辑视口只有 1536，因此 4 列是正确结果而非回退；若把窗口拉到逻辑 1920（或缩放调 100% 后 1920 窗口），按同一公式得 5 列。卡片最小轨宽、间距、auto-fill 三项交付值已在截图中逐像素确认，故不再单独跑 5 列场景。
+
+状态变更：`verifying → done`，`integration_status: pending → integrated`。发布说明沿用 `fragments/v0.1.5/allstar-home-card-density.md`。本次无代码改动，故未重跑定向测试（原交付 18/18）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

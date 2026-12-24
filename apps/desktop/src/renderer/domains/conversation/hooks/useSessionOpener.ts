@@ -21,6 +21,7 @@ import {
 	chatMessagesAtom,
 	claimExistingSessionInputDraft,
 	claimNewSessionInputDraft,
+	computerUseDraftChoicesAtom,
 	confirmDialogAtom,
 	conversationBucketCwd,
 	currentScenarioAtom,
@@ -35,6 +36,7 @@ import {
 	pendingSessionCreationAtom,
 	pendingSessionOpenAtom,
 	projectsAtom,
+	putComputerUseSessionChoiceAtom,
 	readWorkspaceModeFor,
 	retryProgressAtom,
 	type SessionExecutionMode,
@@ -519,6 +521,13 @@ export function useSessionOpener(): SessionOpenerController {
 				}
 			}
 			const canonicalSessionPath = createResult.sessionPath || sessionPath || "";
+			const draftComputerUseChoice = !isExistingSessionOpen && options?.newSessionComputerUseChoice;
+			const pendingComputerUse = Boolean(draftComputerUseChoice && createResult.computerUseChoice);
+			getDefaultStore().set(
+				putComputerUseSessionChoiceAtom,
+				sessionId,
+				pendingComputerUse ? undefined : createResult.computerUseChoice,
+			);
 			// ADR-0007: 「对话」项目下 main 会把 cwd 改写成 per-session 子目录，
 			// 这里以 main 返回的 effective cwd 为准，保证 FilesPanel/调试 cwd 都指向子目录。
 			const effectiveCwd = createResult.cwd ?? cwd;
@@ -625,8 +634,36 @@ export function useSessionOpener(): SessionOpenerController {
 			// 新会话没有历史需要回放。草稿迁移后先建立事件订阅并立刻派发首条 Prompt；
 			// getState、上下文恢复和侧边栏对账都不再位于首条发送的关键路径。
 			if (sessionPath === undefined) {
-				claimNewSessionInputDraft(cachedKey, options?.newSessionDraftKey ?? newSessionInputDraftKey(cwd));
+				const draftKey = options?.newSessionDraftKey ?? newSessionInputDraftKey(cwd);
+				claimNewSessionInputDraft(cachedKey, draftKey);
+				const store = getDefaultStore();
+				const choice = options?.newSessionComputerUseChoice;
+				let savedChoice = createResult.computerUseChoice;
+				let transferred = false;
+				if (
+					choice &&
+					pendingComputerUse &&
+					store.get(computerUseDraftChoicesAtom).get(draftKey) === choice &&
+					!options?.delegationTeamId &&
+					createResult.agentMode === "coding" &&
+					createResult.capabilityProfile === "coding"
+				) {
+					try {
+						savedChoice = await window.vetta.computerUse.setChoice(sessionId, true);
+						transferred = savedChoice.enabled;
+					} catch {
+						showToast({ variant: "error", message: i18n.t("chat:inputBar.computerUse.saveFailed") });
+					}
+				}
+				if (pendingComputerUse) store.set(putComputerUseSessionChoiceAtom, sessionId, savedChoice);
 				if (!(await subscribeForPrompt())) return;
+				if (transferred)
+					store.set(computerUseDraftChoicesAtom, (previous) => {
+						if (previous.get(draftKey) !== choice) return previous;
+						const next = new Map(previous);
+						next.delete(draftKey);
+						return next;
+					});
 			}
 
 			// Start canonical history and Runtime state together, but only state belongs to

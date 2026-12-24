@@ -54,6 +54,7 @@ import { assertSandboxAvailableForMode } from "../sandbox/capability.js";
 import { agentTeamExtensionHost } from "./agent-team-extension-host.js";
 import { agentTeamStore } from "./agent-team-store.js";
 import { type TeamCollaborationState, TeamCollaborationStore } from "./team-collaboration-store.js";
+import { createTeamCoordinationFunctionSource } from "./team-coordination-function-source.js";
 import { agentTeamExternalConditionChanges } from "./team-external-condition-channel.js";
 import {
 	ensureTeamConversationBinding,
@@ -210,6 +211,12 @@ export class AgentTeamSessionService {
 			memberSessionExtensionFunctions: () => {
 				const base = getDesktopCodingAgentFunctionSource();
 				return base ? createTeamMemberFunctionSource(base) : undefined;
+			},
+			// 协调会话的 browser_tab 操作 UI 绑定的团队工作空间，而不是按 cwd 猜。
+			coordinationSessionExtensionFunctions: (teamSessionId) => {
+				const base = getDesktopCodingAgentFunctionSource();
+				if (!base) return undefined;
+				return createTeamCoordinationFunctionSource(base, () => this.sessionState.get(teamSessionId)?.workspaceId);
 			},
 		});
 		this.sharedContextService = new TeamSharedContextService({

@@ -1,5 +1,6 @@
 // Modified by The Open Forge contributors.
 import type { Message, TextContent } from "@vetta/ai";
+import { hasReportedUsage } from "@vetta/ai";
 import type { SessionEvent } from "../contracts.js";
 import { runtimeError } from "../errors.js";
 import type { RuntimeFailure } from "../failure-contract.js";
@@ -219,7 +220,9 @@ function assistantMessageObservations(
 			model: { api: message.api, provider: message.provider, id: message.model },
 			costTotal: message.usage.cost.total,
 			contextPercent: null,
-			contextTokens: message.usage.input + message.usage.output + message.usage.cacheRead + message.usage.cacheWrite,
+			contextTokens: hasReportedUsage(message.usage)
+				? message.usage.input + message.usage.output + message.usage.cacheRead + message.usage.cacheWrite
+				: null,
 			contextWindow: 0,
 			source: "agent",
 		},

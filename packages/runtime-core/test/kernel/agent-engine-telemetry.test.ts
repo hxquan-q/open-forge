@@ -1,12 +1,25 @@
-import { type AssistantMessage, AssistantMessageEventStream, type Model, type UserMessage } from "@vetta/ai";
+// Modified by The Open Forge contributors.
+import {
+	type AIErrorDetails,
+	type AIResponseValidationDetails,
+	type AssistantMessage,
+	AssistantMessageEventStream,
+	type Model,
+	type UserMessage,
+} from "@vetta/ai";
 import { describe, expect, it } from "vitest";
 import {
 	AgentCoreTurnEngine,
 	type AgentCoreTurnEngineOptions,
+	RUNTIME_PROVIDER_FAILURE_OBSERVATION,
 	type RuntimeSnapshot,
 	type RuntimeToolDefinition,
 } from "../../src/kernel/index.js";
-import { createRuntimeObservationPublisher } from "../../src/observation/index.js";
+import {
+	createRuntimeObservationPublisher,
+	type RuntimeObservationPublisher,
+	type RuntimeObservationRecord,
+} from "../../src/observation/index.js";
 
 type RuntimeTracer = NonNullable<AgentCoreTurnEngineOptions["tracer"]>;
 type RuntimeObservation = ReturnType<RuntimeTracer["startObservation"]>;
@@ -245,7 +258,169 @@ describe("StatelessAgentCoreTurnEngine telemetry", () => {
 		expect(tracePayload).toContain("visible-input");
 		expect(tracePayload).toContain("visible-output");
 	});
+
+	it("publishes bounded provider failure diagnostics independently of tracing and persistence", async () => {
+		const records: RuntimeObservationRecord[] = [];
+		const observationPublisher = createRuntimeObservationPublisher({
+			context: { agentId: "agent", instanceId: "instance", revisionId: "revision" },
+			port: {
+				record: (record) => {
+					records.push(record);
+				},
+			},
+		});
+		const details = providerFailureDetails();
+		const message = { ...assistant([], "error"), errorMessage: details.message, failure: details };
+		await expect(
+			executeEngine(new AgentCoreTurnEngine({ model: model(), streamFn: () => errorStream(message, details) }), {
+				...snapshot(),
+				observationPublisher,
+			}),
+		).rejects.toMatchObject({ name: "AI_RESPONSE_VALIDATION_FAILED" });
+
+		const providerRecords = records.filter(({ token }) => token.id === RUNTIME_PROVIDER_FAILURE_OBSERVATION.id);
+		expect(providerRecords).toHaveLength(1);
+		expect(providerRecords[0]).toMatchObject({
+			token: { domain: "runtime.provider", event: "failure", level: "error" },
+			context: {
+				agentId: "agent",
+				instanceId: "instance",
+				revisionId: "revision",
+				sessionId: "session-1",
+				turnId: "turn-1",
+				modelCallId: "turn-1:model-call:1",
+			},
+			payload: {
+				code: "AI_RESPONSE_VALIDATION_FAILED",
+				message: "Provider response validation failed",
+				retryable: false,
+				phase: "stream",
+				provider: "openai",
+				model: "recorded-model",
+				api: "openai-responses",
+				providerCode: "invalid_payload",
+				requestId: "req-1",
+				transport: "sse",
+				responseValidation: VALIDATION_DETAILS,
+			},
+		});
+		expect(providerRecords[0]?.context.traceId).toBeUndefined();
+		expect(JSON.stringify(providerRecords[0]?.payload)).not.toContain("secret");
+	});
+
+	it("records one provider failure observation with trace metadata and ignores observer failures", async () => {
+		const tracer = new RecordingTracer();
+		const records: RuntimeObservationRecord[] = [];
+		const observationPublisher = createRuntimeObservationPublisher({
+			context: { agentId: "agent", instanceId: "instance", revisionId: "revision" },
+			port: {
+				record: (record) => {
+					records.push(record);
+				},
+			},
+		});
+		const details = providerFailureDetails();
+		const message = { ...assistant([], "error"), errorMessage: details.message, failure: details };
+		let streamOptions: Parameters<NonNullable<AgentCoreTurnEngineOptions["streamFn"]>>[2];
+		const streamFn: NonNullable<AgentCoreTurnEngineOptions["streamFn"]> = (_model, _context, options) => {
+			streamOptions = options;
+			options?.onProviderFailure?.(details);
+			return errorStream(message, details);
+		};
+		await expect(
+			execute({ model: model(), tracer, streamFn }, { ...snapshot(), observationPublisher }, "hello"),
+		).rejects.toMatchObject({ name: "AI_RESPONSE_VALIDATION_FAILED" });
+
+		expect(streamOptions?.onProviderFailure).toBeTypeOf("function");
+		const providerRecords = records.filter(({ token }) => token.id === RUNTIME_PROVIDER_FAILURE_OBSERVATION.id);
+		expect(providerRecords).toHaveLength(1);
+		expect(providerRecords[0]?.context.traceId).toBe("trace-1");
+		const generation = tracer.observations.find(({ type }) => type === "generation");
+		expect(generation?.ends).toHaveLength(1);
+		expect(generation?.ends[0]?.metadata).toMatchObject({
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			retryable: false,
+			providerCode: "invalid_payload",
+			requestId: "req-1",
+			transport: "sse",
+			stage: "wire_shape",
+			eventType: "response.output_text.delta",
+			eventSequence: 7,
+			validation: "/delta=string>object",
+		});
+		expect(serializeObservations(tracer.observations)).not.toContain("Provider response validation failed");
+	});
+
+	it("does not publish a provider failure observation for cancellation", async () => {
+		const records: RuntimeObservationRecord[] = [];
+		const observationPublisher = createRuntimeObservationPublisher({
+			port: {
+				record: (record) => {
+					records.push(record);
+				},
+			},
+		});
+		const aborted: AIErrorDetails = { code: "AI_ABORTED", message: "aborted", retryable: false };
+		const message = { ...assistant([], "aborted"), errorMessage: "aborted", failure: aborted };
+		await expect(
+			executeEngine(
+				new AgentCoreTurnEngine({
+					model: model(),
+					streamFn: (_model, _context, options) => {
+						options?.onProviderFailure?.(aborted);
+						return errorStream(message, aborted);
+					},
+				}),
+				{ ...snapshot(), observationPublisher },
+			),
+		).rejects.toBeDefined();
+		expect(records.filter(({ token }) => token.id === RUNTIME_PROVIDER_FAILURE_OBSERVATION.id)).toEqual([]);
+	});
+
+	it("keeps provider failures intact when the observation channel throws", async () => {
+		const details = providerFailureDetails();
+		const message = { ...assistant([], "error"), errorMessage: details.message, failure: details };
+		const observationPublisher: RuntimeObservationPublisher = {
+			record(token) {
+				if (token.id === RUNTIME_PROVIDER_FAILURE_OBSERVATION.id) throw new Error("observer secret");
+			},
+			forward() {},
+			scope() {
+				return observationPublisher;
+			},
+			async flush() {},
+		};
+		await expect(
+			executeEngine(new AgentCoreTurnEngine({ model: model(), streamFn: () => errorStream(message, details) }), {
+				...snapshot(),
+				observationPublisher,
+			}),
+		).rejects.toMatchObject({ name: "AI_RESPONSE_VALIDATION_FAILED", message: details.message });
+	});
 });
+
+const VALIDATION_DETAILS: AIResponseValidationDetails = {
+	payloadType: "response.output_text.delta",
+	stage: "wire_shape",
+	transport: "sse",
+	eventType: "response.output_text.delta",
+	eventSequence: 7,
+	errors: [{ path: "/delta", message: "Expected string", expected: "string", actual: "object" }],
+};
+
+function providerFailureDetails(): AIErrorDetails {
+	return {
+		code: "AI_RESPONSE_VALIDATION_FAILED",
+		message: "Provider response validation failed",
+		retryable: false,
+		phase: "stream",
+		provider: "openai",
+		modelId: "recorded-model",
+		providerCode: "invalid_payload",
+		requestId: "req-1",
+		responseValidation: VALIDATION_DETAILS,
+	};
+}
 
 class RecordingTracer implements RuntimeTracer {
 	readonly observations: RecordingObservation[] = [];
@@ -325,9 +500,9 @@ function recordedStream(message: AssistantMessage): AssistantMessageEventStream 
 	return stream;
 }
 
-function errorStream(message: AssistantMessage): AssistantMessageEventStream {
+function errorStream(message: AssistantMessage, failure?: AIErrorDetails): AssistantMessageEventStream {
 	const stream = new AssistantMessageEventStream();
-	queueMicrotask(() => stream.push({ type: "error", reason: "error", error: message }));
+	queueMicrotask(() => stream.push({ type: "error", reason: "error", error: message, failure }));
 	return stream;
 }
 

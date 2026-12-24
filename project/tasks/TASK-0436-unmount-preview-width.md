@@ -1,7 +1,7 @@
 ---
 id: TASK-0436
 type: task
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop
 requirement: REQ-0030
@@ -32,9 +32,9 @@ exclusive_paths:
   - apps/desktop/src/renderer/shared/store/file-preview-atoms.ts
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -51,3 +51,11 @@ updated: 2026-10-30
 - 未运行及原因：完整 check 与实机复验待批次收尾/用户。
 - Worktree：未拆出（主检出串行）。
 - 剩余风险：无已知。
+
+## 2026-12-14 收尾
+
+随 BUG-0175 一并验收：用户 2026-12-14 实机确认文件页签卸载不再回拉面板宽度（首条消息后右栏保持对半分），状态 `verifying → done`，`integration_status: pending → integrated`。
+
+本 Task 的交付面就是那一次语义拆分（`clearInlineFilePreviewContextAtom` + 卸载清理改走它），BUG 修复与验证记录承载在关联 Bug 中，此处不重复叙述。「原记录未运行完整 check 与实机复验」的缺口由本次实机验收与 2026-12-14 的全仓 `bun run check` 覆盖。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

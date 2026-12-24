@@ -1,4 +1,9 @@
 // Modified by The Open Forge contributors.
+import type { CodeProjectConfig, CodeProjectConfigPreview, CodeProjectConfigSnapshot } from "@vetta/runtime-desktop";
+
+export type CodeConfigResult<T> =
+	| { kind: "ok"; value: T }
+	| { kind: "error"; code: "invalid" | "version" | "projection" | "unsaved" | "io" };
 // ─── Project import / export ───
 //
 // Mirrors `src/main/ipc/project-export.ts`. Both directions can return either
@@ -89,9 +94,13 @@ export interface DesktopProjectApi {
 	openAllstar(input: { path: string; name?: string }): Promise<ProjectEntrySnapshot>;
 	/** 移出版块册条目（"移出版块"）；不动普通册条目，不动磁盘目录。 */
 	removeAllstar(path: string): Promise<void>;
-	/** Read or save arbitrary user-authored Code project reference text in its AI workspace. */
-	readCodeConfig(projectCwd: string): Promise<{ readonly exists: boolean; readonly content: string }>;
-	writeCodeConfig(input: { readonly projectCwd: string; readonly content: string }): Promise<void>;
+	readCodeConfig(projectCwd: string): Promise<CodeConfigResult<CodeProjectConfigSnapshot>>;
+	writeCodeConfig(input: {
+		readonly projectCwd: string;
+		readonly config: CodeProjectConfig;
+	}): Promise<CodeConfigResult<void>>;
+	importCodeConfig(): Promise<CodeConfigResult<CodeProjectConfigPreview | null>>;
+	exportCodeConfig(projectCwd: string): Promise<CodeConfigResult<boolean>>;
 	/** Hard-delete only: remove the project's AI workspace after its directory is deleted. Archiving and unregistering keep it. */
 	deleteCodeWorkspace(projectCwd: string): Promise<void>;
 }

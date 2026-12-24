@@ -6,9 +6,9 @@ priority: P1
 requirement: REQ-0033
 owner: desktop
 created: 2026-11-10
-updated: 2026-11-12
+updated: 2026-12-17
 related_requirement: [REQ-0033]
-related_tasks: [TASK-0482]
+related_tasks: [TASK-0482, TASK-0637, TASK-0638, TASK-0639, TASK-0644, TASK-0645, TASK-0647]
 depends_on: []
 ---
 <!-- Copyright The Open Forge contributors. -->
@@ -49,3 +49,14 @@ Windows 原生窗口管理与 Vetta 显示由 Desktop 所有。任意 Python run
 原窗口选择、观察/后台/前台权限分层与逐动作审批不再是本计划目标。全局桌面能力绑定用户授权的当前对话，不绑定任何应用窗口；模型可以先观察虚拟桌面，再通过全局键鼠打开未运行的应用并继续操作。工具按动作拆分为顶层 object schema，以兼容 OpenAI Responses。保留暂停/停止、后端取消与输入释放确认、Vetta 显隐/置顶，以及仅用于恢复旧版隐藏记录的窗口恢复台账；不加窗口选择、应用限制、终端限制、逐动作审批或用户输入自动接管。
 
 实现和测试按 TASK-0482 单条串行推进；后端使用 fake Win32/屏幕边界，不操作真实桌面或真实 Provider。后端构建和真实桌面人工验收分别记录，不相互替代。
+
+## 2026-12-15 用户确认：按会话开关与 UIA 优先
+
+1. [TASK-0637](../tasks/TASK-0637-computer-use-session-authority.md)：用单 Agent Code 会话输入框开关替换独立控制面。偏好按会话保存，和宿主按实际会话、回合、模式、按钮、后端状态决定的当轮授权分离；不用可由消息伪造或从历史恢复的 metadata/context 代替授权。不把 `exclusive` 代替宿主全局仲裁；动作不确定或未确认释放时不交接。保留非电脑操作专用的窗口找回机制与旧隐藏记录的兼容恢复。
+2. [TASK-0638](../tasks/TASK-0638-computer-use-uia-snapshot.md)：第一阶段合同验证后，接入有采集预算的 UIA、窗口与快照域内稳定元素引用、明确窗口的操作及截图兜底。旧引用/未知结果不继续输入，不向模型返回密码值。不做剪贴板、区域截图和后台输入。
+
+风险集中在将旧授权和输入生命周期分别迁移，而不是沿用整套 UI 状态机。新开关偏好不从旧授权迁移；回滚不删除旧兼容记录，不需要还原用户业务文件。写入范围重叠，两个阶段串行。实现时同步 ADR-0154，验证以 Task 为准；真实桌面与大规模测试须另获许可。
+
+## 下一轮：Windows 实测反馈
+
+[TASK-0639](../tasks/TASK-0639-computer-use-native-flows.md) 按原生双击与宿主边界 → 桌面/任务栏与连续输入 → 引用、图片与结果三批串行推进。验收使用假 Win32/UIA、Electron 显示边界、假 Provider 请求；真实桌面单独验收。本轮不运行 impact/changed 或全量测试。

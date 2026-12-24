@@ -1,12 +1,12 @@
 ---
 id: BUG-0219
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 related_tasks: [TASK-0587]
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -58,3 +58,8 @@ updated: 2026-12-01
 - 修复：`createAgentFromDraft` 空白 `description` 回退 `created.description`；`AgentCard` 空简介回退 blueprint description/default description。
 - 测试：定向 vitest 3 文件 8/8 通过；`test:impact` related 141/141；`check:quick`、完整 `bun run check`、Fresh `verify:ui` 复验通过。
 - 未运行及原因：未做 packaged 产物验证。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试、impact、完整 `bun run check` 及 Fresh `verify:ui` 复验通过证据已在修复记录中齐备，据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it, vi } from "vitest";
 import type { RuntimeFailure } from "../../src/failure-contract.js";
 import { createRuntimeObservationPublisher, type RuntimeObservationRecord } from "../../src/observation/index.js";
@@ -93,6 +94,38 @@ describe("RuntimeTurnRetryCoordinator", () => {
 			failure: { code: "RETRY_CANCELLED" },
 		});
 		expect(coordinator.isRetrying).toBe(false);
+	});
+
+	it("stops retrying when the failure also carries a persistence diagnostic", async () => {
+		const records: RuntimeObservationRecord[] = [];
+		const execute = vi.fn(async () => ({
+			status: "failed",
+			error: {
+				code: "AI_RESPONSE_VALIDATION_FAILED",
+				message: "provider response body must not enter observations",
+				retryable: true,
+				origin: "provider" as const,
+				persistence: { code: "conversation_event_invalid", stage: "validate_event", path: "/message/role" },
+			},
+		}));
+		const coordinator = createCoordinator({
+			settings: { enabled: true, maxRetries: 3, baseDelayMs: 100 },
+			delay: { wait: async () => expect.unreachable() },
+			records,
+		});
+
+		await expect(coordinator.run(execute, execute, readFailure)).resolves.toMatchObject({ status: "failed" });
+
+		expect(records).toHaveLength(1);
+		expect(records[0]).toMatchObject({
+			token: { id: "runtime.retry.issue", level: "warning" },
+			payload: {
+				reason: "persistence-failed",
+				failureCode: "AI_RESPONSE_VALIDATION_FAILED",
+				failureOrigin: "provider",
+			},
+		});
+		expect(JSON.stringify(records)).not.toContain("provider response body");
 	});
 
 	it("allows only one failed operation to own Session retry state", async () => {

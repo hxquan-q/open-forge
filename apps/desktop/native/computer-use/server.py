@@ -5,13 +5,42 @@ import json
 from pathlib import Path
 import sys
 import threading
+import traceback
 import types
 
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(ROOT / "vendor")]
 from executor import Executor
+from uia_snapshot import WindowsUia
 from windows import DesktopError, Windows
 
+WORKER_PROTOCOL = 4
+
+
+def run_native(operation, *args):
+    """Return protocol data only; COM objects in tracebacks must die on their owning thread."""
+    try:
+        value = operation(*args)
+        return {"ok": True} if value is None else value
+    except Exception as error:
+        code = str(error) if isinstance(error, DesktopError) else "backend_failed"
+        pending, seen = [error], set()
+        while pending:
+            current = pending.pop()
+            if current is None or id(current) in seen:
+                continue
+            seen.add(id(current))
+            pending.extend((current.__cause__, current.__context__))
+            traceback.clear_frames(current.__traceback__)
+            # The active frame cannot be cleared; sever its link so it cannot retain the chain.
+            current.__traceback__ = None
+            current.__cause__ = None
+            current.__context__ = None
+        result = {"ok": False, "code": code}
+        progress = getattr(error, "progress", None)
+        if progress:
+            result["progress"] = {"completed": progress[0], "total": progress[1]}
+        return result
 
 def configure_comtypes(cache):
     import comtypes
@@ -46,13 +75,13 @@ def self_test(cache=None):
     image = Image.new("RGB", (2, 2))
     if image.size != (2, 2):
         raise RuntimeError("Pillow self-test failed")
-    print(json.dumps({"ok": True, "protocol": 1, "python": sys.version.split()[0]}))
+    print(json.dumps({"ok": True, "protocol": WORKER_PROTOCOL, "python": sys.version.split()[0]}))
 
 
-def serve(cache):
+def serve(cache, host_pid=None, uia_factory=None):
     protocol_output = sys.stdout
-    windows = Windows()
-    engine = Executor(windows, lambda: desktop_factory(cache))
+    windows = Windows(host_pid)
+    engine = Executor(windows, lambda: desktop_factory(cache), uia_factory)
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="computer-use")
     write_lock = threading.Lock()
     active = None
@@ -67,22 +96,14 @@ def serve(cache):
             protocol_output.write(json.dumps(response, ensure_ascii=True) + "\n")
             protocol_output.flush()
 
-    def result_for(future):
-        try:
-            return future.result()
-        except DesktopError as error:
-            return {"ok": False, "code": str(error)}
-        except Exception:
-            return {"ok": False, "code": "backend_failed"}
-
     def tool_result(request_id, future):
-        send(request_id, {"content": [{"type": "text", "text": json.dumps(result_for(future), ensure_ascii=True)}]})
+        send(request_id, {"content": [{"type": "text", "text": json.dumps(future.result(), ensure_ascii=True)}]})
 
     def stop_result(request_id, future):
         nonlocal stopping
-        result = result_for(future)
+        result = future.result()
         stopping = False
-        send(request_id, {"content": [{"type": "text", "text": json.dumps({"ok": True} if result is None else result)}]})
+        send(request_id, {"content": [{"type": "text", "text": json.dumps(result)}]})
 
     try:
         # Third-party diagnostics must never enter the JSON-RPC stream.
@@ -103,14 +124,14 @@ def serve(cache):
                 if request_id is None:
                     continue
                 if method == "initialize":
-                    send(request_id, {"protocolVersion": "2024-11-05", "serverInfo": {"name": "vetta-computer-use", "version": "1.0.0"}, "capabilities": {"tools": {}}})
+                    send(request_id, {"protocolVersion": "2024-11-05", "serverInfo": {"name": "vetta-computer-use", "version": f"{WORKER_PROTOCOL}.0.0"}, "capabilities": {"tools": {}}})
                 elif method == "tools/list":
                     send(request_id, {"tools": []})
                 elif method == "tools/call" and isinstance(params, dict):
                     if params.get("name") == "stop":
                         cancelled.set()
                         stopping = True
-                        future = pool.submit(engine.stop)
+                        future = pool.submit(run_native, engine.stop)
                         future.add_done_callback(lambda future, rid=request_id: stop_result(rid, future))
                     elif params.get("name") == "computer_action":
                         if stopping or (active and not active.done()):
@@ -118,7 +139,7 @@ def serve(cache):
                             continue
                         cancelled = threading.Event()
                         active_id = request_id
-                        active = pool.submit(engine.run, params.get("arguments"), cancelled)
+                        active = pool.submit(run_native, engine.run, params.get("arguments"), cancelled)
                         active.add_done_callback(lambda future, rid=request_id: tool_result(rid, future))
                     else:
                         send(request_id, error={"code": -32602, "message": "Unknown tool"})
@@ -129,7 +150,9 @@ def serve(cache):
     finally:
         cancelled.set()
         try:
-            pool.submit(engine.stop).result()
+            closed = pool.submit(run_native, engine.close).result()
+            if not closed["ok"]:
+                raise RuntimeError(closed["code"])
         finally:
             pool.shutdown(wait=True, cancel_futures=True)
             sys.stdout = protocol_output
@@ -138,12 +161,21 @@ def serve(cache):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--cache", type=Path)
+    parser.add_argument("--host-pid", type=int)
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         self_test(args.cache)
     elif args.cache and args.cache.is_absolute():
         args.cache.mkdir(parents=True, exist_ok=True)
-        serve(args.cache)
+        # Establish the generated COM cache in this thread before the worker creates automation in an MTA.
+        from contextlib import redirect_stdout
+        with redirect_stdout(sys.stderr):
+            try:
+                configure_comtypes(args.cache)
+                uia_factory = WindowsUia
+            except Exception:
+                uia_factory = None  # A broken accessibility runtime does not disable screenshots.
+        serve(args.cache, args.host_pid, uia_factory)
     else:
         parser.error("An absolute cache path is required")

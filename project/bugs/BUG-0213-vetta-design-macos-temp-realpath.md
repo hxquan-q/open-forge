@@ -1,12 +1,12 @@
 ---
 id: BUG-0213
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: packages/plugins/presets/vetta-ui-design
 related_tasks: [TASK-0564]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -56,3 +56,8 @@ macOS `/var` 是指向 `/private/var` 的符号链接，Windows CI 还可能返�
 - 测试：定向 3/3 通过；`test:impact` vetta-ui-design 934/934 通过。
 - 检查：完整 `bun run check` 通过。
 - 未运行及原因：实机 UI 不适用。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试、impact 与完整 `bun run check` 通过证据已在修复记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

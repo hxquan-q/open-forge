@@ -479,6 +479,63 @@ describe("StatelessAgentCoreTurnEngine", () => {
 		expect(observations.filter(({ type }) => type === "message.end")).toHaveLength(1);
 	});
 
+	it.each(["steer", "followUp"] as const)(
+		"updates a model-call contribution before consuming queued %s",
+		async (behavior) => {
+			const queue = new SessionInputQueue();
+			const queued = { payload: { text: "next input" }, displayText: "next input" };
+			const tool: RuntimeToolDefinition = {
+				name: "turn_tool",
+				label: "Turn tool",
+				description: "Only available for the original logical input",
+				inputSchema: { type: "object" },
+				async execute() {
+					return { content: [{ type: "text", text: "done" }] };
+				},
+			};
+			let enabled = true;
+			const contextTools: string[][] = [];
+			const responses = options([
+				assistant(
+					behavior === "steer"
+						? [{ type: "toolCall", id: "call-1", name: "turn_tool", arguments: {} }]
+						: [{ type: "text", text: "first" }],
+					behavior === "steer" ? "toolUse" : "stop",
+				),
+				assistant([{ type: "text", text: "second" }]),
+			]);
+			const engine = new StatelessAgentCoreTurnEngine({
+				...responses,
+				streamFn: (_model, context) => {
+					contextTools.push(context.tools?.map(({ name }) => name) ?? []);
+					if (contextTools.length === 1) queue.enqueueRequestWithId(behavior, queued);
+					return responses.streamFn();
+				},
+			});
+			await run(
+				engine,
+				{
+					...snapshot(),
+					inputRequestPreparer: {
+						prepare: async (request) => ({ action: "continue", input: { message: user(request.displayText) } }),
+					},
+					modelCallProviders: [
+						{
+							id: "scoped-tool",
+							onQueuedInputs({ requests }) {
+								expect(requests[0]).toBe(queued);
+								enabled = false;
+							},
+							contribute: async () => (enabled ? { tools: [tool] } : {}),
+						},
+					],
+				},
+				queue,
+			);
+			expect(contextTools).toEqual([["turn_tool"], []]);
+		},
+	);
+
 	it("never mirrors continuation-policy messages through the user input queue", async () => {
 		// 续跑消息一旦进 inputQueue，queue.changed 镜像（ADR-0060）就会在 UI 上补出
 		// 一个用户气泡，而规范历史按 origin 过滤掉它 —— 两侧永远对不上账。

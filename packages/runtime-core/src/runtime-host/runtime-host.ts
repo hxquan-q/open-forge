@@ -53,6 +53,7 @@ import type {
 	RuntimeContextCompactionState,
 	RuntimeContextSummaryRequest,
 	RuntimeContextSummaryResult,
+	RuntimePromptOptions,
 	RuntimeSessionContextDeliveryMode,
 	RuntimeSessionContextUsage,
 	RuntimeSessionExecutionObservation,
@@ -298,8 +299,12 @@ export class RuntimeHost implements SessionFacade {
 		await this.sessionOperations.setGlobalExecutionMode(mode);
 	}
 
-	async prompt(sessionId: string, request: PromptRequest): Promise<RuntimeTurnPromptOutcome> {
-		return this.sessionOperations.prompt(sessionId, request);
+	async prompt(
+		sessionId: string,
+		request: PromptRequest,
+		options?: RuntimePromptOptions,
+	): Promise<RuntimeTurnPromptOutcome> {
+		return this.sessionOperations.prompt(sessionId, request, options);
 	}
 
 	async promptWhenAvailable(

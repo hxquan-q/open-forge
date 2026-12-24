@@ -1,7 +1,7 @@
 ---
 id: BUG-0228
 type: bug
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop
 source: user-request
@@ -11,7 +11,7 @@ related_tasks: [TASK-0634]
 related_issues: []
 related_bugs: []
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -64,3 +64,14 @@ $dirs = APPDATA/LOCALAPPDATA/USERPROFILE; Get-ChildItem -Recurse -Depth 6 ...
 - 修复：见 TASK-0634。
 - 检查：定向 vitest 28/28、`bun run check:quick`（改动文件）、desktop 增量类型检查。
 - 未运行及原因：完整 `bun run check` 按用户要求收尾再跑；真实团队行为需用户实机验收（重启 dev 后空目录会话，看主控首轮是否直接 Read 到合同）。
+
+## 2026-12-14 收尾
+
+用户 2026-12-14 指定 `D://Coding//WorkSpace//Practice//xiaoai//121003` 的实跑记录作为验收证据。该项目有 18 段会话（2026-12-10 12:50 ~ 12-11 16:49，三张表单、v2 正式团队），检索 `operating-contract` 的全部出现位置得到：
+
+- 两段团队主控会话各发起一次 `read` 调用，参数是**绝对路径** `D:/Coding/vetta/open-forge/packages/plugins/presets/eform-craft/agent/operating-contract.md`（另有一次 `shell` 引用同一绝对路径）。这正是期望行为：装配期把插件正文里的相对链接落成可直接 Read 的绝对路径。
+- 18 段会话中**没有任何**以 `operating-contract` 为目标的递归/按名检索调用（既无 `Get-ChildItem -Recurse` 命中，也无文件名检索），即「全盘搜索 → 搜不到 → 退回 workflow 摘要」的失败形态没有复现。
+
+验收边界：本次是 dev 实例，插件根为仓内预设目录（`packages/plugins/presets/eform-craft`）；打包版（`resources/system-plugins`）未在记录中单独走一遍。「解析不到目标时保持原文、不生成假路径」这一分支仍只有单测覆盖，实跑未构造。
+
+状态 `verifying → done`。本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

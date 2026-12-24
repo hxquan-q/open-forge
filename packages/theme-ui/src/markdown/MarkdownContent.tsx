@@ -9,6 +9,7 @@ import type { Components, Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { BuiltinCodeBlock, Formula } from "./builtin-renderers";
 import { richRemarkPlugins } from "./rich-syntax";
+import { remarkPreserveSoftLineBreaks } from "./soft-line-breaks";
 import { SvgPreview } from "./SvgPreview";
 import { defaultRichContentLabels } from "./rich-labels";
 import type { MarkdownLabels } from "./rich-labels";
@@ -72,6 +73,8 @@ export interface MarkdownContentProps {
 	onOpenUrl: (url: string) => void;
 	/** 传入即启用行内 token 渲染；仅用户消息需要，助手 markdown 不受影响。 */
 	inlineTokens?: InlineTokenSupport;
+	/** 把单个换行保留为可见换行（用户气泡正文）；默认关闭，不影响助手 markdown。 */
+	preserveSoftLineBreaks?: boolean;
 }
 
 /** 绝对路径形式的链接文字（POSIX、Windows 盘符、UNC、~/）。相对路径保留原样，用于同名文件的区分。 */
@@ -113,6 +116,7 @@ interface MarkdownDocumentProps {
 	inlineTokens?: InlineTokenSupport;
 	live: boolean;
 	onRenderDuration?: (durationMs: number) => void;
+	preserveSoftLineBreaks?: boolean;
 	text: string;
 }
 
@@ -127,6 +131,7 @@ const MarkdownDocument = memo(function MarkdownDocument({
 	inlineTokens,
 	live,
 	onRenderDuration,
+	preserveSoftLineBreaks = false,
 	text,
 }: MarkdownDocumentProps): JSX.Element {
 	const hasStructuredAnnotations = inlineTokens?.annotations !== undefined;
@@ -144,17 +149,16 @@ const MarkdownDocument = memo(function MarkdownDocument({
 				: undefined,
 		[text, inlineTokens?.annotations, markdownSource],
 	);
-	const activeRemarkPlugins = useMemo(
-		() =>
-			normalizedAnnotations?.length
-				? [
-						...remarkPlugins,
-						...(definition.remarkPlugins ?? []),
-						() => remarkInlineTokenAnnotations(normalizedAnnotations),
-					]
-				: [...remarkPlugins, ...(definition.remarkPlugins ?? [])],
-		[normalizedAnnotations, definition],
-	);
+	const activeRemarkPlugins = useMemo(() => {
+		const plugins = [
+			...remarkPlugins,
+			...(definition.remarkPlugins ?? []),
+			...(normalizedAnnotations?.length ? [() => remarkInlineTokenAnnotations(normalizedAnnotations)] : []),
+		];
+		// 放在行内 token 注解之后：注解按原始 offset 切分文本节点，先拆换行会破坏偏移。
+		if (preserveSoftLineBreaks) plugins.push(remarkPreserveSoftLineBreaks);
+		return plugins;
+	}, [normalizedAnnotations, definition, preserveSoftLineBreaks]);
 	const resolvedComponents = useMemo(
 		() => ({ ...components, ...definition.components, ...definition.elements }),
 		[components, definition],
@@ -186,10 +190,12 @@ const CommittedDocuments = memo(function CommittedDocuments({
 	blocks,
 	components,
 	definition,
+	preserveSoftLineBreaks,
 }: {
 	blocks: readonly string[];
 	components: Components;
 	definition: MarkdownDefinition;
+	preserveSoftLineBreaks?: boolean;
 }): JSX.Element {
 	return (
 		<>
@@ -200,6 +206,7 @@ const CommittedDocuments = memo(function CommittedDocuments({
 					components={components}
 					definition={definition}
 					live={false}
+					preserveSoftLineBreaks={preserveSoftLineBreaks}
 					text={block}
 				/>
 			))}
@@ -224,6 +231,7 @@ export const MarkdownContent = memo(function MarkdownContent({
 	onOpenFile,
 	onOpenUrl,
 	inlineTokens,
+	preserveSoftLineBreaks = false,
 	definition: definitionOverride,
 	host,
 }: MarkdownContentProps): JSX.Element {
@@ -542,7 +550,12 @@ export const MarkdownContent = memo(function MarkdownContent({
 
 	return (
 		<MarkdownHostProvider host={host}><div className={cn("markdown-body break-words", animateChunks && "markdown-streaming-tail", className)}>
-			<CommittedDocuments blocks={committed} components={components} definition={definition} />
+			<CommittedDocuments
+				blocks={committed}
+				components={components}
+				definition={definition}
+				preserveSoftLineBreaks={preserveSoftLineBreaks}
+			/>
 			{showTail && growingListShape ? (
 				<MarkdownCodeLiveContext.Provider key="tail-list" value={isStreamingTail}>
 					<TailListDocument
@@ -592,6 +605,7 @@ export const MarkdownContent = memo(function MarkdownContent({
 					inlineTokens={inlineTokens}
 					live={isStreamingTail}
 					onRenderDuration={isStreamingTail ? reportTailParseDuration : undefined}
+					preserveSoftLineBreaks={preserveSoftLineBreaks}
 					text={tail}
 				/>
 			) : null}

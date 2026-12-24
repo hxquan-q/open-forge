@@ -1,5 +1,6 @@
-import { type AIErrorDetails, getAIErrorDetails, isAIError } from "@vetta/ai";
-import type { RuntimeFailure, RuntimeFailureDetails, RuntimeFailureOrigin } from "./failure-contract.js";
+// Modified by The Open Forge contributors.
+import { type AIErrorDetails, aiErrorDiagnostics, getAIErrorDetails, isAIError } from "@vetta/ai";
+import type { RuntimeFailure, RuntimeFailureOrigin } from "./failure-contract.js";
 
 /**
  * Projects an arbitrary boundary error into the Runtime failure contract.
@@ -35,47 +36,6 @@ export function runtimeFailureFromAIErrorDetails(details: AIErrorDetails): Runti
 		message: details.message,
 		retryable: details.retryable,
 		origin: "provider",
-		details: aiDetailsToRuntimeDetails(details),
-	};
-}
-
-function aiDetailsToRuntimeDetails(details: ReturnType<typeof getAIErrorDetails>): RuntimeFailureDetails | undefined {
-	const {
-		statusCode,
-		provider,
-		modelId,
-		requestId,
-		providerCode,
-		phase,
-		url,
-		responseHeaders,
-		responseBodyPreview,
-		retryAfterMs,
-	} = details;
-	if (
-		statusCode === undefined &&
-		provider === undefined &&
-		modelId === undefined &&
-		requestId === undefined &&
-		providerCode === undefined &&
-		phase === undefined &&
-		url === undefined &&
-		responseHeaders === undefined &&
-		responseBodyPreview === undefined &&
-		retryAfterMs === undefined
-	) {
-		return undefined;
-	}
-	return {
-		...(statusCode === undefined ? {} : { statusCode }),
-		...(provider === undefined ? {} : { provider }),
-		...(modelId === undefined ? {} : { modelId }),
-		...(requestId === undefined ? {} : { requestId }),
-		...(providerCode === undefined ? {} : { providerCode }),
-		...(phase === undefined ? {} : { phase }),
-		...(url === undefined ? {} : { url }),
-		...(responseHeaders === undefined ? {} : { responseHeaders }),
-		...(responseBodyPreview === undefined ? {} : { responseBodyPreview }),
-		...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+		details: aiErrorDiagnostics(details),
 	};
 }

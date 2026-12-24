@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { pluginSendMessageRef } from "@domains/plugins/runtime/plugin-host-bridge";
 import {
 	abortMessageFnRef,
@@ -6,6 +7,7 @@ import {
 	type SendMessageOptions,
 	type SendMessageResult,
 	type SessionExecutionMode,
+	sendComposerMessageFnRef,
 	sendMessageFnRef,
 	sendQueuedNowFnRef,
 } from "@shared/store/atoms";
@@ -28,13 +30,14 @@ interface SessionManagerResult {
 
 export function useSessionManager(): SessionManagerResult {
 	const { openSession, openSessionRef, bumpSuggestionToken } = useSessionOpener();
-	const { sendMessage, abortMessage, sendQueuedNow } = useSessionMessageSender({
+	const { sendMessage, sendComposerMessage, abortMessage, sendQueuedNow } = useSessionMessageSender({
 		bumpSuggestionToken,
 	});
 
 	openSessionFnRef.current = openSession;
 	pluginSendMessageRef.current = sendMessage;
 	sendMessageFnRef.current = sendMessage;
+	sendComposerMessageFnRef.current = sendComposerMessage;
 	abortMessageFnRef.current = abortMessage;
 	sendQueuedNowFnRef.current = sendQueuedNow;
 

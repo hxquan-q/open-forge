@@ -1,7 +1,7 @@
 ---
 id: BUG-0169
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement: REQ-0030
@@ -12,7 +12,7 @@ related_plan: [PLAN-0028]
 related_tasks: [TASK-0430]
 related_issues: []
 created: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -54,3 +54,13 @@ updated: 2026-10-30
 - 测试：主进程红 1（runTurn 载荷缺 agentMode）→ 绿，套件 17/17；渲染端新文件红 2→绿，与 projectWrites/投影 12/12。
 - 检查：`check:quick` 通过（ratchet new=0）。完整 check 留批次收尾。
 - 未运行及原因：无（窗口级行为由两侧单测锁定；实机不可稳定观察增量窗口）。
+
+## 2026-12-14 收尾
+
+用户 2026-12-14 实机确认：code 版块发起会话并发送首条消息后，普通侧栏不再出现该 coding 会话行，状态 `verifying → done`。
+
+修复面不变：主进程 runTurn 首条消息事件携带 `session.agentMode`，渲染端 `onSessionsChanged` 增量插入保留该字段，投影侧 coding 载荷不进普通列表（缺标记载荷按 work 放行的兼容语义未动）。
+
+**验收口径修正**：本文原记录写「实机不可稳定观察增量窗口」，因此只以两侧单测（主进程 17/17、渲染端 12/12）为证据；本次由用户实机走查确认行为符合预期，该判断据此更新。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

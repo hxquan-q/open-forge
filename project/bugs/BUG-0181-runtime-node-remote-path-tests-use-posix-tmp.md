@@ -1,7 +1,7 @@
 ---
 id: BUG-0181
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: packages/runtime-node tests
 requirement:
@@ -12,7 +12,7 @@ related_plan: []
 related_tasks: [TASK-0446]
 related_issues: []
 created: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -41,3 +41,8 @@ Run `test/coding-suite/shared/tool-path-host.test.ts` on Windows; all seven test
 - Verification: the original Windows failures were red 3; the focused test and impact run pass 7/7.
 - `bun run check`: passes.
 - Product impact remains unconfirmed; this repairs Windows test portability only.
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试、impact 与完整 `bun run check` 通过证据已在修复记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明归入未发布 v0.1.6；未改已发布正文、未升版本。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

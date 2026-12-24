@@ -6,7 +6,7 @@ import { SendButton } from "../SendButton";
 import type { ReactNode } from "react";
 import { ActiveActionCapsules, type ActiveActionCapsule } from "./ActiveActionCapsules";
 import { InputBarToolbarButton } from "./InputBarToolbarButton";
-import type { InputBarHotTrackingModel, SpeechInputModel } from "./types";
+import type { InputBarComputerUseModel, InputBarHotTrackingModel, SpeechInputModel } from "./types";
 import type { ContextRingModel } from "../../hooks/useContextRingModel";
 import type { ExecutionModeSelectorViewProps } from "../execution-mode-selector/types";
 import type { ModelSelectorScope } from "../../hooks/useModelSelectorModel";
@@ -103,6 +103,21 @@ export function InputBarHotTrackingAction({ model, visible }: { readonly model: 
 				onClick={model.onToggle}
 			/>
 		</span>
+	);
+}
+
+export function InputBarComputerUseAction({ model }: { readonly model: InputBarComputerUseModel }): JSX.Element {
+	return (
+		<InputBarToolbarButton
+			icon="icon-[solar--monitor-linear]"
+			title={model.title}
+			aria-label={model.label}
+			aria-pressed={model.active}
+			aria-busy={model.pending}
+			active={model.active}
+			disabled={model.pending}
+			onClick={model.onToggle}
+		/>
 	);
 }
 

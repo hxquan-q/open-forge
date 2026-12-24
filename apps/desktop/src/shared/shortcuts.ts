@@ -30,20 +30,6 @@ export const SPACE_SHORTCUT_ACTIONS = ([1, 2, 3, 4, 5, 6, 7, 8, 9] as const).map
 export const SHORTCUT_ACTIONS = [
 	...SPACE_SHORTCUT_ACTIONS,
 	{
-		id: "computer-use-stop",
-		labelKey: "shortcutComputerUseStopLabel",
-		descriptionKey: "shortcutComputerUseStopDesc",
-		defaultShortcut: "mod+alt+q",
-		scope: "system",
-	},
-	{
-		id: "computer-use-recall",
-		labelKey: "shortcutComputerUseRecallLabel",
-		descriptionKey: "shortcutComputerUseRecallDesc",
-		defaultShortcut: "mod+alt+v",
-		scope: "system",
-	},
-	{
 		id: "new-session",
 		labelKey: "shortcutNewSessionLabel",
 		descriptionKey: "shortcutNewSessionDesc",

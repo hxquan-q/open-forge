@@ -1,7 +1,7 @@
 ---
 id: TASK-0492
 type: task
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement: REQ-0030
@@ -27,9 +27,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -92,3 +92,14 @@ updated: 2026-11-19
 - 修复：`sessions` 块移到 `allstarDev.home` 下（zh + en 各一份），`home.projects.sessions` 归零。
 - 为什么没被拦住（可复现证据）：`check:quick` 不含类型检查（`scripts/quality/check-quick.mjs` 里没有任何 tsc/tsgo 调用），而 i18n 键类型由 `renderer/shared/i18n/i18next.d.ts` 从 zh 资源推导，只在 `bun run check` 的 types 阶段校验。用旧 JSON 临时回灌后跑 `typecheck:incremental`，tsc 报 `TS2345 … Did you mean "allstarDev.home.projects.sessions.actions"?`，即完整 check 本来就能拦住。
 - 本次交付改为跑完整门禁：`bun run check` 全绿（lint 5311 文件、types 五路 0、guards 全过、mobile-lint 通过）+ 定向测试 24/24。
+
+## 2026-12-14 收尾
+
+人工验收完成：用户 2026-12-14 在 dev 实例对卡片内会话行走查，合同 Given/When/Then 全部成立——
+
+- 点行尾 `···` 展开三项菜单（重命名 / 打开会话数据目录 / 删除）且不导航；点标题才打开会话。契约「`···` 是独立入口、整行不再包 `role="button"`」在真机成立。
+- 「打开会话数据目录」定位到 `session.path`（chat 为 JSONL）并选中该文件，与卡片级「在文件夹中打开」（项目目录）的语义区分仍然有效。
+
+验收覆盖边界：真机点了「展开菜单」「打开会话数据目录」；重命名/删除的行内输入与二次确认由 `AllstarDevHomePageView.test.tsx` 20/20 覆盖，未在本次真机重复点验（两者复用侧栏既有 IPC，失败反馈归 BUG-0191）。
+
+状态变更：`verifying → done`，`integration_status: pending → integrated`。发布说明沿用 `fragments/v0.1.5/bug-0194-allstar-session-row-menu.md`，本次无文案改动。本次无代码改动，故未重跑定向测试；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

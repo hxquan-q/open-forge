@@ -1,7 +1,7 @@
 ---
 id: TASK-0629
 type: task
-status: blocked
+status: done
 priority: P2
 owner: packages/skill-presets
 requirement: REQ-0034
@@ -20,9 +20,9 @@ write_paths: [packages/skill-presets, apps/desktop/src/shared/i18n/locales/zh/sk
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -48,3 +48,8 @@ updated: 2026-12-01
 - 自审：核对三份手册默认流程与按需参考边界、入口摘要及两种语言无旧的「任何开发任务都接管」口径；Task 独立分支未分配（实际在已有 `chenxvhua` 主检出串行），未改变现有分支、提交或访问远端。
 - 未运行：真实模型和 UI 验收、impact、全量测试、完整 check、无关构建；原因分别为未获实机/付费授权及用户约定的独立重验证范围。下次新会话应分别验证默认 Code 自动流程、指定团队按需参考和明确禁止操作测试的成员不被扩展工序。
 - 发布：候选说明见合同，等待下个未发布版本确认；本次没有改写任何已发布 Release Notes 或提升版本。
+
+## 2026-12-14 收尾
+- 门禁已解除：`WAIVER-0008` 已由 2026-11-30 归档提交改为 `status: resolved`；`check-waivers.mjs` 只对 active 判过期，实测 exit 0，针对本 Task 的 `bun run check:quick` exit 0（先前两项存量阻断——waiver 到期与 v0.1.5 tag 说明不一致——均已不存在）。
+- 发布说明：候选说明已落为未发布版本 v0.1.6 碎片 `.github/release-notes/fragments/v0.1.6/task-0629-ap-skill-team-scope.md`（`## 改进`，一条），未改 v0.1.5 已发布正文、未升版本。
+- 状态：blocked → done，integration_status → integrated（源码改动已于 2026-12-01 由 `429a34a95` 本地提交、门禁复验通过）。先前的工程验证（合同 9/9、Skill frontmatter 79 文件、索引 559 Task 0 warning）继续有效；真实模型行为验收、impact/全量/完整根 check 按用户约定另行决定，未据此宣称已完成实机验收。未推送、未发布。

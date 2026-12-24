@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type {
 	RuntimeTurnRetryDecision,
 	RuntimeTurnRetryDecisionInput,
@@ -15,6 +16,7 @@ export class ConfigurableRuntimeTurnRetryPolicy implements RuntimeTurnRetryPolic
 	constructor(private readonly options: ConfigurableRuntimeTurnRetryPolicyOptions) {}
 
 	decide(input: RuntimeTurnRetryDecisionInput): RuntimeTurnRetryDecision {
+		if (input.failure.persistence) return { action: "stop", reason: "persistence-failed" };
 		if (!input.failure.retryable) return { action: "stop", reason: "not-retryable" };
 		const settings = this.options.readSettings();
 		if (!isValidSettings(settings)) return { action: "stop", reason: "invalid-settings" };

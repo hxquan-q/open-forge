@@ -114,6 +114,26 @@ async function persistBrowserScreenshotDefault(
 	return persistImageFileCache(sessionId, images);
 }
 
+export interface BrowserTurnOwner {
+	readonly sessionId: string;
+	readonly turnId: string;
+}
+
+/** 用户手动开启元素点选时持有的工作空间租约 owner。 */
+export const USER_PICKER_OWNER: BrowserTurnOwner = { sessionId: "user", turnId: "picker" };
+
+export type BeginBrowserAgentActionResult =
+	| { readonly ok: true; readonly lease: Disposable }
+	| { readonly ok: false; readonly code: "busy"; readonly owner: BrowserTurnOwner };
+
+function ownerKey(owner: BrowserTurnOwner): string {
+	return `${owner.sessionId}\u0000${owner.turnId}`;
+}
+
+function sameOwner(left: BrowserTurnOwner | null, right: BrowserTurnOwner): boolean {
+	return left !== null && left.sessionId === right.sessionId && left.turnId === right.turnId;
+}
+
 interface WorkspaceSession {
 	workspaceId: string;
 	pageUrl: string;
@@ -127,7 +147,9 @@ interface WorkspaceSession {
 	/** 最近一次 picker-result 的 ref；live-edit 只作用于它，防止改到过期元素。 */
 	lastPickedRef: BrowserElementRef | null;
 	annotationLabels?: DesktopBrowserAnnotationLabels;
-	readonly agentActions: Map<symbol, BrowserTabToolInput["action"]>;
+	/** 该工作空间当前持租约的 turn（或 user:picker）；同一时刻只允许一个 owner。 */
+	agentOwner: BrowserTurnOwner | null;
+	readonly agentActions: Map<symbol, { readonly action: BrowserTabToolInput["action"]; readonly ownerKey: string }>;
 	/** 最近一次 agent browser_tab 动作开始或结束的时间；没有活动过为 null。 */
 	lastAgentActivityAt: number | null;
 }
@@ -135,6 +157,8 @@ interface WorkspaceSession {
 export class InAppBrowserSessionController {
 	private readonly sessions = new Map<string, WorkspaceSession>();
 	private readonly contentsToWorkspace = new Map<number, string>();
+	/** ownerKey → 该 owner 持租约的 workspace 集合，供 turn 结束时按 (sessionId, turnId) 释放。 */
+	private readonly ownerWorkspaces = new Map<string, Set<string>>();
 
 	constructor(
 		private readonly sink: InAppBrowserEventSink,
@@ -163,6 +187,7 @@ export class InAppBrowserSessionController {
 		if (!session || session.webContents?.id !== webContents.id) return;
 		session.webContents = null;
 		session.agentActions.clear();
+		if (sameOwner(session.agentOwner, USER_PICKER_OWNER)) this.releaseOwner(workspaceId, USER_PICKER_OWNER);
 		this.contentsToWorkspace.delete(webContents.id);
 		this.emitSession(session);
 	}
@@ -183,21 +208,77 @@ export class InAppBrowserSessionController {
 	/** 该 workspace 的 agent browser_tab 持有状态与最近活动时间。 */
 	readAgentActivityState(workspaceId: string): { active: boolean; lastAt: number | null } {
 		const session = this.sessions.get(workspaceId);
-		return { active: (session?.agentActions.size ?? 0) > 0, lastAt: session?.lastAgentActivityAt ?? null };
+		if (!session) return { active: false, lastAt: null };
+		return {
+			active: session.agentOwner !== null,
+			lastAt: session.lastAgentActivityAt,
+		};
 	}
 
-	/** Each invocation owns its lease; stale completion cannot erase another action. */
-	beginAgentAction(workspaceId: string, action: BrowserTabToolInput["action"]): Disposable {
+	/**
+	 * 按 workspace 申请 TurnOwner 租约并记账一次动作。
+	 * - 同一 owner 的并发动作都放行（activeCount 反映动作数）；
+	 * - 其它 turn / 用户 picker 持有租约时返回 busy 与原 owner；
+	 * - 动作结束只释放本次动作记账，turn 租约由 endTurn（turn 终态钩子）释放。
+	 */
+	beginAgentAction(
+		workspaceId: string,
+		action: BrowserTabToolInput["action"],
+		owner: BrowserTurnOwner,
+	): BeginBrowserAgentActionResult {
 		const session = this.ensureSession(workspaceId);
+		if (session.agentOwner && !sameOwner(session.agentOwner, owner)) {
+			return { ok: false, code: "busy", owner: { ...session.agentOwner } };
+		}
+		if (!session.agentOwner) this.acquireOwner(workspaceId, session, owner);
+		const key = ownerKey(owner);
 		const token = Symbol(action);
-		session.agentActions.set(token, action);
+		session.agentActions.set(token, { action, ownerKey: key });
 		session.lastAgentActivityAt = Date.now();
 		this.emitSession(session);
-		return toDisposable(() => {
-			if (!session.agentActions.delete(token)) return;
-			session.lastAgentActivityAt = Date.now();
-			this.emitSession(session);
-		});
+		return {
+			ok: true,
+			lease: toDisposable(() => {
+				if (!session.agentActions.delete(token)) return;
+				session.lastAgentActivityAt = Date.now();
+				this.emitSession(session);
+			}),
+		};
+	}
+
+	/** turn 终态（完成/失败/取消）释放该 owner 在任意 workspace 持有的租约与残留动作记账。 */
+	endTurn(owner: BrowserTurnOwner): boolean {
+		const key = ownerKey(owner);
+		const workspaceIds = [...(this.ownerWorkspaces.get(key) ?? [])];
+		let released = false;
+		for (const workspaceId of workspaceIds) {
+			if (this.releaseOwner(workspaceId, owner)) released = true;
+		}
+		return released;
+	}
+
+	private acquireOwner(workspaceId: string, session: WorkspaceSession, owner: BrowserTurnOwner): void {
+		session.agentOwner = { ...owner };
+		const key = ownerKey(owner);
+		const workspaces = this.ownerWorkspaces.get(key) ?? new Set<string>();
+		workspaces.add(workspaceId);
+		this.ownerWorkspaces.set(key, workspaces);
+	}
+
+	private releaseOwner(workspaceId: string, owner: BrowserTurnOwner): boolean {
+		const session = this.sessions.get(workspaceId);
+		if (!session || !sameOwner(session.agentOwner, owner)) return false;
+		const key = ownerKey(owner);
+		session.agentOwner = null;
+		for (const [token, entry] of session.agentActions) {
+			if (entry.ownerKey === key) session.agentActions.delete(token);
+		}
+		session.lastAgentActivityAt = Date.now();
+		const workspaces = this.ownerWorkspaces.get(key);
+		workspaces?.delete(workspaceId);
+		if (workspaces && workspaces.size === 0) this.ownerWorkspaces.delete(key);
+		this.emitSession(session);
+		return true;
 	}
 
 	createElementRef(workspaceId: string): BrowserElementRef | undefined {
@@ -229,12 +310,24 @@ export class InAppBrowserSessionController {
 		annotation?: DesktopBrowserAnnotationLabels,
 	): Promise<boolean> {
 		const session = this.ensureSession(workspaceId);
-		if (annotation?.placeholder && annotation.send) session.annotationLabels = annotation;
-		session.pickerEnabled = enabled;
-		if (enabled) void this.runPicker(session);
-		else await this.stopPicker(session);
-		this.emitSession(session);
-		return session.pickerEnabled;
+		if (enabled) {
+			// picker 与 agent turn 争同一租约：agent 正持有该 workspace 时拒绝开启，不抢租约。
+			if (session.agentOwner && !sameOwner(session.agentOwner, USER_PICKER_OWNER)) {
+				this.emitSession(session);
+				return false;
+			}
+			if (!session.agentOwner) this.acquireOwner(workspaceId, session, USER_PICKER_OWNER);
+			if (annotation?.placeholder && annotation.send) session.annotationLabels = annotation;
+			session.pickerEnabled = true;
+			void this.runPicker(session);
+			this.emitSession(session);
+			return true;
+		}
+		session.pickerEnabled = false;
+		await this.stopPicker(session);
+		if (sameOwner(session.agentOwner, USER_PICKER_OWNER)) this.releaseOwner(workspaceId, USER_PICKER_OWNER);
+		else this.emitSession(session);
+		return false;
 	}
 
 	async cropScreenshot(
@@ -356,6 +449,7 @@ export class InAppBrowserSessionController {
 			pickerWaiter: null,
 			lastPickDevicePixelRatio: undefined,
 			lastPickedRef: null,
+			agentOwner: null,
 			agentActions: new Map(),
 			lastAgentActivityAt: null,
 		};
@@ -546,14 +640,15 @@ export class InAppBrowserSessionController {
 	}
 
 	private toPublic(session: WorkspaceSession): DesktopBrowserTabSession {
-		const action = [...session.agentActions.values()].at(-1);
+		const actions = [...session.agentActions.values()];
+		const action = actions.at(-1)?.action;
 		return {
 			workspaceId: session.workspaceId,
 			pageUrl: session.pageUrl,
 			title: session.title,
 			pageRevision: session.pageRevision,
 			pickerEnabled: session.pickerEnabled,
-			...(action ? { agentActivity: { action, activeCount: session.agentActions.size } } : {}),
+			...(action ? { agentActivity: { action, activeCount: actions.length } } : {}),
 		};
 	}
 }

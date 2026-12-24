@@ -65,8 +65,16 @@ export async function invokeDesktopBrowserTab(
 			throw error;
 		}
 	};
-	const activity = resolvedDeps.controller.beginAgentAction(workspaceId, request.input.action);
-	const finishActivity = (): void => activity.dispose();
+	const activity = resolvedDeps.controller.beginAgentAction(workspaceId, request.input.action, {
+		sessionId: request.sessionId,
+		turnId: request.turnId,
+	});
+	if (!activity.ok) {
+		return browserTabToolError("busy", "another turn is operating the in-app browser in this workspace.", {
+			action: request.input.action,
+		});
+	}
+	const finishActivity = (): void => activity.lease.dispose();
 	signal.addEventListener("abort", finishActivity, { once: true });
 	if (signal.aborted) finishActivity();
 	try {

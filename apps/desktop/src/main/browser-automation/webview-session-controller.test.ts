@@ -45,18 +45,86 @@ describe("InAppBrowserSessionController", () => {
 		vi.setSystemTime(1_000_000);
 		try {
 			const controller = new InAppBrowserSessionController(() => undefined);
+			const owner = { sessionId: "s1", turnId: "t1" };
 			expect(controller.readAgentActivityState("ws-1")).toEqual({ active: false, lastAt: null });
-			const first = controller.beginAgentAction("ws-1", "snapshot");
+			const first = controller.beginAgentAction("ws-1", "snapshot", owner);
+			if (!first.ok) throw new Error("expected first lease");
 			expect(controller.readAgentActivityState("ws-1")).toEqual({ active: true, lastAt: 1_000_000 });
 			vi.setSystemTime(1_001_000);
-			const second = controller.beginAgentAction("ws-1", "click");
-			first.dispose();
+			const second = controller.beginAgentAction("ws-1", "click", owner);
+			if (!second.ok) throw new Error("expected second lease");
+			first.lease.dispose();
 			expect(controller.readAgentActivityState("ws-1")).toEqual({ active: true, lastAt: 1_001_000 });
-			second.dispose();
+			second.lease.dispose();
+			// 动作记账已清空，但 turn 租约仍持有直到 endTurn。
+			expect(controller.getSession("ws-1").agentActivity).toBeUndefined();
+			expect(controller.readAgentActivityState("ws-1")).toEqual({ active: true, lastAt: 1_001_000 });
+			expect(controller.endTurn(owner)).toBe(true);
 			expect(controller.readAgentActivityState("ws-1")).toEqual({ active: false, lastAt: 1_001_000 });
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it("同一 workspace 同一时刻只允许一个 turn owner，非 owner 得到 busy；endTurn 可跨 workspace 释放", () => {
+		const controller = new InAppBrowserSessionController(() => undefined);
+		const t1 = { sessionId: "s1", turnId: "t1" };
+		const t2 = { sessionId: "s1", turnId: "t2" };
+		const first = controller.beginAgentAction("ws-1", "snapshot", t1);
+		expect(first.ok).toBe(true);
+		expect(controller.beginAgentAction("ws-1", "click", t2)).toEqual({ ok: false, code: "busy", owner: t1 });
+		// 另一个 workspace 不受 ws-1 租约影响。
+		const elsewhere = controller.beginAgentAction("ws-2", "snapshot", t2);
+		expect(elsewhere.ok).toBe(true);
+		// 同一 owner 的后续动作共享租约。
+		expect(controller.beginAgentAction("ws-1", "click", t1).ok).toBe(true);
+
+		// turn 终态只释放该 owner 持有的 workspace：t2 释放 ws-2，不影响 ws-1 的 t1 租约。
+		expect(controller.endTurn(t2)).toBe(true);
+		expect(controller.endTurn(t2)).toBe(false);
+		expect(controller.beginAgentAction("ws-1", "snapshot", t2)).toEqual({ ok: false, code: "busy", owner: t1 });
+
+		expect(controller.endTurn(t1)).toBe(true);
+		expect(controller.beginAgentAction("ws-1", "snapshot", t2).ok).toBe(true);
+		expect(controller.beginAgentAction("ws-2", "snapshot", t1).ok).toBe(true);
+	});
+
+	it("用户 picker 与 agent turn 共用 workspace 租约：不会互相抢占，关闭 picker 后释放", async () => {
+		const controller = new InAppBrowserSessionController(() => undefined);
+		controller.attachWebContents("ws-1", fakeContents());
+		const agent = { sessionId: "s1", turnId: "t1" };
+		const lease = controller.beginAgentAction("ws-1", "snapshot", agent);
+		if (!lease.ok) throw new Error("expected lease");
+		// agent turn 持有租约时用户开启 picker 被拒，不产生抢租约状态。
+		expect(await controller.setPicker("ws-1", true)).toBe(false);
+		expect(controller.getSession("ws-1").pickerEnabled).toBe(false);
+		expect(controller.readAgentActivityState("ws-1").active).toBe(true);
+		controller.endTurn(agent);
+
+		expect(await controller.setPicker("ws-1", true)).toBe(true);
+		expect(controller.getSession("ws-1").pickerEnabled).toBe(true);
+		expect(controller.readAgentActivityState("ws-1").active).toBe(true);
+		const busy = controller.beginAgentAction("ws-1", "snapshot", { sessionId: "s2", turnId: "t9" });
+		expect(busy).toEqual({
+			ok: false,
+			code: "busy",
+			owner: { sessionId: "user", turnId: "picker" },
+		});
+
+		// 关闭 picker 释放 user:picker 租约，agent 恢复可操作。
+		expect(await controller.setPicker("ws-1", false)).toBe(false);
+		expect(controller.getSession("ws-1").pickerEnabled).toBe(false);
+		expect(controller.beginAgentAction("ws-1", "snapshot", { sessionId: "s2", turnId: "t9" }).ok).toBe(true);
+	});
+
+	it("picker 开启期间 view 销毁也会释放 user:picker 租约，不把 workspace 留在 busy", async () => {
+		const controller = new InAppBrowserSessionController(() => undefined);
+		const contents = fakeContents();
+		controller.attachWebContents("ws-1", contents);
+		expect(await controller.setPicker("ws-1", true)).toBe(true);
+		controller.detachWebContents(contents);
+		expect(controller.readAgentActivityState("ws-1").active).toBe(false);
+		expect(controller.beginAgentAction("ws-1", "snapshot", { sessionId: "s2", turnId: "t9" }).ok).toBe(true);
 	});
 
 	it("先问会话再建 view：getSession 先登记 workspace，view 创建后 attach 即联通", () => {

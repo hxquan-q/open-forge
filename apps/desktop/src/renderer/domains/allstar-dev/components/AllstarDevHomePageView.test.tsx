@@ -11,6 +11,7 @@
  */
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { CodeProjectConfig } from "@vetta/runtime-desktop";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -18,6 +19,8 @@ import type {
 	AllstarDevCardSession,
 	AllstarDevHomePageModel,
 } from "../hooks/useAllstarDevHomePageModel";
+import projectCatalog from "../../../../shared/i18n/locales/en/project.json";
+import { useAllstarProjectConfig } from "../hooks/useAllstarProjectConfig";
 import { AllstarDevHomePageView } from "./AllstarDevHomePageView";
 
 vi.mock("@shared/components/ui/dropdown-menu", () => ({
@@ -65,18 +68,7 @@ const LABELS: AllstarDevHomePageModel["labels"] = {
 	deleteSession: "delete session",
 	untitledTeamSession: "untitled team session",
 	cardNewSession: "new session",
-	projectConfigTitle: "project configuration",
-	projectConfigDescription: "project config description",
-	projectConfigFieldLabel: "configuration notes",
-	projectConfigTemplate: "template",
-	projectConfigPrivacyWarning: "do not store secrets",
-	projectConfigLoading: "loading config",
-	projectConfigLoadFailed: "load failed",
-	projectConfigSave: "save config",
-	projectConfigSaving: "saving config",
-	projectConfigSaved: "config saved",
-	projectConfigSaveFailed: "save failed",
-	projectConfigCancel: "cancel config",
+	projectConfig: projectCatalog.allstarDev.projectConfig,
 	sessionsDialogDescription: "all dev sessions",
 	sessionsDialogSearchPlaceholder: "search sessions",
 	sessionsDialogNoResults: "no matching sessions",
@@ -103,13 +95,28 @@ function model(overrides: Partial<AllstarDevHomePageModel> = {}): AllstarDevHome
 		projectConfig: {
 			open: false,
 			projectName: "",
-			content: "",
+			config: { version: 1, git: {}, environments: [], servers: [], notes: "" },
+			rowKeys: { environments: [], servers: [] },
 			status: "idle",
+			busy: false,
 			dirty: false,
+			saved: false,
+			pending: false,
+			legacy: false,
+			importPreview: false,
+			exportConfirmation: false,
+			exported: false,
 			openForProject: vi.fn(),
 			close: vi.fn(),
-			changeContent: vi.fn(),
+			change: vi.fn(),
+			addRow: vi.fn(),
+			removeRow: vi.fn(),
 			save: vi.fn(async () => undefined),
+			importFile: vi.fn(async () => undefined),
+			acceptImport: vi.fn(),
+			cancelImport: vi.fn(),
+			exportFile: vi.fn(async () => undefined),
+			cancelExport: vi.fn(),
 		},
 		onConfigureProject: vi.fn(),
 		...overrides,
@@ -361,36 +368,91 @@ describe("AllstarDevHomePageView", () => {
 		expect(onOpenSession).toHaveBeenCalledWith("/proj/a", teamSession);
 	});
 
-	it("项目配置信息面板展示文件编辑器并提交更改", async () => {
+	it("从项目卡片进入，编辑增删、保存重开、导出并导入到另一个项目", async () => {
 		const user = userEvent.setup();
-		const changeContent = vi.fn();
-		const save = vi.fn(async () => undefined);
-		render(
-			<AllstarDevHomePageView
-				model={model({
-					projectConfig: {
-						open: true,
-						projectName: "a",
-						content: "## Git",
-						status: "ready",
-						dirty: true,
-						openForProject: vi.fn(),
-						close: vi.fn(),
-						changeContent,
-						save,
-					},
-				})}
-			/>,
-		);
-
-		expect(screen.getByText("project configuration")).toBeDefined();
-		expect(screen.getByText("do not store secrets")).toBeDefined();
-		const editor = screen.getByRole("textbox", { name: "configuration notes" });
-		expect(editor).toHaveProperty("value", "## Git");
-		fireEvent.change(editor, { target: { value: "## Git\nmain branch" } });
-		expect(changeContent).toHaveBeenLastCalledWith("## Git\nmain branch");
-		await user.click(screen.getByRole("button", { name: "save config" }));
-		expect(save).toHaveBeenCalledTimes(1);
+		const empty: CodeProjectConfig = { version: 1, git: {}, environments: [], servers: [], notes: "" };
+		const configs = new Map<string, CodeProjectConfig>();
+		let exported: CodeProjectConfig | undefined;
+		const api = {
+			readCodeConfig: vi.fn(async (cwd: string) => ({ kind: "ok", value: { config: configs.get(cwd) ?? empty, saved: configs.has(cwd), legacy: false, pending: false } })),
+			writeCodeConfig: vi.fn(async ({ projectCwd, config }: { projectCwd: string; config: CodeProjectConfig }) => {
+				configs.set(projectCwd, config);
+				return { kind: "ok" };
+			}),
+			exportCodeConfig: vi.fn(async (cwd: string) => {
+				exported = configs.get(cwd);
+				return { kind: "ok", value: true };
+			}),
+			importCodeConfig: vi.fn(async () => ({ kind: "ok", value: exported ? { config: exported } : null })),
+		};
+		vi.stubGlobal("vetta", { project: api });
+		function Flow() {
+			const projectConfig = useAllstarProjectConfig();
+			const projectCards = ["a", "b"].map((projectName) => ({ cwd: `/proj/${projectName}`, registered: true, projectName, sessions: [], totalSessions: 0 }));
+			return <AllstarDevHomePageView model={model({ projectCards, projectConfig, onConfigureProject: projectConfig.openForProject })} />;
+		}
+		const labels = LABELS.projectConfig;
+		const button = (name: string) => screen.getByRole("button", { name });
+		const row = (section: string, index = 1) => within(screen.getByRole("group", { name: `${section} · ${index}` }));
+		const gitNotes = () => within(screen.getByRole("region", { name: labels.git })).getByRole("textbox", { name: labels.sectionNotes });
+		const rowNotes = (section: string, index = 1) => row(section, index).getByRole("textbox", { name: labels.sectionNotes });
+		const paste = async (input: HTMLElement, value: string) => {
+			await user.click(input);
+			await user.paste(value);
+		};
+		try {
+			render(<Flow />);
+			const open = async (index: number) => {
+				await user.click(screen.getAllByRole("menuitem", { name: LABELS.configureProject })[index]);
+				return screen.findByRole("textbox", { name: labels.sshUrl });
+			};
+			const git = await open(0);
+			await paste(git, "git@example.invalid:org/repo.git");
+			await paste(gitNotes(), "Git notes\nSecond line");
+			await user.click(button(labels.addEnvironment));
+			const environment = screen.getByRole("group", { name: `${labels.environments} · 1` });
+			await paste(within(environment).getByRole("textbox", { name: labels.url }), "https://test.example.invalid");
+			expect(within(environment).getByLabelText(labels.password)).toHaveProperty("type", "password");
+			await paste(rowNotes(labels.environments), "First environment");
+			await user.click(button(labels.addEnvironment));
+			await paste(rowNotes(labels.environments, 2), "Second environment");
+			await user.click(button(labels.addServer));
+			await paste(screen.getByRole("textbox", { name: labels.host }), "server.example.invalid");
+			await paste(rowNotes(labels.servers), "First server");
+			await user.click(button(labels.addServer));
+			await user.click(row(labels.servers, 2).getByRole("button", { name: labels.removeRow }));
+			await user.click(button(labels.save));
+			await screen.findByText(labels.saved);
+			await user.click(button(labels.cancel));
+			expect(await open(0)).toHaveProperty("value", "git@example.invalid:org/repo.git");
+			expect(screen.getByRole("textbox", { name: labels.host })).toHaveProperty("value", "server.example.invalid");
+			expect(gitNotes()).toHaveProperty("value", "Git notes\nSecond line");
+			expect(rowNotes(labels.environments)).toHaveProperty("value", "First environment");
+			expect(rowNotes(labels.environments, 2)).toHaveProperty("value", "Second environment");
+			expect(rowNotes(labels.servers)).toHaveProperty("value", "First server");
+			expect(row(labels.servers).queryByRole("textbox", { name: /前端资源目录|本机共享文件夹/ })).toBeNull();
+			fireEvent.change(screen.getByRole("textbox", { name: labels.notes }), { target: { value: "unsaved" } });
+			await user.click(button(labels.exportFile));
+			expect(api.exportCodeConfig).not.toHaveBeenCalled();
+			expect(screen.getByText(labels.exportConfirmation)).toBeDefined();
+			await user.click(button(labels.exportSaved));
+			await screen.findByText(labels.exported);
+			expect(exported?.notes).toBe("");
+			await user.click(button(labels.cancel));
+			await open(1);
+			await user.click(button(labels.importFile));
+			await screen.findByText(labels.importPreview);
+			await user.click(button(labels.cancelImport));
+			expect(screen.getByRole("textbox", { name: labels.sshUrl })).toHaveProperty("value", "");
+			await user.click(button(labels.importFile));
+			await user.click(await screen.findByRole("button", { name: labels.acceptImport }));
+			expect(configs.has("/proj/b")).toBe(false);
+			await user.click(button(labels.save));
+			await screen.findByText(labels.saved);
+			expect(configs.get("/proj/b")).toEqual(exported);
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 });
 

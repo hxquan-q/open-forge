@@ -29,6 +29,7 @@ import type {
 	RuntimeContextCompactionState,
 	RuntimeContextSummaryRequest,
 	RuntimeContextSummaryResult,
+	RuntimePromptOptions,
 	RuntimeSessionContextDeliveryMode,
 	RuntimeSessionContextUsage,
 	RuntimeSessionExecutionObservation,
@@ -80,7 +81,11 @@ export class RuntimeHostSessionOperations {
 		}
 	}
 
-	async prompt(sessionId: string, request: PromptRequest): Promise<RuntimeTurnPromptOutcome> {
+	async prompt(
+		sessionId: string,
+		request: PromptRequest,
+		options?: RuntimePromptOptions,
+	): Promise<RuntimeTurnPromptOutcome> {
 		const sessionKey = this.options.directory.resolveSessionKey(sessionId);
 		const handle = this.requireSession(sessionId);
 		await this.applyPendingExecutionMode(handle.lifecycle.sessionId, handle);
@@ -98,7 +103,7 @@ export class RuntimeHostSessionOperations {
 			if (handle.stateReader.readState().isStreaming && !request.streamingBehavior) {
 				throw runtimeError("SESSION_BUSY", "Session is already processing another turn.", true, "runtime");
 			}
-			const outcome = await handle.turnControl.prompt({
+			const prompt = {
 				text: request.text,
 				context: request.context,
 				images: request.images,
@@ -108,7 +113,10 @@ export class RuntimeHostSessionOperations {
 				modelKey: request.modelKey,
 				reasoning: request.reasoning,
 				metadata: request.metadata,
-			});
+			};
+			const outcome = await (options
+				? handle.turnControl.prompt(prompt, options)
+				: handle.turnControl.prompt(prompt));
 			return outcome ?? { status: "completed" };
 		} catch (error) {
 			const message = isSessionError(error) ? error.message : error instanceof Error ? error.message : String(error);
@@ -117,7 +125,7 @@ export class RuntimeHostSessionOperations {
 				return {
 					status: "failed",
 					turnId: error.turnId,
-					error: { ...failure, retryable: false },
+					error: failure,
 				};
 			}
 			this.options.events.broadcastSyntheticEvent(sessionKey, {
@@ -172,7 +180,7 @@ export class RuntimeHostSessionOperations {
 				return {
 					status: "failed",
 					turnId: error.turnId,
-					error: { ...failure, retryable: false },
+					error: failure,
 				};
 			}
 			this.options.events.broadcastSyntheticEvent(sessionKey, {

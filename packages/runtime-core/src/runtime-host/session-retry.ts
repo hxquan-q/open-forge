@@ -66,7 +66,8 @@ export function withRuntimeHostSessionRetry(
 		corePorts: {
 			...assembly.corePorts,
 			turnControl: {
-				prompt: async (request: RuntimeTurnPrompt) => mapPromptOutcome(await run(() => session.prompt(request))),
+				prompt: async (request, promptOptions) =>
+					mapPromptOutcome(await run(() => session.prompt(request, promptOptions))),
 				promptWhenAvailable: async (request: RuntimeTurnPrompt, signal?: AbortSignal) =>
 					mapPromptOutcome(await run(() => session.promptWhenAvailable(request, signal))),
 				continue: async () => {

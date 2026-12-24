@@ -2,7 +2,12 @@
 import type { ThinkingLevel, ToolPhase } from "@vetta/agent-core";
 import type { AssistantMessageEvent, CacheUsageReporting, Message, Model } from "@vetta/ai";
 import type { ContextCompositionReport } from "./context-composition/contracts.js";
-import type { RuntimeFailure, RuntimeFailureDetails, RuntimeFailureOrigin } from "./failure-contract.js";
+import type {
+	RuntimeFailure,
+	RuntimeFailureDetails,
+	RuntimeFailureOrigin,
+	RuntimePersistenceFailure,
+} from "./failure-contract.js";
 import type { RuntimeSessionFactEvent, SessionContextRecord } from "./kernel/contracts.js";
 import type { SessionContextState, SessionContextStateEvent } from "./session-context-state.js";
 import type { SessionExtensionEndpointToken, SessionExtensionObservation } from "./session-extensions/contracts.js";
@@ -508,6 +513,8 @@ export type HistoryEntry =
 			origin?: RuntimeFailureOrigin;
 			/** Safe provider/model diagnostics retained for history replay. */
 			details?: RuntimeFailureDetails;
+			/** Present when durable persistence failed alongside the originating failure. */
+			persistence?: RuntimePersistenceFailure;
 			/** Stable turn correlation when the failure belongs to a persisted turn. */
 			turnId?: string;
 			message: string;

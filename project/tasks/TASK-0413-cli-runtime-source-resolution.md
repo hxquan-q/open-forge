@@ -1,7 +1,7 @@
 ---
 id: TASK-0413
 type: task
-status: verifying
+status: done
 priority: P0
 owner: cli-host/testing
 requirement: REQ-0002
@@ -20,9 +20,9 @@ write_paths: [apps/cli-host/vitest.config.ts, apps/cli-host/test/workspace-resol
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -66,3 +66,8 @@ updated: 2026-10-29
 新增 workspace-resolution.contract.test.ts，通过 Vitest 公开的 createViteServer 加载实际 CLI 配置与真实 Vite SSR resolver，不增加 Vite 直接依赖。旧配置实际失败：期望 packages/runtime-memory/src/index.ts，得到 packages/runtime-memory/dist/index.js，1 例失败；这是有效回归证据。本次最初尝试直接导入未声明的 vite 导致收集失败，该次仅属测试实现错误，不算目标 Bug 的 red。
 
 已补 runtime-memory 源码 alias，生产 exports、依赖安装 action 和 quality workflow 均未修改。新合同 1/1、完整 Runtime 合同 28 文件 138 例、安装制品 14 例通过。独立只读评审 a8448a3bfd62a8b9b 指出解析服务器默认监听固定 WebSocket 端口；已增加 ws:false，仅关闭无关网络副作用，定向复验 1 文件 1 例通过（1.60 秒）。第三次完整批次 CLI 239 项通过、14 既有跳过，quality 700 项及完整 check 通过，整体仍因两个 Desktop 市场超时失败；隔离修复及最终完整候选门禁见 TASK-0412/0414，新 SHA 远端复验待完成。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、impact 与完整 `bun run check` 通过证据已在交付记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明归入未发布 v0.1.6；未改已发布正文、未升版本。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

@@ -1,7 +1,7 @@
 ---
 id: BUG-0101
 type: bug
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop conversation（team 会话渲染）
 requirement:
@@ -13,7 +13,7 @@ related_tasks: [TASK-0241]
 related_issues: []
 related_bugs: [BUG-0085]
 created: 2026-10-13
-updated: 2026-10-13
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -82,3 +82,13 @@ updated: 2026-10-13
 - 实机验证（Debug Profile，用户授权）：修复后同一会话 qwen3.8 流式 31.7s 回合 + 委派回合 4 分钟+（成员状态翻转、超出原崩溃窗口 3 倍），`Maximum update depth` 计数保持 2（均为修复前旧记录），页面完好、输入区未卸载。
 - 检查：`check:quick` 仍红，归因为 21 条**基线外缺声明头的已提交文件**（TASK-0235-0239 批次等他人工作，非本任务引入）；本任务三个文件已带声明头且不在缺失清单。
 - 未运行及原因：完整 `bun run check` 因上述既有红不可判绿，其余 stage（agent-guide/glossary/workflow-skills/task-worktrees/turbo-config）通过。
+
+## 2026-12-14 收尾
+
+用户 2026-12-14 决定收尾：该崩溃（`Maximum update depth exceeded` → 整页变路由错误页）**近期很少遇到**，本次 121003 的 18 段大会话实跑（最长约 1 小时、含高频流式与多轮委派）也未复现。按用户口径关闭本条；**若以后再次遇到，另开新 Bug**，不复活本条。
+
+修复面不变：`TeamMemberRoster` 的 `sameTeamMemberLabelWidths`（≤0.5px 判敛）+ 函数式 setState 等价保引用，测量 effect 依赖改 `measurementKey`（成员 id:名 + 队长角标），切开「每个流事件换新数组 → 重挂 ResizeObserver → 每测必新对象」的循环。工程侧证据仍在：team 套件 155 例（含亚像素收敛、churn 不重排、改名仍重排三例红→绿）与 `TeamChatFailureTerminalLoop.test.tsx` 的整树稳定性契约。
+
+验收边界：本条属高频偶发事件型，无固定操作步骤；本次是「不再复现」的观察结论，不是构造性复现的反证。发布说明沿用既有归属。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

@@ -1,4 +1,5 @@
 import type { Api, AssistantMessage, Message, Model, UserMessage } from "@vetta/ai";
+import { createProviderTestTransport, sseResponse } from "@vetta/ai/testing";
 import { describe, expect, it, vi } from "vitest";
 import type { ContextCompositionReport } from "../../src/context-composition/index.js";
 import type { PromptRequest, SessionEvent } from "../../src/contracts.js";
@@ -22,6 +23,7 @@ import type {
 	CreateConversationInput,
 } from "../../src/kernel/contracts.js";
 import {
+	AgentCoreTurnEngine,
 	ContextCompactionCommitter,
 	type ContextSummaryStrategy,
 	createAgentSession,
@@ -322,6 +324,8 @@ function createBackend(
 	registerContextSummaryStrategy = true,
 	projectConversationDocument = false,
 	contextStrategy: RuntimeSnapshot["contextStrategy"] | undefined = undefined,
+	model = TEST_MODEL,
+	usageTracker?: RuntimeContextUsageTracker,
 ) {
 	let runtimeEventSink: EventSink | undefined;
 	return {
@@ -331,10 +335,11 @@ function createBackend(
 					runtimeEventSink = eventSink;
 					let turnIndex = 0;
 					const repository = new InMemoryConversationRepository();
-					const details = runtimeAssemblyDetails(options.id);
+					const details = runtimeAssemblyDetails(options.id, model);
 					const snapshotProvider = new StaticRuntimeSnapshotProvider(
 						{
 							...snapshot(projectConversationDocument, contextStrategy),
+							...(usageTracker ? { contextCompositionPublisher: usageTracker, observers: [usageTracker] } : {}),
 							...(registerManualCompactionStrategy ? { manualCompactionStrategy: contextRuntime } : {}),
 							...(registerContextSummaryStrategy && isCombinedContextRuntime(contextRuntime)
 								? { contextSummaryStrategy: contextRuntime }
@@ -401,6 +406,108 @@ function createBackend(
 }
 
 describe("KernelRuntimeSessionBackend", () => {
+	it.each([
+		{ includeUsage: true, wireUsage: undefined, reportedInput: null, finalTokens: 200 },
+		{ includeUsage: false, wireUsage: undefined, reportedInput: null, finalTokens: 200 },
+		{
+			includeUsage: true,
+			wireUsage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+			reportedInput: 0,
+			finalTokens: 0,
+		},
+		{
+			includeUsage: true,
+			wireUsage: {
+				prompt_tokens: 40,
+				completion_tokens: 10,
+				total_tokens: 50,
+				prompt_tokens_details: { cached_tokens: 25 },
+			},
+			reportedInput: 40,
+			finalTokens: 50,
+		},
+	])(
+		"handles compatible SSE usage ($wireUsage, include_usage: $includeUsage)",
+		async ({ includeUsage, wireUsage, reportedInput, finalTokens }) => {
+			const model: Model<"openai-completions"> = {
+				...TEST_MODEL,
+				api: "openai-completions",
+				compat: { supportsUsageInStreaming: includeUsage },
+			};
+			const transport = createProviderTestTransport([
+				sseResponse([
+					{
+						data: {
+							choices: [{ index: 0, delta: { role: "assistant", content: "answer" }, finish_reason: null }],
+						},
+					},
+					{ data: { choices: [{ index: 0, delta: {}, finish_reason: "stop" }] } },
+					...(wireUsage ? [{ data: { choices: [], usage: wireUsage } }] : []),
+					{ data: "[DONE]" },
+				]),
+			]);
+			const tracker = new RuntimeContextUsageTracker({
+				estimateDocumentTokens: (document) => selectConversationDocumentModelMessages(document).length * 100,
+			});
+			const { backend } = createBackend(
+				new AgentCoreTurnEngine({ streamOptions: { fetch: transport.fetch } }),
+				undefined,
+				undefined,
+				undefined,
+				{
+					documentParticipants: [tracker],
+					stateSource: {
+						read: () => {
+							const usage = tracker.readUsage(model.contextWindow);
+							return {
+								contextTokens: usage.tokens,
+								contextPercent: usage.percent,
+								contextWindow: usage.contextWindow,
+								contextComposition: usage.composition,
+								activeToolNames: [],
+							};
+						},
+					},
+				},
+				false,
+				false,
+				true,
+				undefined,
+				model,
+				tracker,
+			);
+			const session = await backend.create({ id: "missing-usage" });
+			const events: SessionEvent[] = [];
+			session.subscribe((event) => events.push(event));
+			await expect(session.prompt({ text: "Tell me something about context estimation." })).resolves.toMatchObject({
+				status: "completed",
+			});
+			expect(transport.requests).toHaveLength(1);
+			expect(transport.requests[0]?.body?.includes('"include_usage":true')).toBe(includeUsage);
+			const done = events.find((event) => event.type === "done");
+			expect(done).toMatchObject({ reason: "stop", message: { content: [{ type: "text", text: "answer" }] } });
+			const usageEvent = events.find((event) => event.type === "usage.update");
+			const cached = wireUsage?.prompt_tokens_details?.cached_tokens ?? 0;
+			expect(usageEvent).toMatchObject({
+				input: (wireUsage?.prompt_tokens ?? 0) - cached,
+				output: wireUsage?.completion_tokens ?? 0,
+				cacheRead: cached,
+				cacheWrite: 0,
+				costTotal: 0,
+				contextComposition: { phase: "completed", providerReportedInputTokens: reportedInput },
+			});
+			if (!wireUsage) {
+				expect(usageEvent?.contextTokens).toBe(200);
+				const statesAfterReply = events
+					.slice(events.indexOf(done!))
+					.filter((event) => event.type === "session.context.state");
+				expect(statesAfterReply.length).toBeGreaterThan(0);
+				for (const event of statesAfterReply) expect(event.state.usage.tokens).toBe(200);
+			}
+			expect(tracker.readUsage(model.contextWindow).tokens).toBe(finalTokens);
+		},
+	);
+
 	it("exposes context composition through state and usage events", async () => {
 		const composition: ContextCompositionReport = {
 			version: 1,
@@ -1387,15 +1494,15 @@ function snapshot(
 	};
 }
 
-function runtimeAssemblyDetails(sessionId: string) {
+function runtimeAssemblyDetails(sessionId: string, initialModel = TEST_MODEL) {
 	const catalog = {
 		refresh: vi.fn(),
-		listAvailable: () => [TEST_MODEL, ALTERNATE_MODEL],
+		listAvailable: () => [initialModel, ALTERNATE_MODEL],
 		find: (provider: string, modelId: string) =>
-			[TEST_MODEL, ALTERNATE_MODEL].find((model) => model.provider === provider && model.id === modelId),
+			[initialModel, ALTERNATE_MODEL].find((model) => model.provider === provider && model.id === modelId),
 	};
 	const modelRuntime = new RuntimeModel({
-		initialModel: TEST_MODEL,
+		initialModel,
 		initialThinkingLevel: "off",
 		catalog,
 		credentials: {

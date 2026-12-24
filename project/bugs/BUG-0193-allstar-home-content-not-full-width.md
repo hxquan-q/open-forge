@@ -1,7 +1,7 @@
 ---
 id: BUG-0193
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement: REQ-0030
@@ -11,7 +11,7 @@ related_plan: []
 related_tasks: [TASK-0490]
 related_issues: []
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -66,3 +66,16 @@ updated: 2026-11-19
 - 既有行为测试回归：`AllstarDevHomePageView.test.tsx`、`useAllstarDevHomePageModel.test.tsx`。
 - 未运行及原因：真实浏览器红→绿（CDP 附着 dev 实例）需用户当次授权，未执行；结果待人工验收填入。
 - 剩余风险：无自动化布局不变量锁定；若未来有人把 `w-full` 换成只影响交叉轴的写法，只有 E2E/人工能拦截。
+
+## 2026-12-14 收尾
+
+用户提供 dev 实例 `/allstar` 截图（PNG 1920×1140 物理像素，125% 缩放 → 逻辑视口 1536×912；已登记 36 个项目），按像素量测逐条核对期望行为：
+
+- **页面根宽度等于内容区宽度**：网格右缘 x=1855（物理），其后仅 `px-8`（40 物理px = 32 逻辑px×1.25）与竖向滚动条滑块（x≈1856 取到 `#D6D8DB`），无右侧大片空白。修前同一位置是「3 列止于中线、右侧约 400px 空白」。
+- **网格按可用宽度自动决定列数**：4 列，列边界 373–711 / 754–1093 / 1136–1474 / 1517–1855，列宽 339 物理px = 271 逻辑px（≥ `16.25rem`=260px 最小轨宽），列间距 40 物理px = 32 逻辑px（`gap-x-8`）。可用宽 1206 逻辑px 下 `floor((1206+32)/(260+32))=4`，与 `auto-fill` 的算法结果一致——列数是内容区驱动的，不是被页头 max-content 锁死的 3 列。
+- **页头右簇贴内容区右缘**：`打开已有项目` / `新建开发会话` 胶囊最右非背景像素 x=1869，与内容区右缘对齐（余量为胶囊圆角像素）。
+- 代码侧复核：`AllstarDevHomePageView.tsx:40` 为 `flex h-full w-full min-w-0 flex-col gap-5 px-8 pb-8 pt-6`，`loading` 分支（:28）同样带 `w-full`。
+
+结论：期望行为在真实浏览器中成立，状态 `verifying → done`。剩余风险不变（jsdom 无布局引擎、不锁 class 名），后续 `/allstar` E2E 建议断言「页面根 `offsetWidth` == 内容区宽度」。
+
+本次无代码改动，测试证据沿用交付记录（定向 22/22）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

@@ -200,6 +200,10 @@ export {
 	sanitizePromptCacheLayout,
 } from "./prompt-cache-layout.js";
 export {
+	RUNTIME_PROVIDER_FAILURE_OBSERVATION,
+	type RuntimeProviderFailureObservation,
+} from "./provider-failure-observation.js";
+export {
 	type RuntimeCapabilityBindingDefinition,
 	type RuntimeCapabilityCompiler,
 	RuntimeCapabilityComposition,

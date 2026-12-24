@@ -1,5 +1,5 @@
 {
-  "protocol": 1,
+  "protocol": 4,
   "platform": "win32-x64",
   "pythonVersion": "3.12.10",
   "requiredFiles": [
@@ -12,6 +12,7 @@
     "runtime/vcruntime140_1.dll",
     "runtime/LICENSE.txt",
     "runtime/Lib/site-packages/uiautomation/__init__.py",
+    "runtime/Lib/site-packages/uiautomation/uiautomation.py",
     "runtime/Lib/site-packages/uiautomation/bin/UIAutomationClient_VC140_X64.dll",
     "runtime/Lib/site-packages/uiautomation-2.0.29.dist-info/LICENSE",
     "runtime/Lib/site-packages/comtypes/__init__.py",
@@ -21,6 +22,7 @@
     "runtime/Lib/site-packages/pillow-12.0.0.dist-info/licenses/LICENSE",
     "worker/server.py",
     "worker/executor.py",
+    "worker/uia_snapshot.py",
     "worker/windows.py",
     "worker/vendor/winhands/__init__.py",
     "worker/vendor/winhands/uia.py",

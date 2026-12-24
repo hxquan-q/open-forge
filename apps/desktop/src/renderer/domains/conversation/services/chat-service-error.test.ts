@@ -1,9 +1,9 @@
 // Modified by The Open Forge contributors.
 import { createConversationUserMessage, resolveConversationAgentText } from "@shared/conversation";
 import type { ChatTimelineItem, ErrorBlock } from "@shared/store/atoms";
-import type { AssistantMessage } from "@vetta/ai";
+import type { AIResponseValidationDetails, AssistantMessage } from "@vetta/ai";
 import { describe, expect, it } from "vitest";
-import { appendError, fullHistoryToChat, historyToChat } from "./chat-service";
+import { appendError, fullHistoryToChat, historyToChat, toChatErrorDetails } from "./chat-service";
 import { reconcileHistoryWithLiveTerminalErrors } from "./terminal-error-reconciliation";
 
 /** 会话文件里一条失败的 assistant message。 */
@@ -244,6 +244,172 @@ describe("fullHistoryToChat error entries", () => {
 			}),
 		]);
 		expect(errors[0]).not.toHaveProperty("repeated");
+	});
+});
+
+describe("provider failure diagnostics projection", () => {
+	const issue: AIResponseValidationDetails = {
+		payloadType: "response.output_text.delta",
+		stage: "wire_shape",
+		transport: "sse",
+		eventType: "response.output_text.delta",
+		eventSequence: 3,
+		errors: [{ path: "/delta", message: "Expected string", expected: "string", actual: "object" }],
+	};
+	const persistence = {
+		code: "conversation_invalid_event",
+		stage: "validate_event",
+		path: "/message/role",
+		message: "Missing message role",
+	};
+
+	it("maps responseValidation and persistence from live and nested error payloads", () => {
+		expect(
+			toChatErrorDetails({
+				code: "AI_RESPONSE_VALIDATION_FAILED",
+				origin: "provider",
+				retryable: false,
+				details: { provider: "test", modelId: "test-model", responseValidation: issue },
+				persistence,
+			}),
+		).toEqual({
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			origin: "provider",
+			retryable: false,
+			provider: "test",
+			modelId: "test-model",
+			responseValidation: issue,
+			persistence,
+		});
+		expect(
+			toChatErrorDetails({
+				code: "AI_RESPONSE_VALIDATION_FAILED",
+				details: { responseValidation: issue },
+			}),
+		).toMatchObject({ responseValidation: issue });
+	});
+
+	it("drops responseValidation with raw fields and invalid persistence payloads", () => {
+		const mapped = toChatErrorDetails({
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			details: {
+				responseValidation: {
+					...issue,
+					errors: [{ ...issue.errors[0], received: "raw-value" }],
+				},
+			},
+			persistence: { code: "x", stage: "validate_event", extra: "raw-value" },
+		});
+
+		expect(mapped).toEqual({
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			persistence: { code: "x", stage: "validate_event" },
+		});
+		expect(JSON.stringify(mapped)).not.toContain("raw-value");
+	});
+
+	it("merges live diagnostics into the same turn error block without duplicating it", () => {
+		const once = appendError([], "response validation failed", undefined, "turn-1", {
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			origin: "provider",
+			retryable: false,
+			responseValidation: issue,
+		});
+		const twice = appendError(once, "response validation failed", undefined, "turn-1", {
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			origin: "provider",
+			retryable: false,
+			responseValidation: issue,
+			persistence,
+		});
+
+		const errors = errorBlocksOf(twice);
+		expect(errors).toHaveLength(1);
+		expect(errors[0].details).toEqual({
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			origin: "provider",
+			retryable: false,
+			responseValidation: issue,
+			persistence,
+		});
+	});
+
+	it("keeps diagnostics on durable history error entries and dedupes assistant errors", () => {
+		const messages = fullHistoryToChat([
+			{ type: "message", message: { role: "user", content: "hello", timestamp: 1 } },
+			{
+				type: "message",
+				message: durableAssistant({
+					stopReason: "error",
+					errorMessage: "response validation failed",
+					failure: {
+						code: "AI_RESPONSE_VALIDATION_FAILED",
+						message: "response validation failed",
+						retryable: false,
+						provider: "test",
+						modelId: "test-model",
+						responseValidation: issue,
+					},
+				}),
+			},
+			{
+				type: "error",
+				entryId: "error-1",
+				turnId: "turn-1",
+				code: "AI_RESPONSE_VALIDATION_FAILED",
+				origin: "provider",
+				retryable: false,
+				details: { provider: "test", modelId: "test-model", responseValidation: issue },
+				persistence,
+				message: "response validation failed",
+				timestamp: "2026-08-13T00:00:00.000Z",
+			},
+		]);
+
+		const errors = errorBlocksOf(messages);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toMatchObject({
+			turnId: "turn-1",
+			details: {
+				code: "AI_RESPONSE_VALIDATION_FAILED",
+				origin: "provider",
+				retryable: false,
+				provider: "test",
+				modelId: "test-model",
+				responseValidation: issue,
+				persistence,
+			},
+		});
+	});
+
+	it("merges diagnostics when reconciling a stale history snapshot with a live error", () => {
+		const live = appendError(
+			[createConversationUserMessage({ id: "user-live", text: "hello" })],
+			"response validation failed",
+			undefined,
+			"turn-1",
+			{
+				code: "AI_RESPONSE_VALIDATION_FAILED",
+				origin: "provider",
+				retryable: false,
+				responseValidation: issue,
+				persistence,
+			},
+		);
+		const staleHistory = fullHistoryToChat([
+			{ type: "message", entryId: "user-1", message: { role: "user", content: "hello", timestamp: 1 } },
+		]);
+
+		const reconciled = reconcileHistoryWithLiveTerminalErrors(staleHistory, live);
+
+		expect(errorBlocksOf(reconciled)).toHaveLength(1);
+		expect(errorBlocksOf(reconciled)[0].details).toMatchObject({
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			origin: "provider",
+			retryable: false,
+			responseValidation: issue,
+			persistence,
+		});
 	});
 });
 

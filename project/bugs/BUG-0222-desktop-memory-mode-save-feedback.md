@@ -1,7 +1,7 @@
 ---
 id: BUG-0222
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement:
@@ -12,7 +12,7 @@ related_plan: []
 related_tasks: [TASK-0592]
 related_issues: []
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -64,3 +64,8 @@ Fresh `verify:ui` 点击 `Automatic (model required)` 后，Playwright 采集到
 - 测试：`MemoryPage.test.tsx` 8/8 通过；`bun run test:impact -- <4 files>` desktop direct 8/8、related 86/86；`check:quick`、`check-project-indexes`、`bun run check` 均通过。
 - Fresh `verify:ui`：`/#/memory` 点击 `Automatic (model required)` 后显示 `Automatic mode requires an extraction model`，`errors: []`；随后 `Explicit only`/`Off` 点击成功，最终 `Off` pressed。
 - 未运行及原因：无。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试、impact、完整 `bun run check` 及 Fresh `verify:ui` 复验通过证据已在修复记录中齐备，据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

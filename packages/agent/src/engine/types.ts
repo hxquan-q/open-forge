@@ -2,6 +2,7 @@
 import type { Static, TSchema } from "@sinclair/typebox";
 import type {
 	AIErrorDetails,
+	AIProviderFailureDiagnostics,
 	AssistantMessage,
 	ImageContent,
 	LanguageModelStreamEvent,
@@ -37,18 +38,7 @@ export interface AgentRunFailure {
 	readonly message: string;
 	readonly retryable?: boolean;
 	readonly origin?: "provider";
-	readonly details?: {
-		readonly statusCode?: number;
-		readonly provider?: string;
-		readonly modelId?: string;
-		readonly requestId?: string;
-		readonly providerCode?: string;
-		readonly phase?: "resolve" | "request" | "response" | "stream" | "decode";
-		readonly url?: string;
-		readonly responseHeaders?: Readonly<Record<string, string>>;
-		readonly responseBodyPreview?: string;
-		readonly retryAfterMs?: number;
-	};
+	readonly details?: AIProviderFailureDiagnostics;
 }
 
 export interface AgentRunResult {

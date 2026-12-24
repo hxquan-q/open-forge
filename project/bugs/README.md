@@ -16,41 +16,44 @@
 
 | ID | 标题 | 状态 | 优先级 | 关联计划 |
 |---|---|---|---|---|
-| `BUG-0228` | 插件团队主控拿不到插件内文档：提示词里的相对链接无解析基准，只能全盘搜索；装配期已改写为绝对路径并附资源根，待实机验收 | verifying | P1 | — |
-| `BUG-0227` | `doc_to_pdf` Windows 假成功：仅看进程退出码不校验产物落盘；测试红转绿后待实机验收 | verifying | P1 | — |
-| `BUG-0226` | demo 未集成即出替换卡；已补授权暂停与合并后构建前置，21/21，待模型验收 | verifying | P1 | PLAN-0033 |
+| `BUG-0231` | [Provider 失败被会话写入错误掩盖](BUG-0231-provider-failure-persistence.md) | verifying | P1 | — |
+| `BUG-0230` | Windows 电脑操作桌面图标名称被误过滤为 `[unnamed]`；已修，定向测试通过，待用户验收 | verifying | P2 | PLAN-0031 |
+| `BUG-0229` | 兼容流不返回 usage 时上下文归零或低估 | verifying | P2 | — |
+| `BUG-0228` | 插件团队主控拿不到插件内文档：提示词里的相对链接无解析基准，只能全盘搜索；装配期已改写为绝对路径并附资源根；121003 实跑中主控按绝对路径直接 Read，无全盘搜索，验收通过 | done | P1 | — |
+| `BUG-0227` | `doc_to_pdf` Windows 假成功：仅看进程退出码不校验产物落盘；测试红转绿；用户 2026-12-14 实跑验收通过 | done | P1 | — |
+| `BUG-0226` | demo 未集成即出替换卡；已补授权暂停与合并后构建前置，21/21；121003 的 CT 轮按「提交 → 合入 dev → 从合并候选构建 → 覆盖共享目录 → 菜单 553」顺序交付，旧形态未再出现，验收通过（未授权分支未构造） | done | P1 | PLAN-0033 |
 | `BUG-0225` | 完成通知双向回声循环已加任务级责任边界；服务旧红新绿、243 项定向通过，完整 check 仅存量豁免/发布记录阻断，待实机验收 | verifying | P1 | — |
 | `BUG-0224` | 已启用的自主控制器适配器配置绑定特定开发机路径；用户要求先记录、暂不修改 | investigating | P2 | PLAN-0019 |
 | `BUG-0223` | 仓库文档与云效初始化脚本引用开发机路径；完整 Code 审计报告与复核材料已入仓，待用户验收；控制器配置另见 BUG-0224 | verifying | P2 | REQ-0031 |
-| `BUG-0222` | Desktop 记忆模式保存失败无反馈且 automatic 缺抽取模型不可用 | verifying | P2 | — |
-| `BUG-0221` | Desktop 记忆页首次加载并发打开 SQLite 触发 database is locked | verifying | P2 | — |
-| `BUG-0219` | Desktop 创建智能体空简介被误报配置缺失 | verifying | P2 | — |
-| `BUG-0213` | vetta-ui-design macOS 临时目录测试受 /var 符号链接误红 | verifying | P2 | — |
-| `BUG-0215` | SSH deadline 测试把同步 wall-clock 递进当成确定性相等 | verifying | P2 | — |
-| `BUG-0216` | 自主发布 harness 测试泄漏宿主机 Git URL rewrite 配置 | verifying | P2 | — |
+| `BUG-0222` | Desktop 记忆模式保存失败无反馈且 automatic 缺抽取模型不可用 | done | P2 | — |
+| `BUG-0221` | Desktop 记忆页首次加载并发打开 SQLite 触发 database is locked | done | P2 | — |
+| `BUG-0219` | Desktop 创建智能体空简介被误报配置缺失 | done | P2 | — |
+| `BUG-0213` | vetta-ui-design macOS 临时目录测试受 /var 符号链接误红 | done | P2 | — |
+| `BUG-0215` | SSH deadline 测试把同步 wall-clock 递进当成确定性相等 | done | P2 | — |
+| `BUG-0216` | 自主发布 harness 测试泄漏宿主机 Git URL rewrite 配置 | done | P2 | — |
 | `BUG-0217` | 打包 Desktop Host 端口与空会话目录失败 | verifying | P0 | — |
 | `BUG-0218` | Desktop 启动时空配置也触发 safeStorage 钥匙串阻塞 | verifying | P0 | — |
-| `BUG-0220` | Desktop 记忆模式控件因根节点零宽不可点击 | verifying | P1 | — |
-| `BUG-0214` | 项目侧栏入口“新建项目”文案误导 | verifying | P3 | — |
+| `BUG-0220` | Desktop 记忆模式控件因根节点零宽不可点击 | done | P1 | — |
+| `BUG-0214` | 项目侧栏入口“新建项目”文案误导 | done | P3 | — |
 | `BUG-0200` | 批量队列状态面板硬编码中文且统计重复扫描任务列表 | verifying | P2 | — |
-| `BUG-0208` | 高负载事件循环下命令退出输出 flush 仍可能未完成 | verifying | P1 | — |
+| `BUG-0208` | 高负载事件循环下命令退出输出 flush 仍可能未完成 | done | P1 | — |
 | `BUG-0212` | Release 沙盒警告受过期豁免变量误导 | verifying | P1 | — |
 | `BUG-0211` | Desktop release 默认矩阵固定包含 Linux，违背当前只发布 Windows/macOS 的范围 | verifying | P1 | — |
-| `BUG-0210` | Windows affected tests 被统一 45 分钟 job timeout 误杀，完整桌面影响面无法完成 | verifying | P1 | — |
-| `BUG-0209` | 会话历史回填测试依赖脆弱的微任务与计时器顺序，CI 高负载下偶发读不到 canonical 用户消息 | verifying | P2 | — |
+| `BUG-0210` | Windows affected tests 被统一 45 分钟 job timeout 误杀，完整桌面影响面无法完成 | done | P1 | — |
+| `BUG-0209` | 会话历史回填测试依赖脆弱的微任务与计时器顺序，CI 高负载下偶发读不到 canonical 用户消息 | done | P2 | — |
 | `BUG-0205` | McpAppSurface 沙盒 ready 测试存在 effect 挂载竞态，Linux CI 偶发断言 postMessage 未调用 | verifying | P2 | — |
 | `BUG-0203` | 本地观测 trace append 热路径每条重复扫描与排序 | verifying | P2 | — |
 | `BUG-0201` | Bash 终端卡片后台任务与执行状态硬编码中文 | verifying | P2 | — |
-| `BUG-0207` | 命令退出 flush 宽限期在高负载 CI 下过短，仍可能丢输出 | verifying | P1 | — |
-| `BUG-0206` | macOS CI 远程命令测试受默认 5 秒超时误伤 | verifying | P2 | — |
+| `BUG-0207` | 命令退出 flush 宽限期在高负载 CI 下过短，仍可能丢输出 | done | P1 | — |
+| `BUG-0206` | macOS CI 远程命令测试受默认 5 秒超时误伤 | done | P2 | — |
 | `BUG-0204` | Linux CI 命令工具退出瞬间输出丢失：`exit` 后仅等单 event-loop turn，stdio 数据未消费即 settle | verifying | P1 | — |
 | `BUG-0202` | macOS 上 installed-package-root 用例因 /var 符号链接误红 | verifying | P3 | — |
 | `BUG-0198` | 失败的定时任务仍记成成功、列表与历史误显绿色：执行器只看 `agent_end` 生命周期，忽略 runtime `error(turnId)`；上游 c83d5c220 等价行为缺失 | fixing | P2 | PLAN-0032 |
 | `BUG-0196` | 版块「从版块移除」成功后卡片不消失（会话池仍聚合建卡），再点即静默 `Project not found`；菜单未按 `registered` 收口、移除非幂等 | in_progress | P2 | REQ-0030 |
 | `BUG-0195` | 团队会话协调文件缺失后重命名必失败并抛 `No RuntimeHost session backend owns`：列表不校验文件、重命名无降级（删除已有）；文件消失成因待调查 | in_progress | P1 | REQ-0030 |
-| `BUG-0194` | 版块会话行尾「···」点了直接打开会话而非展开菜单（占位图标冒泡到整行打开回调）；已抽 `AllstarSessionRow` 接三项菜单，待实机走查 | verifying | P2 | REQ-0030 |
-| `BUG-0193` | Allstar 版块首页只占内容区约一半宽度、右侧大片空白（页面根缺 `w-full`，宽度被页头文案 max-content 锁死）；已补宽度声明，待实机走查 | verifying | P2 | REQ-0030 |
-| `BUG-0192` | code 会话热追踪跟随 AI 工作区文件时右栏预览报「无法读取此文件」；会话解析注册工作区授权根，红 2→绿 23/23，待实机验收 | verifying | P1 | REQ-0031 |
+| `BUG-0194` | 版块会话行尾「···」点了直接打开会话而非展开菜单（占位图标冒泡到整行打开回调）；已抽 `AllstarSessionRow` 接三项菜单，用户 2026-12-14 真机确认菜单展开不导航、「打开会话数据目录」落到会话 JSONL，验收通过 | done | P2 | REQ-0030 |
+| `BUG-0193` | Allstar 版块首页只占内容区约一半宽度、右侧大片空白（页面根缺 `w-full`，宽度被页头文案 max-content 锁死）；已补宽度声明，用户 2026-12-14 截图实测网格铺满内容区、页头右簇贴右缘，验收通过 | done | P2 | REQ-0030 |
+| `BUG-0192` | code 会话热追踪跟随 AI 工作区文件时右栏预览报「无法读取此文件」；会话解析注册工作区授权根，红 2→绿 23/23；用户 2026-12-14 实机验收通过 | done | P1 | REQ-0031 |
 | `BUG-0191` | 普通会话删除失败无反馈且标记/导航先于删除结果；TASK-0489 已实施修复（编排收口、清理移后、完成时判定），红 12→绿 27/27 + check 全绿，待独立复查与实机验收 | fixing | P1 | — |
 | `BUG-0190` | read/write拒绝返回结构化policy_denied；红4→绿75/75，独立审查无阻断，完整门禁既有阻断，候选待验 | verifying | P1 | — |
 | `BUG-0189` | Provider逐事件abort/timer配对释放，红35≠1→绿83/83、独立审查无阻断；完整门禁既有阻断，候选待验 | verifying | P1 | — |
@@ -59,22 +62,22 @@
 | `BUG-0184` | 电脑操作观察截图与动作输入画面不一致；已改为观察时捕获排除 Vetta（旧系统回退截图隐藏），红 5→绿，computer-use 44/44，待实机复验 | verifying | P1 | PLAN-0031 |
 | `BUG-0183` | 开发态电脑操作后端资源路径错误；已改为 cwd 定位、打包路径不变，回归 2/2 + 相关测试 31/31，待 dev 实机复验 | verifying | P1 | PLAN-0031 |
 | `BUG-0182` | 已有会话增量模式漏收及旧列表回填回滚；两轮红3→绿9/9，相关流程27/27 | verifying | P2 | PLAN-0027 |
-| `BUG-0181` | runtime-node 远端 POSIX 路径测试使用 Windows-safe TEMP 夹具；3 个 Windows `/tmp` 失败修复，7/7 | verifying | P2 | — |
-| `BUG-0180` | plugin-vite React sharing 测试误选 Federation bootstrap chunk；已修选择器，plugin-vite 46/46 | verifying | P2 | — |
+| `BUG-0181` | runtime-node 远端 POSIX 路径测试使用 Windows-safe TEMP 夹具；3 个 Windows `/tmp` 失败修复，7/7 | done | P2 | — |
+| `BUG-0180` | plugin-vite React sharing 测试误选 Federation bootstrap chunk；已修选择器，plugin-vite 46/46 | done | P2 | — |
 | `BUG-0179` | Windows TEMP 8.3 短路径使 Agent Git 根校验误拒绝真实仓库；已修，默认 TEMP Git/integration 28/28 | verifying | P2 | — |
 | `BUG-0178` | 新文件面板挂载时回放同 cwd 的旧 AI 编辑目标；已修，红 1→绿，direct 7/7 + related 118/118 | verifying | P2 | PLAN-0028 |
 | `BUG-0177` | Team 首发失败后自动重发风暴；已修（失败不重武装），红 1427→1 次，团队 42/42 | verifying | P1 | PLAN-0028 |
 | `BUG-0176` | Team 会话工作区校验不含开发册项目；已修（名单合并开发册），HEAD 实证红→绿 | verifying | P1 | PLAN-0028 |
 | `BUG-0174` | 交互式新建会话缺档位回传，热追踪门控误拦（终端空白）；已修透传，红 1→绿，待实机 | verifying | P1 | PLAN-0028 |
-| `BUG-0175` | 首条消息后右栏宽度被文件页签卸载清理回拉到默认；已修语义拆分，红 1→绿 2/2，待实机 | verifying | P1 | PLAN-0028 |
+| `BUG-0175` | 首条消息后右栏宽度被文件页签卸载清理回拉到默认；已修语义拆分，红 1→绿 2/2；用户 2026-12-14 实机验收通过 | done | P1 | PLAN-0028 |
 | `BUG-0173` | 文件面板消费其他项目遗留的编辑目标；已修（目标携带来源 cwd 过滤），红 2→绿 23/23 | verifying | P2 | PLAN-0028 |
 | `BUG-0172` | 新建 code 会话不恢复四页签默认与固定顺序；已修（初始化清偏好），红 2→绿 9/9 | verifying | P2 | PLAN-0028 |
 | `BUG-0171` | 新建 code 会话布局初始化身份与次数错误；已修（意图驱动），红 7→绿+相邻 39/39，待实机走查 | verifying | P1 | PLAN-0028 |
 | `BUG-0170` | 切走会话后 shell 命令永久显示「执行中」；已修（end 结算提升闸门前），红 1→绿 13/13+40/40 | verifying | P2 | PLAN-0028 |
-| `BUG-0169` | coding 会话即时增量行短暂落入普通侧栏；已修（档位端到端透传），红 3→绿 17+12 | verifying | P2 | PLAN-0028 |
+| `BUG-0169` | coding 会话即时增量行短暂落入普通侧栏；已修（档位端到端透传），红 3→绿 17+12；用户 2026-12-14 实机验收通过 | done | P2 | PLAN-0028 |
 | `BUG-0168` | 同一 AI 文件再次编辑不跟回内嵌预览；已修双条件去重，红 1→绿 8/8 | verifying | P2 | PLAN-0028 |
 | `BUG-0167` | 只登记在开发册的项目历史补拉与新建候选未闭环；已改为册为事实源，红 3→绿，待实机走查 | verifying | P1 | PLAN-0028 |
-| `BUG-0166` | 终端输出摘要 2048 字符截断不约束保留内存（SlicedString 钉母串，探针 48MiB/4.91MiB）；已修复，探针 0.01/0.22 MiB | verifying | P2 | PLAN-0028 |
+| `BUG-0166` | 终端输出摘要 2048 字符截断不约束保留内存（SlicedString 钉母串，探针 48MiB/4.91MiB）；已修复，探针 0.01/0.22 MiB | done | P2 | PLAN-0028 |
 | `BUG-0165` | Git 页签分支名解析两处稳定错误（跟踪串整段当分支名、detached 短 SHA 兜底不可达）；已修复，红 3→绿 5/5，待批次收尾验证 | verifying | P2 | PLAN-0028 |
 | `BUG-0162` | 后台终态合并刷新与新会话即时刷新叠成两次列表请求 | verifying | P1 | TASK-0419 |
 | `BUG-0161` | 控制器测试超时后异步进程仍运行且提前删除夹具 | verifying | P1 | TASK-0416 |
@@ -82,7 +85,7 @@
 | `BUG-0159` | 市场流程测试遗漏安装前 manifest 网络替身 | verifying | P1 | TASK-0414 |
 | `BUG-0158` | 缺标签时恢复旧目标 draft 可错配发布源码 | verifying | P1 | TASK-0405 |
 | `BUG-0157` | Linux 发布校验写死旧品牌安装目录 | verifying | P0 | TASK-0405 |
-| `BUG-0156` | 干净 CI 的 CLI 合同测试无法解析记忆包入口 | verifying | P0 | TASK-0413 |
+| `BUG-0156` | 干净 CI 的 CLI 合同测试无法解析记忆包入口 | done | P0 | TASK-0413 |
 | `BUG-0155` | 画布布局回写触发重载，手势与失败栅格交接不安全 | verifying | P1 | PLAN-0025 |
 | `BUG-0154` | 原生会话归档头适配与文件名滞后，导入后不可读 | verifying | P1 | REQ-0026 |
 | `BUG-0153` | 归档恢复父目录链接越界及无效目标留下孤立会话 | verifying | P1 | REQ-0026 |
@@ -105,10 +108,10 @@
 | `BUG-0136` | 点选页面元素后「发送给 Agent」不发起对话，模型也不会把改动写回源码 | verifying | P1 | PLAN-0006 |
 | `BUG-0135` | 文件树 HTML 预览丢失文件目录语义（`srcDoc` 继承宿主地址）并用「加载完才可见」放大白屏；已按 TASK-0340 修复，工程验证通过，待真实 Desktop 验收 | done | P1 | — |
 | `BUG-0134` | browser_tab 校验失败只回泛化文案，单回合把一次错误放大成 105 次；已按 TASK-0339 实现可纠正错误与有界止损，待集成与真实回合验收 | done | P1 | — |
-| `BUG-0133` | 发布回执用发起时刻验签，正常稍后签发被误拒绝；真实时钟回归先红后绿，已集成 main `80ad98655`，组合 46/46 包通过 | verifying | P1 | PLAN-0019 |
+| `BUG-0133` | 发布回执用发起时刻验签，正常稍后签发被误拒绝；真实时钟回归先红后绿，已集成 main `80ad98655`，组合 46/46 包通过 | done | P1 | PLAN-0019 |
 | `BUG-0132` | 独立 CLI Photon 生成路径修复，独立制品 14/14 通过，已集成本地 main，组合 46/46 包通过 | verifying | P1 | PLAN-0019 |
 | `BUG-0131` | 被拦截的主窗口导航把插件工具宿主永久留在 loading，设计插件工具全部被拒 | done | P1 | — |
-| `BUG-0130` | 设置页脚仍显示旧品牌数据根的模型配置路径 `~/.vetta/agent/models.json`（本仓实际默认 `~/.openforge`，支持 env 覆盖与旧根迁移） | verifying | P3 | — |
+| `BUG-0130` | 设置页脚仍显示旧品牌数据根的模型配置路径 `~/.vetta/agent/models.json`（本仓实际默认 `~/.openforge`，支持 env 覆盖与旧根迁移）；已改为运行时只读 IPC 取值，用户 2026-12-14 dev 实例目视页脚为真实路径，验收通过 | done | P3 | — |
 | `BUG-0129` | Dependabot 第二轮 9 项 high 告警：electron 39.8.10 落入 4 项新通告区间（需 41.10.4/41.10.6+）、engine source-map-js 1.2.1（需 1.2.2+） | done | P1 | — |
 | `BUG-0128` | 工作区被标为 Low 完整性级别后，仓库内 Electron 的 Chromium 子进程创建失败（GPU/renderer error 18） | verifying | P1 | — |
 | `BUG-0127` | 团队长任务主进程累积性卡顿：会话读路径无缓存全量物化被每命令/每 turn/每次 persist 高频触发（trace 45.7% 采样） | done | P0 | PLAN-0002 |
@@ -123,7 +126,7 @@
 | `BUG-0118` | report-canvas 展示元数据使用不支持的 canvas 枚举 | verifying | P2 | — |
 | `BUG-0117` | SessionError 裸对象跨 IPC：team 链渲染端只见 [object Object]（单聊链有翻译层，team 链缺） | verifying | P2 | — |
 | `BUG-0116` | 团队会话 runtime 损坏后无自愈：此后每次 send 必败 SESSION_NOT_FOUND，仅重启可恢复 | verifying | P1 | — |
-| `BUG-0115` | 团队长任务收尾连环失败：结算失败 → 成员 runtime 重配竞态 → SESSION_NOT_FOUND | verifying | P1 | — |
+| `BUG-0115` | 团队长任务收尾连环失败：结算失败 → 成员 runtime 重配竞态 → SESSION_NOT_FOUND；dispose 已按码幂等 no-op，用户 2026-12-14 反馈近期长任务实跑未再出现该码，验收通过（再复现另开新 Bug） | done | P1 | — |
 | `BUG-0114` | 删除 runtime 未加载的 team 会话：SESSION_NOT_FOUND 抛穿 + 渲染端无 catch 成 unhandled rejection | verifying | P2 | — |
 | `BUG-0113` | 文档站搜索索引因跨语言 URL 重复而返回 500 | verifying | P2 | PLAN-0003 |
 | `BUG-0112` | 本地生产探针以回环 IP 绑定时产生 307 自重定向 | done | P3 | PLAN-0003 |
@@ -134,16 +137,16 @@
 | `BUG-0107` | 四个 desktop 测试文件在 vitest 下收集期崩溃；TASK-0325 延迟计算打包路径，6 文件 / 29 例通过，待最终集成验证 | verifying | P2 | — |
 | `BUG-0106` | 品牌档位翻转后 provider 展示名断言未同步，desktop 渲染层测试恒红 | verifying | P2 | — |
 | `BUG-0102` | dev 启动在 Electron 二进制安装不完整时硬失败：无自愈、无可操作指引 | verifying | P2 | — |
-| `BUG-0101` | 团队会话流式事件驱动成员胶囊条测量循环：Maximum update depth exceeded 整页崩为路由错误页 | verifying | P1 | — |
-| `BUG-0099` | 内置浏览器仍调用 Electron 已废弃的 `canGoBack`/`canGoForward`，应迁移 `navigationHistory` | verifying | P3 | — |
+| `BUG-0101` | 团队会话流式事件驱动成员胶囊条测量循环：Maximum update depth exceeded 整页崩为路由错误页；测量判敛与依赖改写已修，用户 2026-12-14 决定收尾（近期很少遇到，再遇另开新 Bug） | done | P1 | — |
+| `BUG-0099` | 内置浏览器仍调用 Electron 已废弃的 `canGoBack`/`canGoForward`，应迁移 `navigationHistory` | done | P3 | — |
 | `BUG-0098` | 无效代理配置无有效性门即可保存，运行时静默降级为逐条请求失败 | verifying | P3 | — |
-| `BUG-0097` | `assertCapability` 把「会话不归本运行时管/被拒绝」统一误报为「不支持 delete」，诊断语义失真 | verifying | P3 | — |
+| `BUG-0097` | `assertCapability` 把「会话不归本运行时管/被拒绝」统一误报为「不支持 delete」，诊断语义失真 | done | P3 | — |
 | `BUG-0096` | 异步上下文投递被瞬态拒绝时记录永久丢失，子代理完成通知/报告静默消失 | verifying | P2 | — |
 | `BUG-0095` | `transformMessages` 不冲刷消息列表结尾的孤儿 tool_calls，严格 provider 永久拒绝该会话 | verifying | P1 | — |
 | `BUG-0094` | 内置浏览器 `WebContentsView` 按工作区永久常驻、无回收上限，渲染进程随使用线性累积 | verifying | P2 | — |
 | `BUG-0093` | 单个成员 runtime 恢复失败回滚全部已恢复成员，team 会话整体打不开 | verifying | P2 | — |
-| `BUG-0100` | 会话文件锁对跨实例竞争无容忍：1s 重试预算、stale 无心跳、超时不带持有者信息 | verifying | P2 | — |
-| `BUG-0092` | IPC 与巡检日志把抛值序列化为 `[object Object]`/只记 `errorName`，一线诊断信息全丢 | verifying | P3 | — |
+| `BUG-0100` | 会话文件锁对跨实例竞争无容忍：1s 重试预算、stale 无心跳、超时不带持有者信息 | done | P2 | — |
+| `BUG-0092` | IPC 与巡检日志把抛值序列化为 `[object Object]`/只记 `errorName`，一线诊断信息全丢 | done | P3 | — |
 | `BUG-0091` | Turn 终态持久化失败一次后 session 永久滞留 `recovery_required`，用户无恢复手段 | verifying | P1 | — |
 | `BUG-0090` | Windows Inno 打包版通用 updater 检查确定性失败：`app-update.yml` 缺失与 feed 404 | verifying | P2 | — |
 | `BUG-0089` | Windows 打包版每次启动安装 CLI shim 因目标文件被占用报 `EPERM: copyfile` | verifying | P2 | — |
@@ -167,7 +170,7 @@
 | `BUG-0075` | 桌面配置并发读改写丢失更新 | verifying | P1 | PLAN-0014 |
 | `BUG-0076` | 开发主进程缓存遗漏部分 workspace 输出 | verifying | P1 | PLAN-0014 |
 | `BUG-0068` | 会话结束后用户消息仍显示在回复末尾（队列消费变体） | verifying | P1 | — |
-| `BUG-0073` | BUG-0068 修复提交引入的四处锚定/派发序号回归（unbump 误杀最新轮重拉、未消费排队气泡锚进中段、首部重排污染 prependedCount、两层回退方向相反） | verifying | P1 | TASK-0194 |
+| `BUG-0073` | BUG-0068 修复提交引入的四处锚定/派发序号回归（unbump 误杀最新轮重拉、未消费排队气泡锚进中段、首部重排污染 prependedCount、两层回退方向相反） | done | P1 | TASK-0194 |
 | `BUG-0064` | desktop-packaged 合同 job 缺依赖安装致 cleanlist 必红 | verifying | P1 | PLAN-0014 |
 | `BUG-0067` | docs-site 构建在 CI 上 Turbopack 报错（fumadocs stringifier 递归 + HTML 注释非法） | verifying | P2 | — |
 | `BUG-0066` | desktop-packaged 的 packaged E2E job 连续红（`--staging` 三平台并集误报本平台 prebuild） | verifying | P1 | — |

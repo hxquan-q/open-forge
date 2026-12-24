@@ -27,6 +27,7 @@ import { InputBarMention } from "./InputBarMention";
 import {
 	InputBarActiveActions,
 	InputBarAttachmentActions,
+	InputBarComputerUseAction,
 	InputBarContextAction,
 	InputBarExecutionModeAction,
 	InputBarHotTrackingAction,
@@ -266,7 +267,9 @@ export function InputBarView({ model, className, classNames }: InputBarViewProps
 										</MessageInput.ToolbarLeading>
 										<MessageInput.ToolbarTrailing>
 											<InputBarModelAction visible={!slashOpen} updateActiveSession={model.modelSelector.updateActiveSession} scope={model.modelSelector.scope} />
-							{model.trailingTools.map((tool) => (
+							{model.trailingTools.map((tool) => tool.kind === "computer-use" ? (
+								slashOpen ? null : <InputBarComputerUseAction key={tool.kind} model={tool.model} />
+							) : (
 								<InputBarContextAction key={tool.kind} visible={!slashOpen} model={tool.model} render={tool.render} />
 							))}
 											{slashOpen ? null : (

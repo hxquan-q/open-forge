@@ -1,7 +1,7 @@
 ---
 id: TASK-0235
 type: task
-status: verifying
+status: done
 priority: P2
 owner: packages/runtime-node
 requirement:
@@ -19,7 +19,7 @@ base_commit: e9e0e31e5
 read_paths: [packages/runtime-node/src/conversation/conversation-file-lock.ts, packages/runtime-node/src/conversation/file-conversation-repository.ts, packages/runtime-storage/src/conversation/errors.ts, project/bugs/BUG-0100-conversation-file-lock-contention.md]
 write_paths: [packages/runtime-node/src/conversation/conversation-file-lock.ts, packages/runtime-node/test/conversation/conversation-file-lock.test.ts, .github/release-notes/v0.1.3.md, project/bugs/BUG-0100-conversation-file-lock-contention.md, project/tasks/TASK-0235-conversation-file-lock-hardening.md, project/tasks/README.md]
 created: 2026-10-12
-updated: 2026-10-14
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -57,3 +57,8 @@ updated: 2026-10-14
 - 全量：impact（runtime-node）22 套件 105 例过。
 - 检查：`check:lint` 绿（4801 文件）；runtime-node `tsgo` 构建过（impact 内）。
 - 未运行：`bun run check` 全量（`.ua/` 已由他人提交入库，guard 残留与本批无关的其他项需另核）。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试与 impact 证据已在交付记录中齐备；原交付记录明确记载当年未运行完整 `bun run check`（当时有与本批无关的 guard 残留），此缺口由 2026-12-14 用户手跑的全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan`（全包通过）覆盖。验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明归入未发布 v0.1.6；未改已发布正文、未升版本。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

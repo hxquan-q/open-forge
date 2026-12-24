@@ -1,7 +1,7 @@
 ---
 id: TASK-0592
 type: task
-status: verifying
+status: done
 priority: P2
 owner: apps/desktop
 requirement: []
@@ -37,9 +37,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -61,3 +61,8 @@ updated: 2026-12-01
 - 验证：`MemoryPage.test.tsx` 8/8 通过；`bun run test:impact -- <4 files>` desktop direct 8/8、related 86/86；`check:quick` 通过（仅 v0.1.5 release-notes 既有建议）；`check-project-indexes` 通过；Fresh `verify:ui` 点击 automatic 显示 `Automatic mode requires an extraction model`、无 pageerror/console error，随后 explicit/off 切换成功；`bun run check` 通过。
 - 未运行及原因：无。
 - 风险：automatic 仍缺抽取模型配置 UI；本修复只保证失败可见与预算字段保留，不改变主进程 `automatic` 必须配置模型的校验合同。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、impact、完整 `bun run check` 及 Fresh `verify:ui` 复验通过证据已在交付记录中齐备，据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

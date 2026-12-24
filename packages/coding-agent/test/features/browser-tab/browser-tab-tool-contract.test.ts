@@ -208,7 +208,25 @@ describe("browser_tab error shape", () => {
 		).toBe(true);
 		expect(Value.Check(BrowserTabToolErrorSchema, browserTabToolError("no_browser_session", "closed"))).toBe(true);
 		expect(Value.Check(BrowserTabToolErrorSchema, browserTabToolError("policy_denied", "not https"))).toBe(true);
+		expect(
+			Value.Check(
+				BrowserTabToolErrorSchema,
+				browserTabToolError("busy", "another turn is operating the in-app browser", { action: "click" }),
+			),
+		).toBe(true);
 		expect(Value.Check(BrowserTabToolErrorSchema, { ok: false, code: "stale_snapshot", message: "old" })).toBe(false);
+	});
+
+	it("busy 结果给出可操作的恢复指引而不是空泛报错", () => {
+		const result = formatBrowserTabToolResult(
+			browserTabToolError("busy", "another turn is operating the in-app browser in this workspace.", {
+				action: "snapshot",
+			}),
+		);
+		const text = result.content.find((part) => part.type === "text");
+		if (text?.type !== "text") throw new Error("Expected text content");
+		expect(text.text).toContain("busy:");
+		expect(text.text).toContain("Wait for the other turn to finish or be cancelled");
 	});
 });
 

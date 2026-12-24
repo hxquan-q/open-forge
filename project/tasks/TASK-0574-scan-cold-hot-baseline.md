@@ -1,7 +1,7 @@
 ---
 id: TASK-0574
 type: task
-status: verifying
+status: done
 priority: P2
 owner: scripts/perf
 source: rust-anything-harness-methodology
@@ -23,9 +23,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -46,3 +46,8 @@ desktop baseline README 已明确“冷/热缓存未区分”。遍历与 rg 搜
 - 定向：desktop-baseline 14/14 通过。
 - 影响面：质量/perf harness 891/891 通过。
 - 完整：`bun run check` 通过；Review 修补后 15/15 定向通过并再次完整通过。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、影响面与门禁证据已在交付记录中齐备；未运行项均为范围外已知限制或需单独授权的外部流程（非工程完成条件），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

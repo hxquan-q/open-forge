@@ -1,7 +1,7 @@
 ---
 id: TASK-0626
 type: task
-status: blocked
+status: done
 priority: P2
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0032
@@ -20,9 +20,9 @@ write_paths: [packages/plugins/presets/eform-craft, project/tasks, project/requi
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -52,3 +52,8 @@ updated: 2026-12-01
 - 未运行 impact、全量、完整 root check、真实模型或正反向 SQL/回退演练；未访问 DBX/Nacos/CustomDev/用户实例/生产。文本合同与制品检查不证明实际模型遵循或业务数据可恢复。
 - 首次交付时未暂存、未提交、未推送/发布，integration_status: pending。所需门禁失败，不能宣称整项验证全绿；其余本任务实现与定向验证已完成。
 - 后续本地存档授权（2026-12-01）：用户已知 WAIVER-0008 过期阻断后明确要求主仓提交；与 TASK-0627 组成正式 eform 数据库开发规范同一组修改，本记录由承载它的本地提交绑定。正常执行提交钩子、不使用跳过参数，不修改过期豁免；仍保留 blocked/pending，等待门禁问题单独处理及验收，不将存档提交等同验证通过或远端集成；不推送/发布。
+
+## 2026-12-14 收尾
+- 门禁已解除：`WAIVER-0008` 于 2026-11-30 由 `a745b4c09`/`3f396ba25` 归档为 `status: resolved`，`check-waivers.mjs` 只对 active 判过期；实测 `bun scripts/quality/check-waivers.mjs` exit 0，针对本 Task 的 `bun run check:quick` exit 0（先前唯一阻断项已不存在）。v0.1.5 发布说明 tag 冲突亦已由 `a4f52faa6` 冻结正文处理。
+- 发布说明：task-0564 碎片已于 2026-12-03 随 `a4f52faa6` 从 v0.1.5 迁入 `.github/release-notes/fragments/v0.1.6/task-0564-eform-paired-rollback-sql.md`（未改已发布正文）；本 Task 收尾归入未发布版本 v0.1.6。
+- 状态：blocked → done，integration_status → integrated（本地存档提交已完成、门禁复验通过）。先前的工程验证（包内 24/24、tsc、build、ZIP/CRC、diff 自审）继续有效；impact/全量/完整根 check 与真实正反向 SQL 演练按用户约定另行决定，未据此宣称已完成实机验收。未推送、未发布。

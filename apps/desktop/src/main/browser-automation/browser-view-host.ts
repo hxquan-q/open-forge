@@ -85,6 +85,16 @@ interface ViewRecord {
 	lastUrl: string | null;
 }
 
+/**
+ * Electron 41 的 WebContentsView 在 contents 被 close()/随窗口销毁后，`view.webContents`
+ * 会变成 undefined（不再保留可读 `isDestroyed()` 的旧对象）。所有对 webContents 的读取都
+ * 必须经过这里；否则一次闲置驱逐就会让后续所有 workspace 的浏览器 IPC 全部抛错。
+ */
+function liveContentsOf(record: ViewRecord): BrowserViewContents | undefined {
+	const contents = record.view.webContents as BrowserViewContents | undefined;
+	return contents && !contents.isDestroyed() ? contents : undefined;
+}
+
 /** 非活动 view 上限：对齐 TASK-0039 插件 pinned 页签同型（每个 view 是一个独立渲染进程）。 */
 const MAX_DETACHED_BROWSER_VIEWS = 3;
 /** 隐藏的 browser guest 各自持有渲染进程；闲置后销毁，重新打开时由 renderer 携带地址恢复。 */
@@ -129,7 +139,8 @@ export class InAppBrowserViewHost {
 		if (record.visible && url && this.shouldStartLoad(record, url)) this.startLoad(request.workspaceId, record, url);
 		this.enforceDetachedLimit();
 		this.scheduleDetachedIdleSweep();
-		return this.stateOf(request.workspaceId, record);
+		const contents = liveContentsOf(record);
+		return contents ? this.stateOf(request.workspaceId, record, contents) : null;
 	}
 
 	setBounds(workspaceId: string, bounds: DesktopBrowserViewBounds): void {
@@ -167,6 +178,8 @@ export class InAppBrowserViewHost {
 		if (!record) return { ok: false, code: "no_view" };
 		if (!isAllowedBrowserTabUrl(url)) return { ok: false, code: "policy_denied" };
 		this.ensureLiveView(workspaceId, record);
+		const contents = liveContentsOf(record);
+		if (!contents) return { ok: false, code: "no_view" };
 		const win = this.deps.getWindow();
 		if (record.visible && win && !win.isDestroyed() && record.bounds) this.mountRecord(win, record, record.bounds);
 		if (!record.attached) {
@@ -174,18 +187,18 @@ export class InAppBrowserViewHost {
 			this.scheduleDetachedIdleSweep();
 		}
 		if (!this.shouldStartLoad(record, url)) return { ok: true };
-		const contents = record.view.webContents;
+		const view = record.view;
 		record.pendingUrl = url;
 		record.lastUrl = url;
 		try {
 			await contents.loadURL(url);
-			if (record.view.webContents !== contents) return { ok: true };
+			if (record.view !== view) return { ok: true };
 			if (record.pendingUrl === url) record.pendingUrl = null;
 			return { ok: true };
 		} catch (error) {
-			if (record.view.webContents !== contents) return { ok: true };
+			if (record.view !== view) return { ok: true };
 			if (record.pendingUrl === url) record.pendingUrl = null;
-			if (isAbortedNavigation(error)) return { ok: true };
+			if (isAbortedNavigation(error) || !liveContentsOf(record)) return { ok: true };
 			record.failed = true;
 			record.loading = false;
 			this.emit(workspaceId, record);
@@ -196,7 +209,8 @@ export class InAppBrowserViewHost {
 	control(workspaceId: string, action: DesktopBrowserViewControlAction): void {
 		const record = this.views.get(workspaceId);
 		if (!record) return;
-		if (record.view.webContents.isDestroyed()) {
+		const contents = liveContentsOf(record);
+		if (!contents) {
 			if (action !== "reload") return;
 			this.ensureLiveView(workspaceId, record);
 			const win = this.deps.getWindow();
@@ -204,7 +218,6 @@ export class InAppBrowserViewHost {
 			this.restorePageIfNeeded(workspaceId, record);
 			return;
 		}
-		const contents = record.view.webContents;
 		switch (action) {
 			case "back":
 				if (contents.navigationHistory.canGoBack()) contents.navigationHistory.goBack();
@@ -223,7 +236,7 @@ export class InAppBrowserViewHost {
 
 	setInputPassthrough(workspaceId: string, passthrough: boolean): void {
 		const record = this.views.get(workspaceId);
-		if (!record || record.view.webContents.isDestroyed()) return;
+		if (!record || !liveContentsOf(record)) return;
 		record.passthrough = passthrough;
 		this.applyVisible(record);
 	}
@@ -275,7 +288,8 @@ export class InAppBrowserViewHost {
 		const now = Date.now();
 		for (const [workspaceId, record] of this.views) {
 			if (record.attached) continue;
-			if (record.view.webContents.isDestroyed()) continue;
+			const contents = liveContentsOf(record);
+			if (!contents) continue;
 			const activity = getInAppBrowserSessionController().readAgentActivityState(workspaceId);
 			if (activity.active) {
 				record.idleSince = now;
@@ -285,7 +299,7 @@ export class InAppBrowserViewHost {
 				record.idleSince = activity.lastAt;
 			}
 			if (record.idleSince !== null && now - record.idleSince >= DETACHED_BROWSER_VIEW_IDLE_MS) {
-				record.view.webContents.close();
+				contents.close();
 			}
 		}
 		this.scheduleDetachedIdleSweep();
@@ -298,7 +312,7 @@ export class InAppBrowserViewHost {
 		}
 		let earliest: number | null = null;
 		for (const record of this.views.values()) {
-			if (record.attached || record.idleSince === null || record.view.webContents.isDestroyed()) continue;
+			if (record.attached || record.idleSince === null || !liveContentsOf(record)) continue;
 			earliest = earliest === null ? record.idleSince : Math.min(earliest, record.idleSince);
 		}
 		if (earliest === null) return;
@@ -319,20 +333,21 @@ export class InAppBrowserViewHost {
 	private enforceDetachedLimit(): void {
 		const detached: ViewRecord[] = [];
 		for (const record of this.views.values()) {
-			if (record.attached || record.view.webContents.isDestroyed()) continue;
+			if (record.attached || !liveContentsOf(record)) continue;
 			detached.push(record);
 		}
 		detached.sort((a, b) => a.lastUsedAt - b.lastUsedAt);
 		while (detached.length > MAX_DETACHED_BROWSER_VIEWS) {
 			const record = detached.shift() as ViewRecord;
-			record.view.webContents.close();
+			record.view.webContents?.close();
 		}
 	}
 
 	getState(workspaceId: string): DesktopBrowserViewState | null {
 		const record = this.views.get(workspaceId);
-		if (!record || record.view.webContents.isDestroyed()) return null;
-		return this.stateOf(workspaceId, record);
+		if (!record) return null;
+		const contents = liveContentsOf(record);
+		return contents ? this.stateOf(workspaceId, record, contents) : null;
 	}
 
 	/** 窗口销毁/退出时清表；view 随窗口析构，仅丢引用并停发事件。 */
@@ -349,34 +364,46 @@ export class InAppBrowserViewHost {
 	}
 
 	private ensureLiveView(workspaceId: string, record: ViewRecord): void {
-		if (!record.view.webContents.isDestroyed()) return;
-		record.view = this.deps.createView();
+		if (liveContentsOf(record)) return;
+		const previous = record.view;
+		const win = this.deps.getWindow();
+		if (win && !win.isDestroyed()) {
+			try {
+				win.contentView.removeChildView(previous);
+			} catch {
+				// Destroyed views may already be detached from the window hierarchy.
+			}
+		}
+		const view = this.deps.createView();
+		const contents = view.webContents as BrowserViewContents | undefined;
+		if (!contents) throw new Error("In-app browser view was created without web contents");
+		record.view = view;
 		record.attached = false;
 		record.passthrough = false;
 		record.loading = false;
 		record.failed = false;
 		record.pendingUrl = null;
-		const contents = record.view.webContents;
 		contents.setWindowOpenHandler(({ url }) => {
 			if (/^(https?|file):/i.test(url)) void contents.loadURL(url).catch(() => undefined);
 			return { action: "deny" };
 		});
-		this.wireContents(workspaceId, contents, record);
+		this.wireContents(workspaceId, view, contents, record);
 		bindInAppBrowserViewContents(
-			record.view.webContents as unknown as Parameters<typeof bindInAppBrowserViewContents>[0],
+			contents as unknown as Parameters<typeof bindInAppBrowserViewContents>[0],
 			workspaceId,
 		);
 	}
 
 	private ensureView(workspaceId: string): ViewRecord {
 		const existing = this.views.get(workspaceId);
-		if (existing && !existing.view.webContents.isDestroyed()) return existing;
+		if (existing && liveContentsOf(existing)) return existing;
 		if (existing) {
 			this.ensureLiveView(workspaceId, existing);
 			return existing;
 		}
 		const view = this.deps.createView();
-		const contents = view.webContents;
+		const contents = view.webContents as BrowserViewContents | undefined;
+		if (!contents) throw new Error("In-app browser view was created without web contents");
 		// 与 webview 旧路径一致：window.open/target=_blank 不另开窗口，原地加载。
 		contents.setWindowOpenHandler(({ url }) => {
 			if (/^(https?|file):/i.test(url)) void contents.loadURL(url).catch(() => undefined);
@@ -396,7 +423,7 @@ export class InAppBrowserViewHost {
 			lastUrl: null,
 		};
 		this.views.set(workspaceId, record);
-		this.wireContents(workspaceId, contents, record);
+		this.wireContents(workspaceId, view, contents, record);
 		// 会话控制器接线（revision/picker/DOM sentinel/快捷键），workspace 直连无竞态。
 		// BrowserViewContents 是测试收窄面；生产路径传入的是真实 WebContents。
 		bindInAppBrowserViewContents(
@@ -406,19 +433,25 @@ export class InAppBrowserViewHost {
 		return record;
 	}
 
-	private wireContents(workspaceId: string, contents: BrowserViewContents, record: ViewRecord): void {
+	private wireContents(
+		workspaceId: string,
+		view: BrowserViewHandle,
+		contents: BrowserViewContents,
+		record: ViewRecord,
+	): void {
+		const isCurrentView = (): boolean => record.view === view;
 		const emit = (): void => {
-			if (record.view.webContents === contents) this.emit(workspaceId, record);
+			if (isCurrentView()) this.emit(workspaceId, record);
 		};
 		contents.on("did-start-loading", () => {
-			if (record.view.webContents !== contents) return;
+			if (!isCurrentView()) return;
 			record.loading = true;
 			record.failed = false;
 			emit();
 		});
 		contents.on("did-stop-loading", emit);
 		const onNavigate = (): void => {
-			if (record.view.webContents !== contents) return;
+			if (!isCurrentView()) return;
 			record.failed = false;
 			record.loading = false;
 			const url = contents.getURL();
@@ -432,7 +465,7 @@ export class InAppBrowserViewHost {
 		contents.on(
 			"did-fail-load",
 			(_event: unknown, errorCode?: unknown, _desc?: unknown, _url?: unknown, isMainFrame?: unknown) => {
-				if (record.view.webContents !== contents) return;
+				if (!isCurrentView()) return;
 				// errorCode -3 (ABORTED) 多为重定向/手动停止，非真实失败。
 				if (isMainFrame !== false && errorCode !== -3) {
 					record.loading = false;
@@ -442,9 +475,15 @@ export class InAppBrowserViewHost {
 			},
 		);
 		contents.once("destroyed", () => {
-			if (record.view.webContents !== contents) return;
+			// Electron 41 在 destroyed 触发时已把 view.webContents 清成 undefined，这里只能按
+			// view 身份判断是否仍是当前记录，不能再用 contents 比较。
+			if (!isCurrentView()) return;
 			record.attached = false;
 			record.visible = false;
+			record.loading = false;
+			record.failed = false;
+			record.pendingUrl = null;
+			if (record.idleSince === null) record.idleSince = Date.now();
 		});
 	}
 
@@ -457,21 +496,25 @@ export class InAppBrowserViewHost {
 
 	/** getURL() 还停在 about:blank 时，在途的同一地址不能再 loadURL，否则会把首载中止。 */
 	private shouldStartLoad(record: ViewRecord, url: string): boolean {
-		if (url === record.view.webContents.getURL()) return false;
+		const contents = liveContentsOf(record);
+		if (!contents) return true;
+		if (url === contents.getURL()) return false;
 		return url !== record.pendingUrl;
 	}
 
 	private startLoad(workspaceId: string, record: ViewRecord, url: string): void {
-		const contents = record.view.webContents;
+		const contents = liveContentsOf(record);
+		if (!contents) return;
+		const view = record.view;
 		record.pendingUrl = url;
 		record.lastUrl = url;
 		void contents.loadURL(url).then(
 			() => {
-				if (record.view.webContents !== contents) return;
+				if (record.view !== view) return;
 				if (record.pendingUrl === url) record.pendingUrl = null;
 			},
 			(error: unknown) => {
-				if (record.view.webContents !== contents || record.pendingUrl !== url) return;
+				if (record.view !== view || record.pendingUrl !== url) return;
 				record.pendingUrl = null;
 				this.onLoadRejected(workspaceId, record, error);
 			},
@@ -484,14 +527,13 @@ export class InAppBrowserViewHost {
 	 * 只改内部标记不发事件，renderer 永远收不到失败态，故补 emit。
 	 */
 	private onLoadRejected(workspaceId: string, record: ViewRecord, error: unknown): void {
-		if (isAbortedNavigation(error)) return;
+		if (isAbortedNavigation(error) || !liveContentsOf(record)) return;
 		record.failed = true;
 		record.loading = false;
 		this.emit(workspaceId, record);
 	}
 
-	private stateOf(workspaceId: string, record: ViewRecord): DesktopBrowserViewState {
-		const contents = record.view.webContents;
+	private stateOf(workspaceId: string, record: ViewRecord, contents: BrowserViewContents): DesktopBrowserViewState {
 		return {
 			workspaceId,
 			url: contents.getURL(),
@@ -504,8 +546,9 @@ export class InAppBrowserViewHost {
 	}
 
 	private emit(workspaceId: string, record: ViewRecord): void {
-		if (record.view.webContents.isDestroyed()) return;
-		this.deps.send({ workspaceId, state: this.stateOf(workspaceId, record) });
+		const contents = liveContentsOf(record);
+		if (!contents) return;
+		this.deps.send({ workspaceId, state: this.stateOf(workspaceId, record, contents) });
 	}
 }
 

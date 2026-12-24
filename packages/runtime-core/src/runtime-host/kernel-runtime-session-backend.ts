@@ -52,6 +52,7 @@ import type {
 import { SessionContextStateProjection } from "./session-context-state-projection.js";
 import { baseSessionEvent } from "./session-events.js";
 import type {
+	RuntimePromptOptions,
 	RuntimeSessionConfigurationController,
 	RuntimeSessionContextController,
 	RuntimeSessionContextDeliveryController,
@@ -236,7 +237,7 @@ export class RuntimeSession {
 		return this.eventSink.readIdentity().sessionPath;
 	}
 
-	async prompt(request: PromptRequest): Promise<RuntimePromptResult> {
+	async prompt(request: PromptRequest, options?: RuntimePromptOptions): Promise<RuntimePromptResult> {
 		this.assertOpen();
 		const compacting = this.contextController?.readState().isCompacting ?? false;
 		if (
@@ -251,6 +252,7 @@ export class RuntimeSession {
 		try {
 			const inputRequest = this.promptAdapter.createRequest(request);
 			this.assertOpen();
+			options?.onRequestCreated?.(inputRequest);
 			return await this.session.sendRequest(
 				inputRequest,
 				{
@@ -637,8 +639,8 @@ export class RuntimeSession {
 			toolController: this.toolController,
 			corePorts: {
 				turnControl: {
-					prompt: async (request) => {
-						const result = await this.prompt(request);
+					prompt: async (request, options) => {
+						const result = await this.prompt(request, options);
 						if (result.status === "handled") return { status: "handled" as const };
 						if (result.status === "queued") {
 							return { status: "queued" as const, pendingCount: result.pendingCount, queueItemId: result.id };
@@ -997,11 +999,14 @@ class RuntimeSessionEventSink implements EventSink {
 			};
 		}
 		if (event.type !== "usage.update") return event;
-		const contextTokens = state.contextTokens ?? event.input + event.output + event.cacheRead + event.cacheWrite;
+		const contextTokens =
+			state.contextTokens ??
+			(event.contextTokens === null ? null : event.input + event.output + event.cacheRead + event.cacheWrite);
 		return {
 			...event,
 			contextTokens,
-			contextPercent: state.contextWindow > 0 ? (contextTokens / state.contextWindow) * 100 : null,
+			contextPercent:
+				contextTokens !== null && state.contextWindow > 0 ? (contextTokens / state.contextWindow) * 100 : null,
 			contextWindow: state.contextWindow,
 			...(state.contextComposition ? { contextComposition: state.contextComposition } : {}),
 		};

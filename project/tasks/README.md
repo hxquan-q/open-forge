@@ -30,20 +30,31 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 
 | Task ID | 状态 | Plan | 任务（详情见原记录） |
 |---|---|---|---|
-| `TASK-0636` | `verifying` | — | [eform 正式团队 v2：原型门禁前移与硬化改造](TASK-0636-eform-craft-v2-prototype-gate.md)：需求交可部署原型 → 部署自动部署 → 用户验收硬门禁（退回循环）→ 硬化前置澄清 → 在原型上换数据层 → 完整测试 → 极简执行单；Git 写操作归部署、菜单只注册一次；preset 0.3.0，合同 40/40、类型/构建/制品/根 check 通过，待实机跑任务测试。 |
-| `TASK-0634` | `verifying` | — | [插件正文相对链接落地为绝对路径](TASK-0634-plugin-prompt-resource-links.md)：BUG-0228；装配期把 systemPrompt/workflow/instructions 里指向插件内文件的相对链接改写为绝对路径并附资源根，先红后绿 28/28、类型与 quick 通过，待实机验收。 |
-| `TASK-0633` | `verifying` | — | [eform 主控环境勘察与源码准备边界](TASK-0633-eform-main-agent-source-prep-boundary.md)：空目录克隆/拉取改由主控在获准后亲自执行、只到源码就绪，需求/开发/测试/部署仍归成员（除成员明确请求）；合同 27/27、类型与 quick 通过，待实机验收。 |
-| `TASK-0632` | `verifying` | — | [eform 空目录项目根冷启动询问](TASK-0632-eform-empty-project-root-cold-start.md)：项目根为空目录/未初始化 Git 时主控先询问（优先按配置克隆到项目根），不自行改用其他路径既有检出顶替；合同 27/27、类型/构建/制品及 quick 通过，demo 不动，待实机验收。执行主体已由 TASK-0633 修正为主控。 |
-| `TASK-0631` | `verifying` | — | [eform 电子签 Skill 固化统一样板](TASK-0631-eform-signature-template-contract.md)：手写签名板 + 配对用户账号密码服务端核验 + 值变清空重签；合同 26/26、类型/构建/制品及 quick 通过，demo 不动，待实机验收。 |
-| `TASK-0630` | `verifying` | — | [eform 操作审计 Skill 整编审计平台合同](TASK-0630-eform-audit-platform-contract-skill.md)：正式 eform 按 CustomDev 既有审计平台接入合同更新（注册/开关/成败留痕/独立事务/枚举/批量明细）；合同 26/26、类型/构建/制品及 quick 通过，demo 不动，待真实团队验收。 |
-| `TASK-0629` | `blocked` | — | [AP 手册默认触发与团队按需参考](TASK-0629-ap-skill-team-scope.md)：三份手册与中英文技能说明已同步，合同 9/9；quick 待存量豁免/发布状态清理，真实模型行为待验收。 |
+| `TASK-0647` | `verifying` | PLAN-0031 | [Windows 电脑操作：悬浮状态栏拖动与切换停靠位置](TASK-0647-computer-use-status-window-anchor.md)：角落锚点、拖动吸附、按钮切换与偏好持久化；定向 13 文件 72 项通过，待审查与实机验收。 |
+| `TASK-0646` | `verifying` | — | [Provider 失败、持久化及观测合同](TASK-0646-provider-failure-diagnostics.md)：共享诊断合同、失败落盘与版本化附件；定向测试通过，完整检查仅剩既有项，待用户验收。 |
+| `TASK-0645` | `verifying` | PLAN-0031 | [Windows 电脑操作：去掉固定节奏限制与只读查询不让位](TASK-0645-computer-use-pacing-intervention.md)：移除 30 秒/90 秒过期与预算、失败计数自动停止，纯 UIA 查询不触发让位；定向测试通过，根门禁仅被既有项阻断，待实机验收。 |
+| `TASK-0644` | `verifying` | PLAN-0031 | [Windows 电脑操作桌面图标名称显示修复](TASK-0644-computer-use-desktop-icon-names.md)：桌面 `ListItemControl` 在 `IsPassword` 不可用时显示名称，其余目标保持保守规则；定向测试通过，待用户验收。 |
+| `TASK-0643` | `verifying` | PLAN-0031 | [Windows 电脑操作：按回合让位与返回聊天](TASK-0643-computer-use-turn-yield.md)：所见即所得续接定向 130 项通过，根门禁有存量阻塞，待 Windows 实机验收。 |
+| `TASK-0642` | `verifying` | — | [缺失 usage 的上下文估算](TASK-0642-missing-usage-context.md)：旧红新绿，77 项定向测试通过；未跑完整门禁或实机。 |
+| `TASK-0641` | `verifying` | PLAN-0031 | [Windows 电脑操作：悬浮状态与停止接管](TASK-0641-computer-use-takeover.md)：定向 91 项及静态检查通过，待 Windows 实机验收。 |
+| `TASK-0640` | `verifying` | PLAN-0034 | [Code 项目可视化配置与 JSON 导入导出](TASK-0640-code-project-visual-config.md) |
+| `TASK-0639` | `verifying` | PLAN-0031 | [Windows 电脑操作：原生启动、任务栏与连续输入](TASK-0639-computer-use-native-flows.md)：三批定向通过，实机验收待用户。 |
+| `TASK-0638` | `verifying` | PLAN-0031 | [Windows UIA 快照、元素动作与截图兜底](TASK-0638-computer-use-uia-snapshot.md)：原生 48/48、打包 6/6、Desktop 58/58、Coding Agent 与 Runtime 19/19、完整 check 通过；实机验收待用户。 |
+| `TASK-0637` | `verifying` | PLAN-0031 | [单 Agent Code 会话电脑操作的可信开关与停止](TASK-0637-computer-use-session-authority.md)：Desktop 86/86、Coding Agent 与 Runtime 19/19、原生 32/32、完整 check 通过；实机验收待用户。 |
+| `TASK-0636` | `done` | — | [eform 正式团队 v2：原型门禁前移与硬化改造](TASK-0636-eform-craft-v2-prototype-gate.md)：需求交可部署原型 → 部署自动部署 → 用户验收硬门禁（退回循环）→ 硬化前置澄清 → 在原型上换数据层 → 完整测试 → 极简执行单；Git 写操作归部署、菜单只注册一次；preset 0.3.0，合同 40/40、类型/构建/制品/根 check 通过；用户 2026-12-14 实跑验收通过。 |
+| `TASK-0634` | `done` | — | [插件正文相对链接落地为绝对路径](TASK-0634-plugin-prompt-resource-links.md)：BUG-0228；先红后绿 28/28、类型与 quick 通过；121003 实跑中两段团队主控用绝对路径直接 Read 到 `operating-contract.md`，18 段会话无全盘搜索，验收通过。 |
+| `TASK-0633` | `done` | — | [eform 主控环境勘察与源码准备边界](TASK-0633-eform-main-agent-source-prep-boundary.md)：空目录克隆/拉取改由主控在获准后亲自执行、只到源码就绪，需求/开发/测试/部署仍归成员（除成员明确请求）；合同 27/27、类型与 quick 通过；用户 2026-12-14 实跑验收通过 |
+| `TASK-0632` | `done` | — | [eform 空目录项目根冷启动询问](TASK-0632-eform-empty-project-root-cold-start.md)：项目根为空目录/未初始化 Git 时主控先询问（优先按配置克隆到项目根），不自行改用其他路径既有检出顶替；合同 27/27、类型/构建/制品及 quick 通过，demo 不动；用户 2026-12-14 实跑验收通过。执行主体已由 TASK-0633 修正为主控。 |
+| `TASK-0631` | `done` | — | [eform 电子签 Skill 固化统一样板](TASK-0631-eform-signature-template-contract.md)：手写签名板 + 配对用户账号密码服务端核验 + 值变清空重签；合同 26/26、类型/构建/制品及 quick 通过，demo 不动；用户 2026-12-14 实跑验收通过 |
+| `TASK-0630` | `done` | — | [eform 操作审计 Skill 整编审计平台合同](TASK-0630-eform-audit-platform-contract-skill.md)：正式 eform 按 CustomDev 既有审计平台接入合同更新（注册/开关/成败留痕/独立事务/枚举/批量明细）；合同 26/26、类型/构建/制品及 quick 通过，demo 不动；用户 2026-12-14 实跑验收通过 |
+| `TASK-0629` | `done` | — | [AP 手册默认触发与团队按需参考](TASK-0629-ap-skill-team-scope.md)：三份手册与中英文技能说明已同步，合同 9/9；2026-12-14 存量门禁解除后 quick 复验 exit 0，碎片归 v0.1.6，收尾 done；真实模型行为验收另定。 |
 | `TASK-0628` | `blocked` | — | [Team 完成通知回声修复](TASK-0628-team-notification-echo-fix.md)：BUG-0225；旧红新绿，Desktop 147/147 + domain 96/96，完整 check 仅被用户选择保留的豁免/发布记录阻断，本地候选待验收。 |
-| `TASK-0627` | `blocked` | — | [eform 二开表列前缀规范](TASK-0627-eform-custom-table-column-prefix.md)：新表/新增列含公共列统一 t_custom_、存量保留；26/26、类型/构建/制品通过，quick 被存量 WAIVER-0008 到期阻断，用户授权本地存档，待门禁复验。 |
-| `TASK-0626` | `blocked` | — | [eform 正反向 SQL 强制配套](TASK-0626-eform-paired-rollback-sql.md)：规范/配套角色与卡已改，24/24、类型/构建/制品通过；quick 被存量 WAIVER-0008 到期阻断，用户授权本地存档，业务项目/demo 不动。 |
-| `TASK-0625` | `verifying` | — | [eform 正式全栈部署信息卡](TASK-0625-eform-fullstack-deployment-card.md)：数据库/前后端替换/重启/菜单按钮权限完整卡；22/22、类型/构建/制品及 quick 通过，demo 不动，待实机验收。 |
-| `TASK-0624` | `verifying` | — | [eform 字段类型两步判定](TASK-0624-eform-field-type-two-step-classification.md)：正式需求/原型已采用实体优先两步法；19/19、类型/构建/制品及 quick 通过，demo 无改动，待模型验收。 |
-| `TASK-0623` | `verifying` | — | [eform 主控职责与三种接手条件](TASK-0623-eform-coordinator-takeover-boundaries.md)：默认不代做，三种条件下接手；合同 17/17、类型/构建/制品及 quick 通过，待真实团队验收。 |
-| `TASK-0622` | `blocked` | PLAN-0033 | [AIMES 表单演示 Code Team](TASK-0622-aimes-form-demo-team.md)：120207 复盘收紧职责——开发只静态自审（DB 只读允许）、Git 写操作归部署、部署免制品复验并采信配置值；合同 25/25、类型通过，quick 仍为存量阻断，待模型验收。 |
+| `TASK-0627` | `done` | — | [eform 二开表列前缀规范](TASK-0627-eform-custom-table-column-prefix.md)：新表/新增列含公共列统一 t_custom_、存量保留；26/26、类型/构建/制品通过；2026-12-14 存量门禁解除后 quick 复验 exit 0，碎片在 v0.1.6，收尾 done。 |
+| `TASK-0626` | `done` | — | [eform 正反向 SQL 强制配套](TASK-0626-eform-paired-rollback-sql.md)：规范/配套角色与卡已改，24/24、类型/构建/制品通过；2026-12-14 存量门禁解除后 quick 复验 exit 0，碎片在 v0.1.6，收尾 done，业务项目/demo 不动。 |
+| `TASK-0625` | `done` | — | [eform 正式全栈部署信息卡](TASK-0625-eform-fullstack-deployment-card.md)：数据库/前后端替换/重启/菜单按钮权限完整卡；22/22、类型/构建/制品及 quick 通过，demo 不动；用户 2026-12-14 实跑验收通过 |
+| `TASK-0624` | `done` | — | [eform 字段类型两步判定](TASK-0624-eform-field-type-two-step-classification.md)：正式需求/原型已采用实体优先两步法；19/19、类型/构建/制品及 quick 通过，demo 无改动；用户 2026-12-14 实跑验收通过 |
+| `TASK-0623` | `done` | — | [eform 主控职责与三种接手条件](TASK-0623-eform-coordinator-takeover-boundaries.md)：默认不代做，三种条件下接手；合同 17/17、类型/构建/制品及 quick 通过；用户 2026-12-14 实跑验收通过 |
+| `TASK-0622` | `done` | PLAN-0033 | [AIMES 表单演示 Code Team](TASK-0622-aimes-form-demo-team.md)：120207 复盘收紧职责——开发只静态自审（DB 只读允许）、Git 写操作归部署、部署免制品复验并采信配置值；121003 的 CT 检验记录由 demo 团队跑通（提交 c6cee23 → 合入 dev 445f7f1 → 构建覆盖共享目录 → 菜单 id=553），用户确认运行效果符合预期。 |
 | `TASK-0621` | `verifying` | — | [仓库个人路径引用盘点与可移植性修复](TASK-0621-portable-repository-references.md)：Code 审计完整报告、历史探针和脱敏输出已入仓并定向复核；用户自行以 xquan 为基线运行 impact；控制器配置按 BUG-0224 暂缓。 |
 | `TASK-0620` | `done` | — | [历史任务台账收口](TASK-0620-task-ledger-closure.md)：同步 TASK-0600 至 TASK-0610 已合并状态。 |
 | `TASK-0619` | `done` | — | [Cloud 边界扫描测试降噪](TASK-0619-cloud-boundary-scan.md)：异步调度全量源码扫描，消除并发超时噪声。 |
@@ -66,55 +77,55 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0602` | `done` | — | [edit 保留混合换行原文](TASK-0602-edit-mixed-line-endings.md)：修复混合 LF/CRLF 文件未命中行被统一改写。 |
 | `TASK-0601` | `done` | — | [edit 模糊替换保留原文](TASK-0601-fuzzy-replace-origin.md)：修正模糊匹配替换改写无关内容及混合计数不一致。 |
 | `TASK-0600` | `done` | — | [edit 精确文本 replaceAll](TASK-0600-edit-replace-all.md)：跟进上游实现单文件全部出现处一次替换。 |
-| `TASK-0599` | `verifying` | — | [自定义 Provider 凭据引用缺失判定](TASK-0599-custom-provider-credential-ref.md)：避免 CLI 对未注入 credentialRef 的 provider 使用免密占位串。 |
-| `TASK-0598` | `verifying` | — | [Terminal 交互 PTY 基准趋势比较](TASK-0598-terminal-interactive-trend.md)：同机同夹具比较交互 shell 报告并产出 verdict。 |
+| `TASK-0599` | `done` | — | [自定义 Provider 凭据引用缺失判定](TASK-0599-custom-provider-credential-ref.md)：避免 CLI 对未注入 credentialRef 的 provider 使用免密占位串。 |
+| `TASK-0598` | `done` | — | [Terminal 交互 PTY 基准趋势比较](TASK-0598-terminal-interactive-trend.md)：同机同夹具比较交互 shell 报告并产出 verdict。 |
 | `TASK-0597` | `verifying` | — | [Terminal 交互 shell PTY 基准](TASK-0597-terminal-interactive-pty-bench.md)：覆盖真实 shell 命令写入、token 输出与退出边界。 |
-| `TASK-0596` | `verifying` | — | [Terminal fanout/真实 PTY 基准趋势比较](TASK-0596-terminal-session-trend.md)：同机同夹具比较输出合批与真实 PTY 洪水报告并产出 verdict。 |
-| `TASK-0595` | `verifying` | — | [Terminal 真实 PTY 输出洪水基准](TASK-0595-terminal-pty-flood-bench.md)：覆盖真实终端分块到主进程合批的字节完整性与事件循环延迟。 |
-| `TASK-0594` | `verifying` | — | [Terminal 输出事件合批 fanout 基准](TASK-0594-terminal-fanout-bench.md)：量化输出洪水下 data 事件压缩、字节完整性与退出 flush。 |
-| `TASK-0593` | `verifying` | — | [Terminal 输出事件合批性能优化](TASK-0593-terminal-output-batching.md)：合并高频小块输出，降低 renderer IPC 事件风暴。 |
-| `TASK-0592` | `verifying` | — | [Desktop 记忆模式保存失败反馈修复](TASK-0592-desktop-memory-mode-save-feedback.md)：模式切换保留已配置预算，保存失败/自动缺模型显示可见错误。 |
+| `TASK-0596` | `done` | — | [Terminal fanout/真实 PTY 基准趋势比较](TASK-0596-terminal-session-trend.md)：同机同夹具比较输出合批与真实 PTY 洪水报告并产出 verdict。 |
+| `TASK-0595` | `done` | — | [Terminal 真实 PTY 输出洪水基准](TASK-0595-terminal-pty-flood-bench.md)：覆盖真实终端分块到主进程合批的字节完整性与事件循环延迟。 |
+| `TASK-0594` | `done` | — | [Terminal 输出事件合批 fanout 基准](TASK-0594-terminal-fanout-bench.md)：量化输出洪水下 data 事件压缩、字节完整性与退出 flush。 |
+| `TASK-0593` | `done` | — | [Terminal 输出事件合批性能优化](TASK-0593-terminal-output-batching.md)：合并高频小块输出，降低 renderer IPC 事件风暴。 |
+| `TASK-0592` | `done` | — | [Desktop 记忆模式保存失败反馈修复](TASK-0592-desktop-memory-mode-save-feedback.md)：模式切换保留已配置预算，保存失败/自动缺模型显示可见错误。 |
 | `TASK-0591` | `verifying` | — | [Terminal 输出洪水基准趋势比较](TASK-0591-terminal-output-trend.md)：校验同机同夹具并输出 flood/replay 性能 verdict。 |
 | `TASK-0590` | `verifying` | — | [Terminal 输出洪水尾部缓冲性能优化](TASK-0590-terminal-output-ring-buffer.md)：建立输出 flood 基准并把尾部缓冲溢出改成摊销常量时间。 |
-| `TASK-0589` | `verifying` | — | [Desktop 记忆控制面并发打开数据库锁修复](TASK-0589-desktop-memory-control-concurrent-open.md)：记忆控制面复用进程内 store lease，避免首次/并发列表触发 database is locked。 |
+| `TASK-0589` | `done` | — | [Desktop 记忆控制面并发打开数据库锁修复](TASK-0589-desktop-memory-control-concurrent-open.md)：记忆控制面复用进程内 store lease，避免首次/并发列表触发 database is locked。 |
 | `TASK-0588` | `verifying` | — | [Packaged Desktop 首条开发任务落地 E2E 覆盖](TASK-0588-packaged-first-task-e2e.md)：本地确定性模型下验证首条 prompt 到响应/文件落地。 |
-| `TASK-0587` | `verifying` | — | [Desktop 创建智能体空简介回归修复](TASK-0587-desktop-agent-create-empty-description.md)：修复空白创建覆盖默认简介并让卡片不再误报配置缺失。 |
-| `TASK-0586` | `verifying` | — | [Desktop 记忆模式控件不可点击布局修复](TASK-0586-desktop-memory-mode-layout.md)：让记忆页根节点占满内容区，恢复模式切换点击。 |
-| `TASK-0585` | `verifying` | — | [Packaged Desktop Host MessagePort E2E 覆盖](TASK-0585-packaged-host-port-e2e.md)：真实 packaged renderer 验证 Host 端口握手到达协议层。 |
+| `TASK-0587` | `done` | — | [Desktop 创建智能体空简介回归修复](TASK-0587-desktop-agent-create-empty-description.md)：修复空白创建覆盖默认简介并让卡片不再误报配置缺失。 |
+| `TASK-0586` | `done` | — | [Desktop 记忆模式控件不可点击布局修复](TASK-0586-desktop-memory-mode-layout.md)：让记忆页根节点占满内容区，恢复模式切换点击。 |
+| `TASK-0585` | `done` | — | [Packaged Desktop Host MessagePort E2E 覆盖](TASK-0585-packaged-host-port-e2e.md)：真实 packaged renderer 验证 Host 端口握手到达协议层。 |
 | `TASK-0584` | `in_progress` | — | [Desktop 启动 safeStorage 阻塞修复](TASK-0584-startup-safe-storage-block.md)：空模型配置不再无谓触发 macOS 钥匙串授权。 |
 | `TASK-0583` | `verifying` | — | [Desktop baseline 隐藏窗口绘制信号识别](TASK-0583-desktop-baseline-hidden-paint.md)：识别 hidden-skipped renderer 日志，恢复准确启动测量。 |
 | `TASK-0582` | `verifying` | — | [Desktop 启动与内存趋势比较](TASK-0582-desktop-resource-trend.md)：比较同机同负载启动耗时与内存 p50 并输出机器可读 verdict。 |
 | `TASK-0581` | `verifying` | — | [Desktop 扫描冷热趋势比较](TASK-0581-desktop-scan-trend.md)：比较同负载 warm 扫描样本并输出机器可读 verdict。 |
 | `TASK-0580` | `verifying` | — | [Desktop 记忆/打包评审修补](TASK-0580-desktop-memory-packaging-review-followups.md)：修复记忆注册表启动阻断、SQLite prebuild 异平台裁剪与 packaged 记忆库运行验证。 |
 | `TASK-0575` | `verifying` | — | [Desktop 日常使用 QA 修复切片](TASK-0575-desktop-daily-use-qa-fixes.md)：修复 Fresh 走查发现的记忆 SQLite 驱动解析/目录自愈、dev 版本号回退、模型设置保存失败反馈与评审修补问题。 |
-| `TASK-0564` | `verifying` | — | [vetta-ui-design macOS 临时目录 realpath 修复](TASK-0564-vetta-design-macos-temp-realpath.md)：统一 Vite 测试 fixture 路径表示，解除 macOS CI 误红。 |
-| `TASK-0566` | `verifying` | — | [SSH deadline 测试确定性修复](TASK-0566-ssh-deadline-test-deterministic.md)：固定同步 deadline 计算窗口时钟，消除 macOS CI 1ms 误红。 |
-| `TASK-0567` | `verifying` | — | [自主发布 harness Git 配置隔离](TASK-0567-agent-release-test-gitconfig-isolation.md)：消除宿主机 URL rewrite 对发布器测试的污染。 |
+| `TASK-0564` | `done` | — | [vetta-ui-design macOS 临时目录 realpath 修复](TASK-0564-vetta-design-macos-temp-realpath.md)：统一 Vite 测试 fixture 路径表示，解除 macOS CI 误红。 |
+| `TASK-0566` | `done` | — | [SSH deadline 测试确定性修复](TASK-0566-ssh-deadline-test-deterministic.md)：固定同步 deadline 计算窗口时钟，消除 macOS CI 1ms 误红。 |
+| `TASK-0567` | `done` | — | [自主发布 harness Git 配置隔离](TASK-0567-agent-release-test-gitconfig-isolation.md)：消除宿主机 URL rewrite 对发布器测试的污染。 |
 | `TASK-0568` | `verifying` | — | [会话历史增量读取性能基准](TASK-0568-session-history-benchmark.md)：量化长会话列表、整读、缓存与追加读取。 |
 | `TASK-0569` | `verifying` | — | [打包 Desktop Host 端口修复](TASK-0569-desktop-host-port-dom-adapter.md)：修复实机新会话 Host 端口与空会话目录失败。 |
 | `TASK-0570` | `verifying` | — | [添加项目菜单项文案回归覆盖](TASK-0570-add-project-menu-regression.md)：防止菜单内“新建项目”入口丢失。 |
 | `TASK-0571` | `verifying` | — | [Markdown 渲染基准浏览器回退](TASK-0571-markdown-bench-browser-fallback.md)：缺少捆绑 Chromium 时自动使用系统 Chrome。 |
-| `TASK-0572` | `verifying` | — | [Markdown 基准浏览器回退评审修补](TASK-0572-markdown-bench-browser-review.md)：聚合缺失诊断并保持显式通道语义。 |
+| `TASK-0572` | `done` | — | [Markdown 基准浏览器回退评审修补](TASK-0572-markdown-bench-browser-review.md)：聚合缺失诊断并保持显式通道语义。 |
 | `TASK-0573` | `verifying` | — | [Markdown 基准正确性 Oracle](TASK-0573-markdown-bench-oracle.md)：性能结果必须与一次性渲染 oracle 同报。 |
-| `TASK-0574` | `verifying` | — | [扫描基线冷热拆分](TASK-0574-scan-cold-hot-baseline.md)：区分首轮冷缓存与后续热缓存性能样本。 |
-| `TASK-0577` | `verifying` | — | [侧栏拖拽手柄双击恢复默认宽度](TASK-0577-resize-handle-reset.md)：提供低学习成本的面板宽度恢复路径。 |
+| `TASK-0574` | `done` | — | [扫描基线冷热拆分](TASK-0574-scan-cold-hot-baseline.md)：区分首轮冷缓存与后续热缓存性能样本。 |
+| `TASK-0577` | `done` | — | [侧栏拖拽手柄双击恢复默认宽度](TASK-0577-resize-handle-reset.md)：提供低学习成本的面板宽度恢复路径。 |
 | `TASK-0578` | `verifying` | — | [会话历史基准趋势比较](TASK-0578-session-history-trend.md)：用基线对比输出机器可读改进/回归 verdict。 |
 | `TASK-0579` | `verifying` | — | [Markdown 渲染基准趋势比较](TASK-0579-markdown-render-trend.md)：用同场景基线对比输出机器可读改进/回归 verdict。 |
-| `TASK-0565` | `verifying` | — | [项目侧栏添加入口文案修正](TASK-0565-add-project-entry-copy.md)：入口按钮改为“添加项目”，菜单内“新建项目”保持不动。 |
+| `TASK-0565` | `done` | — | [项目侧栏添加入口文案修正](TASK-0565-add-project-entry-copy.md)：入口按钮改为“添加项目”，菜单内“新建项目”保持不动。 |
 | `TASK-0563` | `verifying` | — | [Release 沙盒豁免变量收口](TASK-0563-release-sandbox-warning.md)：移除过期一次性豁免对正式发布的降级和误导文案。 |
 | `TASK-0562` | `verifying` | — | [Release 文档硬化](TASK-0562-release-doc-hardening.md)：修正发布凭据边界、动态平台数量与任务登记。 |
 | `TASK-0561` | `verifying` | — | [Release 评审合同修补](TASK-0561-release-review-contract-repair.md)：修正任务登记、runbook 与部分凭据缺失覆盖。 |
 | `TASK-0560` | `verifying` | — | [Release 平台范围文档与测试补强](TASK-0560-release-docs-test-followup.md)：修正三平台文档承诺并覆盖无 macOS 凭据矩阵。 |
 | `TASK-0548` | `verifying` | — | [批量队列状态面板本地化、单遍统计与视觉 token 收口](TASK-0548-batch-queue-status-polish.md)：英文界面去硬编码中文，计数单遍聚合，失败/等待状态改语义 token。 |
-| `TASK-0556` | `verifying` | — | [命令退出 flush 事件循环让渡修复](TASK-0556-exit-flush-eventloop-yield.md)：保留退出边界输出，并在后台任务完成前等待输出文件 flush 闭合。 |
+| `TASK-0556` | `done` | — | [命令退出 flush 事件循环让渡修复](TASK-0556-exit-flush-eventloop-yield.md)：保留退出边界输出，并在后台任务完成前等待输出文件 flush 闭合。 |
 | `TASK-0559` | `verifying` | — | [Desktop release 平台范围收口](TASK-0559-release-platform-scope.md)：默认只发布 Windows/macOS，Linux 改为手动显式 opt-in。 |
-| `TASK-0558` | `verifying` | — | [Windows affected tests 超时预算修复](TASK-0558-windows-affected-test-timeout.md)：Windows matrix job 使用独立 90 分钟预算，避免完整桌面影响面被 45 分钟误杀。 |
-| `TASK-0557` | `verifying` | — | [会话历史回填测试同步修复](TASK-0557-session-history-backfill-test-sync.md)：用显式轮询等待 canonical 历史落 store，消除微任务/计时器顺序偶红。 |
+| `TASK-0558` | `done` | — | [Windows affected tests 超时预算修复](TASK-0558-windows-affected-test-timeout.md)：Windows matrix job 使用独立 90 分钟预算，避免完整桌面影响面被 45 分钟误杀。 |
+| `TASK-0557` | `done` | — | [会话历史回填测试同步修复](TASK-0557-session-history-backfill-test-sync.md)：用显式轮询等待 canonical 历史落 store，消除微任务/计时器顺序偶红。 |
 | `TASK-0553` | `verifying` | — | [McpAppSurface ready 测试竞态修复](TASK-0553-mcp-app-ready-test-flake.md)：先同步 listener 就绪再验证 origin 拒绝，消除 effect 挂载偶红。 |
 | `TASK-0551` | `verifying` | — | [本地观测 append 热路径优化](TASK-0551-observability-append-performance.md)：移除稳态全量扫描/排序，保留精确容量淘汰语义。 |
 | `TASK-0549` | `verifying` | — | [Bash 终端卡片后台任务状态本地化收口](TASK-0549-bash-terminal-i18n-polish.md)：英文界面去硬编码中文，保留现有终端卡片语义。 |
-| `TASK-0555` | `verifying` | — | [命令退出 flush 宽限期修正](TASK-0555-command-exit-flush-grace.md)：扩大 close 宽限预算，兼顾高负载 CI 输出保留与 daemon 有界返回。 |
-| `TASK-0554` | `verifying` | — | [远程命令测试超时预算修复](TASK-0554-remote-command-test-timeout.md)：测试超时与 20 秒命令预算对齐，消除 macOS CI 高负载误红。 |
+| `TASK-0555` | `done` | — | [命令退出 flush 宽限期修正](TASK-0555-command-exit-flush-grace.md)：扩大 close 宽限预算，兼顾高负载 CI 输出保留与 daemon 有界返回。 |
+| `TASK-0554` | `done` | — | [远程命令测试超时预算修复](TASK-0554-remote-command-test-timeout.md)：测试超时与 20 秒命令预算对齐，消除 macOS CI 高负载误红。 |
 | `TASK-0552` | `verifying` | — | [命令工具退出边界输出保留修复](TASK-0552-command-output-flush.md)：修复 exit/close 竞态导致短输出丢失，保持 daemon 管道有界返回。 |
 | `TASK-0550` | `verifying` | — | [macOS installed-package-root 路径比较](TASK-0550-macos-installed-package-root-test.md)：测试按 realpath 比较同一路径，消除 macOS `/var` 符号链接误红。 |
 | `TASK-0547` | `verifying` | PLAN-0032 | [预设认领缺口收口](TASK-0547-preset-claim-gaps.md)：改写移植上游 69edb1958 余量——成员解析排除自建、认领可信度分级与去重。 |
@@ -158,16 +169,16 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0505` | `verifying` | PLAN-0032 | [通用「列表 + 详情」分屏布局与本地面板第一批](TASK-0505-list-detail-layout-and-first-panels.md)：PLAN-0032 P4；P4a~P4c 已集成 main，P4d WeKnora 由 TASK-0506 承接收口；待用户实机走查。 |
 | `TASK-0507` | `verifying` | PLAN-0032 | [Allstar 页头「打开项目/新建会话」迁入 ButtonGroup](TASK-0507-allstar-header-button-group.md)：PLAN-0032 P5a；并行 worktree，仅 `AllstarDevHomePageView.tsx` 独占，待派工。 |
 | `TASK-0506` | `verifying` | PLAN-0032 | [WeKnora 接入 SplitDetailLayout，平铺 props 收 view model](TASK-0506-weknora-split-detail-and-view-model.md)：PLAN-0032 P4d；最大回归面（68 个测试文件），并行 worktree，`weknora/` 整目录独占，待派工。 |
-| `TASK-0492` | `verifying` | — | [版块会话行接入三项操作菜单](TASK-0492-allstar-session-row-menu.md)：BUG-0194，抽 `AllstarSessionRow`（标题按钮 + `···` 菜单：重命名/在文件夹打开/删除），20/20 + 4/4 + `check:quick` 全绿，待实机走查。 |
-| `TASK-0491` | `verifying` | — | [版块首页卡片放大 125% 并拉开左右间距](TASK-0491-allstar-home-card-density.md)：REQ-0030，列宽 13rem→16.25rem、`gap-x` 12→32px，契约测试 18/18 + `check:quick` 全绿，待用户目视。 |
-| `TASK-0490` | `verifying` | — | [Allstar 版块首页未撑满内容区宽度](TASK-0490-allstar-home-width-fill.md)：BUG-0193，页面根补 `w-full`（与 `min-w-0` 并存），定向测试 22/22 + `check:quick` 全绿，待用户实机走查。 |
+| `TASK-0492` | `done` | — | [版块会话行接入三项操作菜单](TASK-0492-allstar-session-row-menu.md)：BUG-0194，抽 `AllstarSessionRow`（标题按钮 + `···` 菜单：重命名/在文件夹打开/删除），20/20 + 4/4 + `check:quick` 全绿；用户 2026-12-14 真机走查菜单展开且不导航、「打开会话数据目录」落到会话 JSONL，验收通过。 |
+| `TASK-0491` | `done` | — | [版块首页卡片放大 125% 并拉开左右间距](TASK-0491-allstar-home-card-density.md)：REQ-0030，列宽 13rem→16.25rem、`gap-x` 12→32px，契约测试 18/18 + `check:quick` 全绿；用户 2026-12-14 截图实测卡宽 271 逻辑px、间距 32 逻辑px、4 列吻合 `auto-fill` 公式，验收通过。 |
+| `TASK-0490` | `done` | — | [Allstar 版块首页未撑满内容区宽度](TASK-0490-allstar-home-width-fill.md)：BUG-0193，页面根补 `w-full`（与 `min-w-0` 并存），定向测试 22/22 + `check:quick` 全绿；用户 2026-12-14 截图实测网格右缘贴内容区、页头右簇对齐，验收通过。 |
 | `TASK-0489` | `verifying` | — | [普通会话删除失败反馈与副作用顺序](TASK-0489-session-delete-failure-feedback.md)：BUG-0191 已修复——删除编排收口 panel model，失败 Toast+保留标记/路由，清理移后，完成时判定活动会话；红 12→绿 27/27 + 邻近回归 30/30 + `bun run check` 全绿；待独立复查与实机验收。 |
 | `TASK-0488` | `done` | — | [文件路径策略拒绝结构化错误](TASK-0488-file-policy-error-result.md)：BUG-0190，红4→绿4文件75/75，独立审查无阻断；用户 2026-11-18 实机验收通过；候选仍 integration pending（未合 dev）。 |
 | `TASK-0487` | `done` | — | [Provider逐事件取消监听配对释放](TASK-0487-provider-abort-listener-cleanup.md)：BUG-0189，红监听35≠1→绿5文件83/83，独立审查无阻断；2026-11-18 工程核对 `nextAttemptStep` 具名回调+finally 配对释放且定向 36/36，经用户同意按工程合同验收；候选仍 integration pending。 |
 | `TASK-0486` | `verifying` | — | [自适应流水线 P2 委任机制](TASK-0486-delegation-mechanism.md)：REQ-0034；两提交 30a3dadb0+b0b04534a 定向全绿；件4降级（LLM 读域描述）；待实机验收+用户自跑 impact/完整 check；serial。 |
 | `TASK-0483` | `verifying` | — | [Code 会话热追踪开关](TASK-0483-session-hot-tracking-toggle.md)：默认开、runtimeId 内存态、生产消费同源；定向 52/52、impact 1328/1329（1 例 session-switch 存疑待分诊）；完整 check 按用户指示跳过；serial，本地 Task 分支，不动团队域与远程 Git。 |
 | `TASK-0482` | `done` | PLAN-0031 | [Windows 电脑操作](TASK-0482-windows-computer-use.md)：BUG-0186 已补回执/观察的前台窗口与 IME 只读反馈；先红后绿、原生 31/31、资源同步核验通过；用户 2026-11-18 实机验收通过（含全桌面操作与停止/找回）；候选仍 integration pending，未发布安装包。 |
-| `TASK-0481` | `verifying` | PLAN-0027 | [已有会话增量模式更新](TASK-0481-session-event-mode.md)：11-17续修F09测试合同，红5→绿4文件22/22，独立审查无本项阻断；完整check受既有类型/声明头/过期waiver阻断，本地Task候选、integration pending，未宣称工程完成。 |
+| `TASK-0481` | `done` | PLAN-0027 | [已有会话增量模式更新](TASK-0481-session-event-mode.md)：11-17续修F09测试合同，红5→绿4文件22/22，独立审查无本项阻断；完整check受既有类型/声明头/过期waiver阻断，本地Task候选；用户 2026-12-14 实机验收通过。 |
 | `TASK-0480` | `done` | — | [eform-craft AIMES CustomDev 五角色团队改造](TASK-0480-eform-craft-customdev-team.md)：REQ-0032；五角色/19 Skills 完成，合同 14/14、包内 tsc、定向 Biome/守卫通过；构建包 41 文件与源码清单一致；用户 2026-11-18 实机验收通过；候选仍 integration pending，未发布。 |
 | `TASK-0470` | `done` | PLAN-0029 | [会话标题与建议子域迁移](TASK-0470-session-title-host-domain.md) |
 | `TASK-0471` | `done` | PLAN-0029 | [会话 plan-mode 子域迁移](TASK-0471-session-plan-mode-host-domain.md) |
@@ -192,8 +203,8 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0450` | `done` | PLAN-0029 | [研发控制器集成目标配置化](TASK-0450-controller-integration-target-config.md) |
 | `TASK-0449` | `done` | PLAN-0029 | [Desktop 包边界小修与仓库地图补全](TASK-0449-desktop-boundary-small-fixes.md) |
 | `TASK-0448` | `in_progress` | PLAN-0029 | [Desktop 分进程资源基线测量脚本与基线记录](TASK-0448-desktop-resource-baseline-script.md) |
-| `TASK-0446` | `verifying` | — | [Use portable local temp fixtures for remote POSIX path tests (BUG-0181)](TASK-0446-runtime-node-remote-path-tests-use-posix-tmp.md) |
-| `TASK-0445` | `verifying` | — | [Select the exposed chunk in the plugin-vite shared React test (BUG-0180)](TASK-0445-plugin-vite-test-selects-bootstrap-chunk.md) |
+| `TASK-0446` | `done` | — | [Use portable local temp fixtures for remote POSIX path tests (BUG-0181)](TASK-0446-runtime-node-remote-path-tests-use-posix-tmp.md) |
+| `TASK-0445` | `done` | — | [Select the exposed chunk in the plugin-vite shared React test (BUG-0180)](TASK-0445-plugin-vite-test-selects-bootstrap-chunk.md) |
 | `TASK-0444` | `verifying` | PLAN-0014 | [Scripts 面板补齐中英文案与插值合同（BUG-0081）](TASK-0444-scripts-panel-locale-contract.md) |
 | `TASK-0443` | `verifying` | — | [Normalize Windows TEMP aliases for agent Git snapshots (BUG-0179)](TASK-0443-windows-temp-short-path-git-root-check.md) |
 | `TASK-0442` | `verifying` | PLAN-0028 | [Ignore stale AI edit targets on file-panel mount (BUG-0178)](TASK-0442-stale-edit-target-replayed-on-panel-mount.md) |
@@ -202,7 +213,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0439` | `verifying` | PLAN-0028 | [Team 首发 handoff 失败不再自动重发（BUG-0177）](TASK-0439-handoff-failure-loop.md) |
 | `TASK-0438` | `verifying` | PLAN-0028 | [Team 工作区校验纳入开发册（BUG-0176）](TASK-0438-team-workspace-dev-book.md) |
 | `TASK-0437` | `verifying` | PLAN-0028 | [CREATE 返回透传会话档位（BUG-0174）](TASK-0437-create-returns-profile.md) |
-| `TASK-0436` | `verifying` | PLAN-0028 | [文件页签卸载不再回拉面板宽度（BUG-0175）](TASK-0436-unmount-preview-width.md) |
+| `TASK-0436` | `done` | PLAN-0028 | [文件页签卸载不再回拉面板宽度（BUG-0175）](TASK-0436-unmount-preview-width.md) |
 | `TASK-0435` | `verifying` | PLAN-0028 | [编辑目标按来源身份过滤（BUG-0173 / F03）](TASK-0435-edit-target-cross-workspace.md) |
 | `TASK-0434` | `verifying` | PLAN-0028 | [LLM 行为热追踪收敛为 code 模式独有（REQ-0030 / 报告 §11.3）](TASK-0434-hot-tracking-code-only.md) |
 | `TASK-0433` | `verifying` | PLAN-0028 | [新建 code 会话恢复四页签默认（BUG-0172）](TASK-0433-new-session-tab-defaults.md) |
@@ -211,7 +222,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0430` | `done` | PLAN-0028 | [coding 增量行侧栏漏过滤修复（BUG-0169）](TASK-0430-incremental-coding-sidebar-leak.md)<br>chenxvhua 补充（状态 `done`；Plan `PLAN-0028`）：2026-11-18 批次收尾——impact 47/49 包绿（失败包零改动，环境所致）、完整 check exit 0，本任务实机不适用；`verifying` → `done`，候选 integration pending。 |
 | `TASK-0429` | `verifying` | PLAN-0028 | [同一 AI 文件再次编辑跟回内嵌预览（BUG-0168）](TASK-0429-ai-file-edit-refollow.md) |
 | `TASK-0428` | `verifying` | PLAN-0028 | [开发册项目闭环：候选与补拉以版块册为事实源（BUG-0167）](TASK-0428-allstar-book-project-closure.md) |
-| `TASK-0427` | `verifying` | PLAN-0028 | [修复终端输出摘要内存保留（BUG-0166）](TASK-0427-terminal-output-retention.md) |
+| `TASK-0427` | `done` | PLAN-0028 | [修复终端输出摘要内存保留（BUG-0166）](TASK-0427-terminal-output-retention.md) |
 | `TASK-0426` | `verifying` | PLAN-0028 | [修复 Git 页签分支名解析（BUG-0165）](TASK-0426-git-branch-status-parse.md) |
 | `TASK-0425` | `verifying` | PLAN-0027 | [Code 模式会话独立、初始化与 LLM 热跟踪总体检测](TASK-0425-code-mode-comprehensive-audit.md) |
 | `TASK-0423` | `in_progress` | PLAN-0027 | [M1 版块壳：/allstar 专属路由、项目空间、会话管理与配置 v1](TASK-0423-allstar-dev-section-shell.md) |
@@ -221,8 +232,8 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0416` | `verifying` | — | [控制器进程测试的取消、收尾与独立建库夹具](TASK-0416-agent-test-fixture-lifecycle.md) |
 | `TASK-0415` | `verifying` | — | [候选差异批量读取与安全分类语义保持](TASK-0415-agent-git-change-batching.md) |
 | `TASK-0414` | `verifying` | — | [市场流程测试的 manifest 网络隔离](TASK-0414-marketplace-test-network-isolation.md) |
-| `TASK-0413` | `verifying` | — | [CLI Runtime 合同测试的记忆包源码解析](TASK-0413-cli-runtime-source-resolution.md) |
-| `TASK-0412` | `verifying` | — | [Desktop 交付失败基线复核与组合门禁](TASK-0412-desktop-delivery-baseline.md) |
+| `TASK-0413` | `done` | — | [CLI Runtime 合同测试的记忆包源码解析](TASK-0413-cli-runtime-source-resolution.md) |
+| `TASK-0412` | `done` | — | [Desktop 交付失败基线复核与组合门禁](TASK-0412-desktop-delivery-baseline.md) |
 | `TASK-0410` | `verifying` | PLAN-0026 | [共享资源 gate 的可取消、有界、公平准入与 OCR 接线](TASK-0410-shared-resource-admission.md) |
 | `TASK-0409` | `verifying` | PLAN-0025 | [设计方向选择与质量检查闭环](TASK-0409-design-direction-quality.md) |
 | `TASK-0408` | `verifying` | PLAN-0025 | [设计画布真实图片搜索、导入与来源追溯](TASK-0408-design-real-image-assets.md) |
@@ -258,16 +269,16 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0339` | `verifying` | — | [browser_tab 可纠正错误与有界止损](TASK-0339-browser-tab-correctable-errors-stop-loss.md) |
 | `TASK-0329` | `blocked` | PLAN-0019 | [GitHub 与 CI 只读信号采集](TASK-0329-readonly-signal-collection.md) |
 | `TASK-0321` | `verifying` | — | [预算受限下收敛 CI 触发面](TASK-0321-ci-budget-trigger-slimming.md) |
-| `TASK-0319` | `verifying` | — | [侧边栏入口改名：「能力」→「技能与连接器」，「设计」→「原型设计」](TASK-0319-sidebar-nav-labels.md) |
+| `TASK-0319` | `done` | — | [侧边栏入口改名：「能力」→「技能与连接器」，「设计」→「原型设计」](TASK-0319-sidebar-nav-labels.md)：用户 2026-12-14 dev 实例目视两个新名称生效、点击仍进原页面，验收通过。 |
 | `TASK-0318` | `verifying` | — | [桌面端「智能客服」直连 WeKnora](TASK-0318-weknora-customer-service.md) |
 | `TASK-0308` | `verifying` | — | [doctor 双出口：openforge doctor 子命令与诊断包解析记录（REQ-0016 A2）](TASK-0308-doctor-cli-and-diagnostics-export.md) |
 | `TASK-0307` | `verifying` | — | [受管编码工具 inspect() 解析记录与缓存侧 version 标记（REQ-0016 A1）](TASK-0307-managed-tool-inspect-and-version-marker.md) |
-| `TASK-0306` | `verifying` | — | [模型设置页脚显示运行时真实配置路径（BUG-0130）](TASK-0306-models-config-path-footer.md) |
+| `TASK-0306` | `done` | — | [模型设置页脚显示运行时真实配置路径（BUG-0130）](TASK-0306-models-config-path-footer.md)：用户 2026-12-14 dev 实例目视页脚显示真实 `models.json` 绝对路径，验收通过（注释层旧字样清理另窗口）。 |
 | `TASK-0303` | `verifying` | — | [BUG-0128 归因修订（DSH 定案）与仓库根完整性标签全树重置](TASK-0303-bug0128-attribution-revision-and-root-reclaim.md) |
 | `TASK-0302` | `verifying` | — | [dev 启动前自愈 Electron 二进制的 Low 完整性标签（保留 Chromium 沙箱）](TASK-0302-dev-electron-integrity-label-self-heal.md) |
 | `TASK-0301` | `verifying` | — | [dev 启动器对 GPU 沙箱 FATAL 自动回退一次](TASK-0301-dev-gpu-sandbox-auto-fallback.md) |
 | `TASK-0287` | `verifying` | — | [session-interrupt 健康判据识别「主控等子代理」，消除长任务全程误报](TASK-0287-interrupt-health-subagent-wait.md) |
-| `TASK-0286` | `verifying` | — | [team 链 IPC 错误接入 describeError 翻译层，消灭 [object Object]](TASK-0286-team-ipc-error-translation.md) |
+| `TASK-0286` | `done` | — | [team 链 IPC 错误接入 describeError 翻译层，消灭 [object Object]](TASK-0286-team-ipc-error-translation.md) |
 | `TASK-0285` | `verifying` | — | [团队会话 send 路径对 runtime 损坏态自愈或给出可读恢复指引](TASK-0285-team-send-self-heal.md) |
 | `TASK-0284` | `verifying` | — | [收尾重配对 runtime 未加载的成员会话幂等化](TASK-0284-team-reconfig-idempotent-dispose.md) |
 | `TASK-0282` | `verifying` | — | [远端资源读取观测：计数与累计耗时（零行为变更）](TASK-0282-remote-resource-read-observability.md) |
@@ -278,8 +289,8 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0277` | `verifying` | — | [技能展示读取不再把远端绝对路径当本机路径](TASK-0277-remote-skill-presentation-read.md) |
 | `TASK-0276` | `verifying` | — | [终端 owner 与事件订阅的生命周期监听器成组解绑](TASK-0276-terminal-lifecycle-listener-release.md) |
 | `TASK-0275` | `verifying` | — | [report-canvas 展示描述改用 Schema 支持的 canvas 枚举](TASK-0275-report-canvas-canvas-enum.md) |
-| `TASK-0273` | `verifying` | — | [eform-craft 三版块团队化（REQ-0015 实施）](TASK-0273-eform-team-preset.md) |
-| `TASK-0272` | `verifying` | — | [eform-craft 电子表单还原预置插件（REQ-0014 一期实施）](TASK-0272-eform-craft-preset.md) |
+| `TASK-0273` | `done` | — | [eform-craft 三版块团队化（REQ-0015 实施）](TASK-0273-eform-team-preset.md) |
+| `TASK-0272` | `done` | — | [eform-craft 电子表单还原预置插件（REQ-0014 一期实施）](TASK-0272-eform-craft-preset.md) |
 | `TASK-0271` | `verifying` | — | [ac-blackbox 自测中通道失效降级路径（技能合同补漏）](TASK-0271-ac-blackbox-channel-failure-degradation.md) |
 | `TASK-0270` | `verifying` | PLAN-0003 | [修复文档站生产访问与搜索链路](TASK-0270-docs-site-runtime-routing-search.md) |
 | `TASK-0269` | `ready` | PLAN-0014 | [重进运行中会话的排队消息显示（对照上游 61072cbb3，defer 至依赖收口）](TASK-0269-reentry-queued-messages.md) |
@@ -288,7 +299,7 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0266` | `verifying` | PLAN-0014 | [Responses/Codex 传输方式设置（同步上游 0.5.62 传输面）](TASK-0266-responses-transport-setting.md) |
 | `TASK-0265` | `verifying` | PLAN-0014 | [插件模型图像输入能力保留（对照上游 c8fa6fbe2）](TASK-0265-plugin-model-image-capability.md) |
 | `TASK-0264` | `verifying` | PLAN-0014 | [流式回复写完后末尾短语立即恢复全亮（同步上游 22293f956）](TASK-0264-streaming-tail-phrase-restore.md) |
-| `TASK-0263` | `verifying` | PLAN-0014 | [网关流内瞬时错误标记可重试（同步上游 0.5.62）](TASK-0263-gateway-stream-transient-retry.md) |
+| `TASK-0263` | `done` | PLAN-0014 | [网关流内瞬时错误标记可重试（同步上游 0.5.62）](TASK-0263-gateway-stream-transient-retry.md) |
 | `TASK-0262` | `verifying` | — | [压缩提交前排空在途追加并刷新版本，消除与事件循环的版本竞态](TASK-0262-compaction-version-race.md) |
 | `TASK-0261` | `verifying` | — | [续跑条改用 runtime session id：拆开门控与宿主调用的语义](TASK-0261-resume-bar-runtime-id-seam.md) |
 | `TASK-0260` | `verifying` | — | [团队会话删除改为删除优先：清理失败降级记录、不再掀翻删除](TASK-0260-team-session-delete-robust-cleanup.md) |
@@ -298,18 +309,18 @@ rg -n '^status: (draft|ready|in_progress|blocked|verifying)$' project/tasks -g '
 | `TASK-0250` | `done` | — | [runtime-node 用户可见报错与工具描述去遗留品牌名](TASK-0250-runtime-user-visible-brand-strings.md)<br>chenxvhua 补充（状态 `done`；Plan `—`）：2026-11-18 静态核查确认报错/描述文案全改、`runtime-node` 内 `\bVetta\b` 仅 5 处且均为冻结标识与注释；勘误：兜底路径已由 TASK-0441 指向 OpenForge（该 Task 仍 verifying），候选 integration pending。 |
 | `TASK-0249` | `in_progress` | — | [agent 身份行与 CLI 指引按品牌档位渲染](TASK-0249-agent-identity-and-cli-guidance-brand.md) |
 | `TASK-0248` | `verifying` | — | [dev:electron 启动前校验并自愈 Electron 二进制](TASK-0248-electron-binary-dev-guard.md) |
-| `TASK-0241` | `verifying` | — | [修复团队会话失败终态的同步渲染循环（BUG-0101）](TASK-0241-team-error-state-update-loop.md) |
+| `TASK-0241` | `done` | — | [修复团队会话失败终态的同步渲染循环（BUG-0101）](TASK-0241-team-error-state-update-loop.md)：测量循环已修（155 例 + 实机红→绿）；用户 2026-12-14 决定收尾，再遇崩溃另开新 Bug。 |
 | `TASK-0240` | `verifying` | — | [SSH 远程项目文件传输（上传/下载）](TASK-0240-ssh-file-transfer.md) |
 | `TASK-0239` | `verifying` | — | [updater 检查错误分类：无 feed 配置与 feed 404 降为「配置不可用」结论](TASK-0239-updater-expected-check-errors.md) |
 | `TASK-0238` | `verifying` | — | [Windows CLI shim 目标占用降级：内容等价静默跳过、真差异有界重试 + warn 降级](TASK-0238-cli-shim-eperm-degrade.md) |
 | `TASK-0237` | `verifying` | — | [allstar-coding 补 fs.read/fs.write 权限声明：fence-log 追加与 state.md 兜底恢复可用](TASK-0237-allstar-fence-fs-permissions.md) |
-| `TASK-0236` | `verifying` | — | [诊断日志统一抛值序列化：新增 describeError 并接入三处丢信息站点](TASK-0236-log-error-serialization.md) |
-| `TASK-0235` | `verifying` | — | [会话文件锁协议强化：退避放宽、持有期心跳、超时携带持有者信息](TASK-0235-conversation-file-lock-hardening.md) |
-| `TASK-0234` | `verifying` | — | [内置浏览器导航 API 迁移到 `navigationHistory`](TASK-0234-webcontents-navigation-history.md) |
+| `TASK-0236` | `done` | — | [诊断日志统一抛值序列化：新增 describeError 并接入三处丢信息站点](TASK-0236-log-error-serialization.md) |
+| `TASK-0235` | `done` | — | [会话文件锁协议强化：退避放宽、持有期心跳、超时携带持有者信息](TASK-0235-conversation-file-lock-hardening.md) |
+| `TASK-0234` | `done` | — | [内置浏览器导航 API 迁移到 `navigationHistory`](TASK-0234-webcontents-navigation-history.md) |
 | `TASK-0233` | `verifying` | — | [代理设置文本提交加有效性门](TASK-0233-proxy-invalid-commit-gate.md) |
 | `TASK-0232` | `verifying` | — | [assertCapability 区分「未被认领」与「能力被拒」两类错误](TASK-0232-delete-capability-error-split.md) |
 | `TASK-0231` | `verifying` | — | [异步上下文投递瞬态拒绝时记录降级为 next-turn 投递](TASK-0231-continuation-context-preserve.md) |
-| `TASK-0230` | `verifying` | — | [transformMessages 尾部孤儿 tool_calls 补合成结果](TASK-0230-transform-tool-calls-tail-flush.md) |
+| `TASK-0230` | `done` | — | [transformMessages 尾部孤儿 tool_calls 补合成结果](TASK-0230-transform-tool-calls-tail-flush.md) |
 | `TASK-0229` | `verifying` | — | [内置浏览器 detached view 上限 + LRU 驱逐](TASK-0229-browser-view-lru-eviction.md) |
 | `TASK-0228` | `verifying` | — | [team 成员 runtime 恢复按成员隔离失败：成功保留、失败留旧条目、自身半成品回收](TASK-0228-team-member-restore-isolation.md) |
 | `TASK-0227` | `verifying` | — | [recovery_required 的入坞恢复：存首因 + 下一次 admission 经 resumeSession 原地收敛](TASK-0227-session-recovery-admission.md) |

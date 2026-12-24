@@ -1,7 +1,7 @@
 ---
 id: TASK-0306
 type: task
-status: verifying
+status: done
 priority: P3
 owner: apps/desktop
 requirement:
@@ -41,7 +41,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-10-18
-updated: 2026-10-18
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -101,3 +101,13 @@ updated: 2026-10-18
 - 未运行及原因：实机设置页/通用设置页目验（交用户）；`resetWorkspace`/MCP 提示为薄接线无既有测试文件，未新增独立套件（行为由快照类型与 enrichment 约束）。
 - Worktree：主工作区串行，未拆出。
 - 剩余风险：注释层 `~/.vetta` 字样实测 60+ 处（apps/desktop、packages/* 源码与 examples；dist 为生成物不计数），非用户可见，登记在 BUG-0130 待后续批量清理（涉及上游同步 diff 成本，需单独窗口）。
+
+## 2026-12-14 收尾
+
+人工功能验收完成：用户 2026-12-14 报「0130/0306 可以」，在 dev 实例设置 → 模型配置页确认页脚显示当前环境真实的 `models.json` 绝对路径（默认 `~/.openforge/agent/models.json`，随 `VETTA_HOME`/`VETTA_CONFIG_DIR` 变化），硬编码旧品牌路径不再出现。
+
+合同 Given/When/Then 成立：页脚取的仍是主进程 `MODELS_CONFIG_PATH`（新只读 IPC `vetta:models:config-path` → `models.configPath()`），未引入第二条取值路径；`models.get/set` 合同与读写、迁移行为零变化。
+
+验收边界：本次目视覆盖模型页脚；同族扩展（MCP JSON 编辑器提示、`defaultWorkspaceCwd` 与 `resetWorkspace` 的行为级修复）属代码与单测覆盖范围，未在本次逐项目视。注释层历史 `~/.vetta` 字样清理仍是待办，与功能验收无关。
+
+状态变更：`verifying → done`（`integration_status` 本就为 `integrated`）。发布说明沿用 `fragments/v0.1.5` 既有归属，本次无新增文案。本次无代码改动，故未重跑定向测试；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

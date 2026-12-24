@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 export const CONVERSATION_STORAGE_ERROR_CODES = {
 	ALREADY_EXISTS: "conversation_already_exists",
 	CLOSED: "conversation_repository_closed",
@@ -17,11 +18,21 @@ export type ConversationStorageErrorCode =
 
 export class ConversationStorageError extends Error {
 	readonly code: ConversationStorageErrorCode;
+	/** Safe mutation stage; never includes message/prompt/tool contents. */
+	readonly stage?: string;
+	/** Schema field location when available. */
+	readonly path?: string;
 
-	constructor(code: ConversationStorageErrorCode, message: string, options?: ErrorOptions) {
+	constructor(
+		code: ConversationStorageErrorCode,
+		message: string,
+		options?: ErrorOptions & { readonly stage?: string; readonly path?: string },
+	) {
 		super(message, options);
 		this.name = "ConversationStorageError";
 		this.code = code;
+		this.stage = options?.stage;
+		this.path = options?.path;
 	}
 }
 

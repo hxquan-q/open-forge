@@ -216,6 +216,7 @@ export class ComposedRuntimeFactory<TCreateOptions> implements KernelRuntimeFact
 				onConversationContinued: resources.onConversationContinued
 					? (result) => resources.onConversationContinued?.(result)
 					: undefined,
+				observationPublisher: this.options.observationPublisher,
 			});
 			const sessionIdRef = { current: resources.sessionId };
 			const sessionOptions = {

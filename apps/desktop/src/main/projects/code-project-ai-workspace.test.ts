@@ -1,8 +1,12 @@
 // Copyright The Open Forge contributors.
-import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, rmdir, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { resolveCodeProjectAiWorkspace } from "@vetta/runtime-desktop";
+import {
+	emptyCodeProjectConfig,
+	readExportableCodeProjectConfig,
+	resolveCodeProjectAiWorkspace,
+} from "@vetta/runtime-desktop";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	deleteCodeProjectAiWorkspace,
@@ -99,21 +103,130 @@ describe("ensureCodeProjectAiWorkspace Memory/Journal migration", () => {
 		await mkdir(dirname(oldConfig), { recursive: true });
 		await writeFile(oldConfig, "legacy project config");
 
-		expect(await readCodeProjectConfig(project, { vettaHome })).toEqual({ exists: false, content: "" });
+		expect(await readCodeProjectConfig(project, { vettaHome })).toEqual({
+			config: emptyCodeProjectConfig(),
+			pending: false,
+			saved: false,
+			legacy: false,
+		});
+		await expect(stat(resolveCodeProjectAiWorkspace(project, { vettaHome }).directory)).rejects.toMatchObject({
+			code: "ENOENT",
+		});
 		expect(await readFile(oldConfig, "utf8")).toBe("legacy project config");
 	});
 
-	it("preserves arbitrary project config text, including an explicitly empty file", async () => {
+	it("previews legacy Markdown without writing, backs it up byte-for-byte and can restore it on rollback", async () => {
 		const { project, vettaHome } = await fixture();
 		const options = { vettaHome };
-		const original = "# Project\n\n  arbitrary text\n";
+		const directory = resolveCodeProjectAiWorkspace(project, options).directory;
+		const markdown = join(directory, "project-config.md");
+		const backup = join(directory, "project-config.legacy.md");
+		const json = join(directory, "project-config.json");
+		const original = Buffer.from("\uFEFF# Project\r\n\r\n  arbitrary text\r\n");
+		await mkdir(directory, { recursive: true });
+		await writeFile(markdown, original);
+		const preview = await readCodeProjectConfig(project, options);
+		expect(preview).toEqual({
+			config: emptyCodeProjectConfig(),
+			pending: false,
+			saved: false,
+			legacy: true,
+			unreviewed: original.toString(),
+		});
+		await expect(stat(json)).rejects.toMatchObject({ code: "ENOENT" });
+		await expect(stat(backup)).rejects.toMatchObject({ code: "ENOENT" });
+		const config = { ...preview.config, notes: "Reviewed details" };
+		await writeCodeProjectConfig(project, config, options);
+		expect(await readFile(backup)).toEqual(original);
+		expect(await readFile(markdown, "utf8")).toBe("## 其他\n\nReviewed details\n");
+		expect(await readCodeProjectConfig(project, options)).toEqual({
+			config,
+			pending: false,
+			saved: true,
+			legacy: false,
+		});
+		await writeCodeProjectConfig(project, config, options);
+		expect(await readFile(backup)).toEqual(original);
 
-		expect(await readCodeProjectConfig(project, options)).toEqual({ exists: false, content: "" });
-		await writeCodeProjectConfig(project, original, options);
-		expect(await readCodeProjectConfig(project, options)).toEqual({ exists: true, content: original });
+		await writeFile(markdown, await readFile(backup));
+		await unlink(json);
+		expect(await readFile(markdown)).toEqual(original);
+		expect(await readCodeProjectConfig(project, options)).toEqual(preview);
+	});
 
-		await writeCodeProjectConfig(project, "", options);
-		expect(await readCodeProjectConfig(project, options)).toEqual({ exists: true, content: "" });
+	it("reads old structured configs without rewriting and saves migrated server notes without losing paths", async () => {
+		const { project, vettaHome } = await fixture();
+		const options = { vettaHome };
+		const { directory } = resolveCodeProjectAiWorkspace(project, options);
+		const json = join(directory, "project-config.json");
+		const markdown = join(directory, "project-config.md");
+		const raw = JSON.stringify({
+			...emptyCodeProjectConfig(),
+			servers: [{ name: "Test", sharedFolder: "/fixture/share", password: "fixture-only" }],
+		});
+		await mkdir(directory, { recursive: true });
+		await writeFile(json, raw);
+		const { config, saved } = await readCodeProjectConfig(project, options);
+		expect(saved).toBe(true);
+		expect(await readFile(json, "utf8")).toBe(raw);
+		const notes = "本机共享文件夹: /fixture/share";
+		expect(config.servers).toEqual([{ name: "Test", notes, password: "fixture-only" }]);
+		expect(await readExportableCodeProjectConfig(project, options)).toEqual({
+			...config,
+			servers: [{ name: "Test", notes }],
+		});
+		await writeCodeProjectConfig(project, config, options);
+		expect(JSON.parse(await readFile(json, "utf8"))).toEqual(config);
+		expect((await readCodeProjectConfig(project, options)).config).toEqual(config);
+		const projection = await readFile(markdown, "utf8");
+		expect(projection).toContain(notes);
+		expect(projection).not.toMatch(/sharedFolder|fixture-only/);
+	});
+
+	it("reports partial saves, exports the last committed version and repairs the projection on retry", async () => {
+		const { project, vettaHome } = await fixture();
+		const options = { vettaHome };
+		const directory = resolveCodeProjectAiWorkspace(project, options).directory;
+		const markdown = join(directory, "project-config.md");
+		const previous = { ...emptyCodeProjectConfig(), notes: "previous" };
+		const candidate = { ...previous, notes: "new", servers: [{ host: "example.invalid", password: "fixture-only" }] };
+		await writeCodeProjectConfig(project, previous, options);
+		await unlink(markdown);
+		await mkdir(markdown);
+		await expect(writeCodeProjectConfig(project, candidate, options)).rejects.toMatchObject({ code: "projection" });
+		expect(await readCodeProjectConfig(project, options)).toEqual({
+			config: candidate,
+			pending: true,
+			saved: true,
+			legacy: false,
+		});
+		expect(await readExportableCodeProjectConfig(project, options)).toEqual(previous);
+		await rmdir(markdown);
+		await writeCodeProjectConfig(project, candidate, options);
+		expect(await readCodeProjectConfig(project, options)).toEqual({
+			config: candidate,
+			pending: false,
+			saved: true,
+			legacy: false,
+		});
+		expect(await readExportableCodeProjectConfig(project, options)).toEqual({
+			...candidate,
+			servers: [{ host: "example.invalid" }],
+		});
+		expect(await readFile(markdown, "utf8")).toContain('"ip": "example.invalid"');
+		expect(await readFile(markdown, "utf8")).not.toMatch(/password|fixture-only/);
+	});
+
+	it("orders exports on either side of a concurrent successful save", async () => {
+		const { project, vettaHome } = await fixture();
+		const options = { vettaHome };
+		const previous = { ...emptyCodeProjectConfig(), notes: "previous" };
+		const next = { ...previous, notes: "next" };
+		await writeCodeProjectConfig(project, previous, options);
+		const before = readExportableCodeProjectConfig(project, options);
+		const save = writeCodeProjectConfig(project, next, options);
+		const after = readExportableCodeProjectConfig(project, options);
+		await expect(Promise.all([before, save, after])).resolves.toEqual([previous, undefined, next]);
 	});
 
 	it("hard-deleting a project removes its AI workspace and only its own", async () => {
@@ -122,7 +235,7 @@ describe("ensureCodeProjectAiWorkspace Memory/Journal migration", () => {
 		const other = join(dirname(project), "other-project");
 		const workspace = resolveCodeProjectAiWorkspace(project, options);
 		const otherWorkspace = resolveCodeProjectAiWorkspace(other, options);
-		await writeCodeProjectConfig(project, "config", options);
+		await writeCodeProjectConfig(project, emptyCodeProjectConfig(), options);
 		await ensureCodeProjectAiWorkspace(other, options);
 
 		await deleteCodeProjectAiWorkspace(project, options);

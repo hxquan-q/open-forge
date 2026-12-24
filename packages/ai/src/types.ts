@@ -1,5 +1,13 @@
 // Modified by The Open Forge contributors.
-import type { Api, Context, ModelCapabilities, Provider, ThinkingBudgets, ThinkingLevel } from "./protocol/index.js";
+import type {
+	AIErrorDetails,
+	Api,
+	Context,
+	ModelCapabilities,
+	Provider,
+	ThinkingBudgets,
+	ThinkingLevel,
+} from "./protocol/index.js";
 import type { AssistantMessageEventStream } from "./utils/event-stream.js";
 
 export type {
@@ -126,6 +134,12 @@ export interface StreamOptions {
 	metadata?: Record<string, unknown>;
 	/** Injectable fetch implementation for provider transports and deterministic tests. */
 	fetch?: FetchFunction;
+	/**
+	 * Privacy-safe Provider failure signal at the decode/validation boundary, before
+	 * host persistence. Never contains raw wire frames, prompts, tool arguments,
+	 * credentials, or `received` values. Observer failures cannot change the failure.
+	 */
+	onProviderFailure?: (details: AIErrorDetails) => void;
 }
 
 export type ProviderStreamOptions = StreamOptions & Record<string, unknown>;

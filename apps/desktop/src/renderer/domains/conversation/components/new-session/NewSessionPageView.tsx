@@ -58,6 +58,7 @@ interface NewSessionPageViewProps {
 	projectSelection: ProjectSelection;
 	projectTakenNames: readonly string[];
 	targetKey: NewSessionTargetKey | null;
+	computerUseDraftKey?: string | null;
 	onSelectTarget: (targetKey: NewSessionTargetKey | null) => void;
 	teamComposer: { readonly model: TeamChatViewModel | null; readonly actions: TeamChatActions | null };
 	/** 插件上下文区：由选中的目标或输入框里提到的能力唤起。 */
@@ -88,6 +89,7 @@ export function NewSessionPageView({
 	projectSelection,
 	projectTakenNames,
 	targetKey,
+	computerUseDraftKey,
 	onSelectTarget,
 	contextBlock,
 	teamComposer,
@@ -200,6 +202,7 @@ export function NewSessionPageView({
 								onAbort={onAbort}
 								cwdOverride={cwd}
 								workspaceMode={workspaceMode}
+								computerUseDraftKey={computerUseDraftKey ?? null}
 								onExpandedChange={onCommandPanelExpandedChange}
 								sendPending={preparingProject ? { label: preparingLabel } : undefined}
 							/>

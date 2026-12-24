@@ -27,6 +27,7 @@ import {
 	attachedImagesAtom,
 	batchProjectsAtom,
 	chatMessagesAtom,
+	computerUseSessionChoicesAtom,
 	conversationBucketCwd,
 	defaultConversationCwdAtom,
 	inputSegmentsAtom,
@@ -82,6 +83,7 @@ interface SessionMessageSenderOptions {
 
 export interface SessionMessageSender {
 	sendMessage: (overrideText?: string, options?: SendMessageOptions) => Promise<SendMessageResult | undefined>;
+	sendComposerMessage: (overrideText?: string, options?: SendMessageOptions) => Promise<SendMessageResult | undefined>;
 	abortMessage: () => Promise<void>;
 	sendQueuedNow: (runtimeId: string, id: string) => Promise<void>;
 }
@@ -127,8 +129,12 @@ export function useSessionMessageSender({ bumpSuggestionToken }: SessionMessageS
 	const defaultConversationCwdRef = useRef(defaultConversationCwd);
 	defaultConversationCwdRef.current = defaultConversationCwd;
 
-	const sendMessage = useCallback(
-		async (overrideText?: string, options?: SendMessageOptions): Promise<SendMessageResult | undefined> => {
+	const send = useCallback(
+		async (
+			overrideText?: string,
+			options?: SendMessageOptions,
+			composer = false,
+		): Promise<SendMessageResult | undefined> => {
 			// 发送前置闸门:没有可用模型时不派发,改为给出「去配置模型 key」引导。放在最前,
 			// 确保不产生任何会话副作用(暂存气泡 / 清草稿 / 乐观侧边栏等)。真值与模型选择器
 			// 同源(hasAvailableModel),命中即弹对话框并原样保留用户输入。
@@ -148,6 +154,15 @@ export function useSessionMessageSender({ bumpSuggestionToken }: SessionMessageS
 			const transitionPending =
 				store.get(pendingSessionOpenAtom) !== null || store.get(pendingSessionCreationAtom) !== null;
 			let session = store.get(activeSessionAtom);
+			const submissionSessionId = session?.runtimeId;
+			const computerUseGeneration =
+				submissionSessionId &&
+				composer &&
+				options?.source !== "plugin" &&
+				session?.agentMode === "coding" &&
+				session.capabilityProfile === "coding"
+					? store.get(computerUseSessionChoicesAtom).get(submissionSessionId)?.generation
+					: undefined;
 			if (transitionPending && !stagedInput) {
 				const deferredInteractionId = interactionId ?? `pending-send-${Date.now()}`;
 				stagedInput = stagePendingSessionSend(overrideText, deferredInteractionId) ?? undefined;
@@ -597,11 +612,11 @@ export function useSessionMessageSender({ bumpSuggestionToken }: SessionMessageS
 				// 不再让插件集合变化把每次发送挡住最长 5 秒。
 				await waitForPluginHostFirstReady();
 				perfSendMark("prompt-ipc-start", interactionId);
-				const promptPromise = window.vetta.session.prompt(
-					session.runtimeId,
-					promptReq,
-					interactionId ? { interactionId } : undefined,
-				);
+				const trace = interactionId ? { interactionId } : undefined;
+				const promptPromise =
+					computerUseGeneration && session.runtimeId === submissionSessionId
+						? window.vetta.session.promptFromComposer(session.runtimeId, promptReq, trace, computerUseGeneration)
+						: window.vetta.session.prompt(session.runtimeId, promptReq, trace);
 				perfSendComplete("prompt-dispatched", interactionId);
 				const outcome = await promptPromise;
 				perfSendMark("prompt-ipc-end", interactionId);
@@ -720,5 +735,10 @@ export function useSessionMessageSender({ bumpSuggestionToken }: SessionMessageS
 		[setChatMessages],
 	);
 
-	return { sendMessage, abortMessage, sendQueuedNow };
+	const sendMessage = useCallback((text?: string, options?: SendMessageOptions) => send(text, options), [send]);
+	const sendComposerMessage = useCallback(
+		(text?: string, options?: SendMessageOptions) => send(text, options, true),
+		[send],
+	);
+	return { sendMessage, sendComposerMessage, abortMessage, sendQueuedNow };
 }

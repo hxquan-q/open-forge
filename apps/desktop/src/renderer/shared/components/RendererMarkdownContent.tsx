@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { useRendererMarkdownModel } from "@shared/hooks/useRendererMarkdownModel";
 import { MarkdownContent } from "@vetta-org/theme-ui/markdown";
 import type { InlineTokenSupport } from "@vetta-org/theme-ui/markdown";
@@ -25,6 +26,7 @@ export const RendererMarkdownContent = memo(function RendererMarkdownContent(
 				isStreamingTail={props.isStreamingTail}
 				className={props.className}
 				inlineTokens={props.inlineTokens}
+				preserveSoftLineBreaks={props.inlineTokens !== undefined}
 			/>
 		);
 	}
@@ -47,6 +49,8 @@ function ConnectedMarkdownContent({
 			isStreamingTail={isStreamingTail}
 			className={className}
 			inlineTokens={inlineTokens}
+			// inlineTokens 仅由用户消息传入：用户气泡需要保留输入的换行；助手 markdown 保持原样。
+			preserveSoftLineBreaks={inlineTokens !== undefined}
 		/>
 	);
 }

@@ -1,7 +1,7 @@
 ---
 id: TASK-0623
 type: task
-status: verifying
+status: done
 priority: P2
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0032
@@ -22,7 +22,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -51,3 +51,19 @@ updated: 2026-11-30
 - 发布碎片已写，正文汇编和 `release-notes --check` exit 0（有当前版本条目数量/长度等建议）。发布源碎片过期问题经用户明确批准后已按现有 HEAD 正文同步，重汇编及 `--check` exit 0，最终正文只新增本任务条目，不修改 demo 既有说明。恢复为 verifying，等待真实团队人工验收。
 - 自审：接手唯一规则在主控 Prompt，工作流引用；三种条件、不能从等待/普通报错推断崩溃、并发写域/结果不明副作用/取消授权、单 Agent 兼容与正式验证均保留。仅自审，无独立审查，不声称真实模型效果。
 - 未运行：impact、全量和完整 check 按用户偏好未主动执行；真实模型/应用/CustomDev/远程环境未授权，未执行。本地 chenxvhua 交付由承载本记录的原子提交绑定（integration_status: integrated；非上游/远端集成），不推送、未 staging 到 Desktop 或发布。
+
+## 2026-12-14 收尾
+
+验收面：在获准的隔离 Code 会话里选 eform-studio，正常任务主控不代做、两类明确请求可接手、崩溃无法续接时主动恢复；仅等待与普通错误不接管，恢复动作不重复提交/部署。这次实跑据此关闭。
+
+记录边界：本次以「系列整体实跑通过」为验收依据，未逐条重跑本 Task 验收面上的每个分支场景；随包文本合同只能证明指令在场且自洽，模型是否遵循由这次实跑背书。
+
+状态变更：`verifying → done`。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。
+
+### 实跑证据（`D://Coding//WorkSpace//Practice//xiaoai//121003`，2026-12-10 ~ 12-11）
+
+该目录下 18 段会话覆盖 v2 正式团队从阶段 0 到阶段 8 的完整链路，三张表单（清场原始记录表 / IQC 来料检验报告 18542 AC 马达 / CT 检验记录 检1110）分别走完「需求 → 原型 → 原型部署 → 用户验收 → 硬化 → 完整路线测试 → 修复复验 → 全栈构建与执行单」。提交序列（项目仓）：`c3fd339` 清场原型 → `ea94f25` 清场硬化 → `5c1a064` 文档口径 → `fc20e45` IQC 原型 → `4f5c175` IQC 硬化（46 文件）→ `c6cee23` CT 原型；dev 合入 `04ed395` / `db09ff9` / `cc88441`。
+
+主控按阶段路由派工 8 个阶段；阶段 5 澄清清单由主控转达用户并回收确认（A1–A11 与用户决定表）；阶段 7 缺陷只报告、交回开发修复，未代改；未出现主控越权 Git 或接手成员工作。

@@ -1,3 +1,4 @@
+import { hasReportedUsage } from "@vetta/ai";
 import type { ContextCompositionReport } from "../context-composition/contracts.js";
 import type { ConversationDocument } from "../conversation/index.js";
 import type { RuntimeDocumentParticipant } from "../runtime-host/runtime-document-participant.js";
@@ -40,6 +41,7 @@ export class RuntimeContextUsageTracker
 		if (event.type !== "message.appended" || event.message.role !== "assistant") return;
 		if (event.message.stopReason === "aborted" || event.message.stopReason === "error") return;
 		const usage = event.message.usage;
+		if (!hasReportedUsage(usage)) return;
 		this.tokens = normalizeTokenCount(
 			usage.totalTokens || usage.input + usage.output + usage.cacheRead + usage.cacheWrite,
 		);

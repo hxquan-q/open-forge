@@ -1,7 +1,7 @@
 ---
 id: TASK-0594
 type: task
-status: verifying
+status: done
 priority: P2
 owner: scripts/perf
 requirement: []
@@ -29,9 +29,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -50,3 +50,8 @@ updated: 2026-12-01
 - 实际修改与验证：新增 `terminal-session-fanout.bench.mjs`，用确定性同步洪水量化 `TerminalSession` data 事件压缩、字节 hash、replay 尾部 oracle 与退出前 flush；README 补使用口径，明确它不替代真实 PTY/Electron 集成压测。
 - 验证结果：benchmark 定向 3/3 通过；真实 CLI 默认夹具 12,288 chunks/786,432 字符退出 0，data 事件 median 13、压缩约 945x、最大聚合事件 65,536；quick gate 与完整 `bun run check` 通过；`test:impact` 质量套件 964/964 通过。
 - 发布：未授权。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、impact 与完整 `bun run check` 通过证据已在交付记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

@@ -1,13 +1,13 @@
 ---
 id: BUG-0216
 type: bug
-status: verifying
+status: done
 priority: P2
 owner: scripts/agents
 source: local-baseline
 related_tasks: [TASK-0567]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -27,3 +27,8 @@ updated: 2026-11-30
 ## 回归测试
 
 - 同一测试文件在 stub 空 Git global config 后全部通过；该测试本身即为回归。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 属测试确定性/基础设施修复，改前失败基线、改后回归（测试本身及影响面）已在修复记录中齐备，不含生产行为变化，据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

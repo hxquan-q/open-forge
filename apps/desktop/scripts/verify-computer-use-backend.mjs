@@ -22,9 +22,11 @@ if (process.platform !== "win32" || process.arch !== "x64") {
 		const test = await promisify(execFile)(command, ["-I", "-B", script, "--self-test", "--cache", cache], { cwd: cache, windowsHide: true });
 		const dependencyState = JSON.parse(test.stdout);
 		assert.equal(dependencyState.ok, true);
+		assert.equal(dependencyState.protocol, COMPUTER_USE_BUNDLE_CONTRACT.protocol);
 		assert.equal(dependencyState.python, COMPUTER_USE_BUNDLE_CONTRACT.pythonVersion);
 		const initialized = await client.initialize({ protocolVersion: "2024-11-05", clientInfo: { name: "computer-use-smoke", version: "1" }, capabilities: {} });
 		assert.equal(initialized.serverInfo.name, "vetta-computer-use");
+		assert.equal(initialized.serverInfo.version, `${COMPUTER_USE_BUNDLE_CONTRACT.protocol}.0.0`);
 		// Reject before any window enumeration, UIA observation, screenshot or input.
 		const denied = await client.callTool("computer_action", { op: "not-a-desktop-operation" });
 		assert.equal(denied.content[0].type, "text");

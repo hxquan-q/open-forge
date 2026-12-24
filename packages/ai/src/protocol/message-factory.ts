@@ -27,6 +27,7 @@ export function createAssistantMessage(
 		api: identity.api,
 		provider: identity.provider,
 		model: identity.model,
+		// Leave usageReporting unset until an adapter has a provider count.
 		usage: {
 			input: 0,
 			output: 0,

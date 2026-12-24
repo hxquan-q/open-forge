@@ -125,7 +125,7 @@ export function AllstarDevHomePageView({ model }: { model: AllstarDevHomePageMod
 					</div>
 				)}
 			</section>
-			<AllstarProjectConfigDialog configuration={model.projectConfig} labels={model.labels} />
+			<AllstarProjectConfigDialog configuration={model.projectConfig} labels={model.labels.projectConfig} />
 			{/* 第二批：卡片「全部 N 个 →」打开的会话弹窗；关闭或项目失配时自身不渲染。 */}
 			<AllstarDevSessionsDialog model={model} />
 		</div>

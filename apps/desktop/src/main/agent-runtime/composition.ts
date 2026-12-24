@@ -26,6 +26,7 @@ import {
 	CompositeRuntimeSessionFileHistoryReader,
 	RUNTIME_AGENT_LIFECYCLE_OBSERVATION,
 	RUNTIME_HOST_LIFECYCLE_OBSERVATION,
+	RUNTIME_PROVIDER_FAILURE_OBSERVATION,
 	RUNTIME_TURN_RETRY_LIFECYCLE_OBSERVATION,
 	type RuntimeAgentRuntime,
 	RuntimeHost,
@@ -44,6 +45,7 @@ import {
 	type DesktopRuntimeComposition,
 	DesktopRuntimeSessionCatalog,
 	isSessionPathInDirectory,
+	logProviderFailureObservation,
 	logRuntimeSessionError,
 	PathFilteredRuntimeSessionCatalog,
 	setDesktopSshConnectionResolver,
@@ -112,6 +114,16 @@ export function createDesktopRuntimeComposition(): DesktopRuntimeComposition {
 		onIssue: (issue) => log.warn("[runtime-observation] application hub issue", issue),
 	});
 	observationHub.attach(observability.port, { id: "desktop.agent-observability" });
+	observationHub.attach(
+		{
+			record: (record) => {
+				if (record.token.id === RUNTIME_PROVIDER_FAILURE_OBSERVATION.id) {
+					logProviderFailureObservation(record.payload, log, record.context);
+				}
+			},
+		},
+		{ id: "desktop.runtime-provider-log", domains: ["runtime.provider"] },
+	);
 	observationHub.attach(createSessionInitializationLogPort(log), {
 		id: "desktop.session-initialization-log",
 		domains: [CODING_AGENT_SESSION_INITIALIZATION_OBSERVATION.domain],

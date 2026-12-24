@@ -74,8 +74,10 @@ export {
 	browserTabToolError,
 	CODING_AGENT_BROWSER_TAB_EXTENSION_ID,
 	CODING_AGENT_BROWSER_TAB_FUNCTION,
+	CODING_AGENT_BROWSER_TAB_SCOPE_FUNCTION,
 	type CodingAgentBrowserTabFunctionRequest,
 	type CodingAgentBrowserTabFunctionResult,
+	type CodingAgentBrowserTabScopeRequest,
 	encodeBrowserElementRef,
 	isAllowedBrowserTabUrl,
 	isBrowserTabReadAction,
@@ -106,10 +108,19 @@ export {
 	readBrowserElementSelectionContext,
 	readBrowserElementSelectionPayload,
 } from "../features/browser-tab/element-selection-capsule.js";
-export type { ComputerUseInput, ComputerUseRequest } from "../features/computer-use/computer-use-contract.js";
+export type {
+	ComputerUseActionSent,
+	ComputerUseInput,
+	ComputerUseRequest,
+	ComputerUseScopeRequest,
+} from "../features/computer-use/computer-use-contract.js";
 export {
 	COMPUTER_USE_FUNCTION,
+	COMPUTER_USE_SCOPE_FUNCTION,
+	ComputerUseInputError,
 	ComputerUseInputSchema,
+	computerUseInputObservationId,
+	computerUseInputTargetType,
 	readComputerUseInput,
 } from "../features/computer-use/computer-use-contract.js";
 export {

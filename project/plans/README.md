@@ -7,9 +7,10 @@ Plan 记录“如何交付 Requirement”，不取代 `docs/adr/`，也不把所
 
 | ID | 名称 | 状态 | 依据 |
 |---|---|---|---|
+| `PLAN-0034` | Code 项目可视化配置与 JSON 导入导出 | verifying | [方案](PLAN-0034-code-project-visual-config.md)、[TASK-0640](../tasks/TASK-0640-code-project-visual-config.md)、[ADR-0163](../../docs/adr/0163-code-project-config-json-source.md)；待人工验收 |
 | `PLAN-0033` | AIMES 表单演示团队 | verifying | [方案](PLAN-0033-aimes-form-demo-team.md)、[TASK-0622](../tasks/TASK-0622-aimes-form-demo-team.md)；待 Code 会话及 AIMES 菜单实机验收 |
 | `PLAN-0032` | 参照上游 Vetta 的桌面体验对齐与新增面板前端统一 | in_progress | [REQ-0008](../requirements/REQ-0008-selective-upstream-nonmobile.md)、[方案](PLAN-0032-upstream-vetta-desktop-ui-alignment.md)；上游参照 `641aaf694`，P1–P9 九阶段；D3/D4/D5/D7 已拍板（2026-11-25），TASK-0516/0526–0539/0541 等批次持续移植中，增量分诊见 RESEARCH-0052 |
-| `PLAN-0031` | Windows 电脑操作 | verifying | [REQ-0033](../requirements/REQ-0033-windows-computer-use.md)、[方案](PLAN-0031-windows-computer-use.md)、[TASK-0482](../tasks/TASK-0482-windows-computer-use.md)；全局桌面实现与定向合同已落地；全量测试由用户手动执行，真实桌面验收待用户 |
+| `PLAN-0031` | Windows 电脑操作 | verifying | [REQ-0033](../requirements/REQ-0033-windows-computer-use.md)、[方案](PLAN-0031-windows-computer-use.md)；[会话授权与停止](../tasks/TASK-0637-computer-use-session-authority.md)和 [UIA 与截图](../tasks/TASK-0638-computer-use-uia-snapshot.md) 均通过工程验证，待 Windows 实机验收。 |
 | `PLAN-0030` | Code 项目 AI 工作区隔离 | verifying | [REQ-0031](../requirements/REQ-0031-code-project-ai-workspace-isolation.md)、[方案](PLAN-0030-code-project-ai-workspace-isolation.md)、[TASK-0479](../tasks/TASK-0479-code-project-ai-workspace-isolation.md)、[ADR-0153](../../docs/adr/0153-code-project-ai-workspace-identity-and-access.md)；工程验证全绿、本地提交未推送，待用户实机验收 |
 | `PLAN-0029` | Desktop 宿主拆分、研发控制器闭环与原生 Sidecar 分工 | in_progress | [方案](PLAN-0029-desktop-host-split-and-native-sidecars.md)、REQ-0002、[RESEARCH-0049](../research/RESEARCH-0049-desktop-host-and-controller-refactor-references.md)；TS 内核 + Go 网络/远程 + Rust 系统能力按基线开启；Phase 0/1 收口（0449–0452、0454–0456 done；0448 真实基线测量待授权），Phase 2 试点与预设目录迁移已集成（0453 verifying、0458 verifying） |
 | `PLAN-0028` | Code 模式审计问题分阶段修复 | in_progress | [REQ-0030](../requirements/REQ-0030-allstar-dev-section.md)、[TASK-0425](../tasks/TASK-0425-code-mode-comprehensive-audit.md) 审计报告；G01/M01/F04/F06/F08–F10/F01–F03 与 §11.3 热追踪 code 独有；排除 F05/F07/M02 与环境项 |

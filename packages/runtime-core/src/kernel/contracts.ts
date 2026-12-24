@@ -405,6 +405,8 @@ export interface ModelCallContributionContext {
 export interface ModelCallContribution {
 	readonly instructions?: readonly InstructionBlock[];
 	readonly tools?: readonly RuntimeToolDefinition[];
+	/** Restrict both the model surface and dispatch to this contribution's tools for this call. */
+	readonly onlyContributedTools?: true;
 }
 
 export interface ModelCallContributionProvider {
@@ -415,6 +417,12 @@ export interface ModelCallContributionProvider {
 	): Promise<ModelCallContributionProvider> | ModelCallContributionProvider;
 	/** 释放本次 Turn 捕获的外部代际；由 RuntimeSnapshotLease 保证至多调用一次。 */
 	releaseTurnBinding?(): Promise<void> | void;
+	/** 确切进入同一 Turn 的下一批队列输入；仅用于更新本次绑定的局部贡献。 */
+	onQueuedInputs?(
+		context: Pick<ModelCallContributionContext, "sessionId" | "turnId" | "signal"> & {
+			readonly requests: readonly (SessionInputRequest | undefined)[];
+		},
+	): Promise<void> | void;
 	contribute(context: ModelCallContributionContext): Promise<ModelCallContribution>;
 }
 

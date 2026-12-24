@@ -14,7 +14,12 @@ import type {
 } from "../contracts.js";
 import type { ConversationDocument } from "../conversation/document.js";
 import type { ConversationMessageRecord } from "../conversation/message-contract.js";
-import type { RuntimeSessionFactEvent, RuntimeToolDefinition, SessionContextRecord } from "../kernel/contracts.js";
+import type {
+	RuntimeSessionFactEvent,
+	RuntimeToolDefinition,
+	SessionContextRecord,
+	SessionInputRequest,
+} from "../kernel/contracts.js";
 import type { RuntimeExecutionObservationEvent } from "../runtime-execution-observation.js";
 import type { SessionExtensionEndpointHost } from "../session-extensions/contracts.js";
 import type { RuntimeSessionObservationEvent } from "../session-observation.js";
@@ -43,9 +48,14 @@ export interface RuntimeTurnPrompt {
 	readonly metadata?: PromptRequest["metadata"];
 }
 
+/** In-process host hook. Never part of a prompt, queue snapshot, or wire protocol. */
+export interface RuntimePromptOptions {
+	readonly onRequestCreated?: (request: SessionInputRequest) => void;
+}
+
 /** 只负责启动、继续和中止 Turn。 */
 export interface RuntimeSessionTurnControl {
-	prompt(request: RuntimeTurnPrompt): Promise<RuntimeTurnPromptOutcome | undefined>;
+	prompt(request: RuntimeTurnPrompt, options?: RuntimePromptOptions): Promise<RuntimeTurnPromptOutcome | undefined>;
 	promptWhenAvailable(request: RuntimeTurnPrompt, signal?: AbortSignal): Promise<RuntimeTurnPromptOutcome | undefined>;
 	queuePromptIfRunning?(request: RuntimeTurnPrompt): Promise<RuntimeQueuePromptIfRunningOutcome>;
 	continue(): Promise<void>;

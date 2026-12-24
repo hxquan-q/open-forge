@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 export * from "./context.js";
 export * from "./errors.js";
 export * from "./finish-reason.js";
@@ -6,6 +7,7 @@ export * from "./message.js";
 export * from "./message-factory.js";
 export * from "./model-capabilities.js";
 export * from "./prompt-cache-diagnostics.js";
+export * from "./provider-failure-diagnostics.js";
 export * from "./reasoning.js";
 export * from "./stream-event.js";
 export * from "./tool.js";

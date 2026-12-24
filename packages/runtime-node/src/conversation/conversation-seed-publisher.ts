@@ -1,6 +1,7 @@
+// Modified by The Open Forge contributors.
 import { randomUUID } from "node:crypto";
 import { renameSync, rmSync, writeFileSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { ConversationDocument, ConversationDocumentEntry } from "@vetta/runtime-core/conversation";
 import {
@@ -11,6 +12,12 @@ import {
 	ConversationStorageError,
 	isConversationSeedRecord,
 } from "@vetta/runtime-storage/conversation";
+import {
+	type ConversationFailureDiagnostics,
+	collectRecordDiagnostics,
+	failureDiagnosticsPath,
+	separateSeedDiagnostics,
+} from "./conversation-failure-diagnostics.js";
 import {
 	documentFromFile,
 	encodeConversationSessionId,
@@ -65,11 +72,18 @@ export async function publishConversationSeed(
 ): Promise<ConversationSeedPublicationResult> {
 	const targetRootDir = resolve(options.targetRootDir);
 	const publication = createConversationSeedPublication({ ...options, targetRootDir });
+	const attachmentPath = failureDiagnosticsPath(publication.targetPath);
+	let temporaryAttachment: string | undefined;
 
 	await mkdir(targetRootDir, { recursive: true });
 	try {
+		if (publication.diagnosticsText) {
+			temporaryAttachment = `${attachmentPath}.${randomUUID()}.publish.tmp`;
+			await writeFile(temporaryAttachment, publication.diagnosticsText, { encoding: "utf8", flag: "wx" });
+		}
 		await publishConversationFileExclusive(publication.targetPath, publication.content);
 	} catch (error) {
+		if (temporaryAttachment) await rm(temporaryAttachment, { force: true });
 		if (nodeErrorCode(error) === "EEXIST") {
 			throw new ConversationStorageError(
 				CONVERSATION_STORAGE_ERROR_CODES.ALREADY_EXISTS,
@@ -78,6 +92,15 @@ export async function publishConversationSeed(
 			);
 		}
 		throw error;
+	}
+	if (temporaryAttachment) {
+		try {
+			await rename(temporaryAttachment, attachmentPath);
+		} catch (error) {
+			await rm(publication.targetPath, { force: true });
+			await rm(temporaryAttachment, { force: true });
+			throw error;
+		}
 	}
 
 	return {
@@ -96,19 +119,34 @@ export async function createConversationSeedDraft(
 		targetPath: initial.targetPath,
 		update(snapshot) {
 			const publication = createConversationSeedPublication({ ...options, ...snapshot });
-			replaceConversationSeedDraft(publication.targetPath, publication.content);
+			replaceConversationSeedDraft(publication);
 			return publication.document;
 		},
 	};
 }
 
-function replaceConversationSeedDraft(targetPath: string, content: string): void {
-	const temporaryPath = `${targetPath}.${randomUUID()}.draft.tmp`;
+function replaceConversationSeedDraft(publication: {
+	readonly targetPath: string;
+	readonly content: string;
+	readonly diagnosticsText?: string;
+}): void {
+	const temporaryPath = `${publication.targetPath}.${randomUUID()}.draft.tmp`;
+	const attachmentPath = failureDiagnosticsPath(publication.targetPath);
+	const temporaryAttachment = publication.diagnosticsText ? `${attachmentPath}.${randomUUID()}.draft.tmp` : undefined;
 	try {
-		writeFileSync(temporaryPath, content, { encoding: "utf8", flag: "wx" });
-		renameSync(temporaryPath, targetPath);
+		writeFileSync(temporaryPath, publication.content, { encoding: "utf8", flag: "wx" });
+		if (temporaryAttachment && publication.diagnosticsText) {
+			writeFileSync(temporaryAttachment, publication.diagnosticsText, { encoding: "utf8", flag: "wx" });
+		}
+		renameSync(temporaryPath, publication.targetPath);
+		if (temporaryAttachment) {
+			renameSync(temporaryAttachment, attachmentPath);
+		} else {
+			rmSync(attachmentPath, { force: true });
+		}
 	} finally {
 		rmSync(temporaryPath, { force: true });
+		if (temporaryAttachment) rmSync(temporaryAttachment, { force: true });
 	}
 }
 
@@ -116,6 +154,7 @@ function createConversationSeedPublication(options: ConversationSeedPublicationO
 	readonly targetPath: string;
 	readonly content: string;
 	readonly document: ConversationDocument;
+	readonly diagnosticsText?: string;
 } {
 	const targetPath = resolveConversationFilePath(options.targetRootDir, options.targetSessionId);
 	const header: ConversationFileHeader = {
@@ -128,13 +167,14 @@ function createConversationSeedPublication(options: ConversationSeedPublicationO
 		...(options.parentSessionPath !== undefined ? { parentSessionPath: options.parentSessionPath } : {}),
 		...(options.parentEntryId !== undefined ? { parentEntryId: options.parentEntryId } : {}),
 	};
-	const seedCandidate: unknown = {
+	const preparedSeed = separateSeedDiagnostics({
 		recordType: "conversation.seed",
 		schemaVersion: CONVERSATION_SCHEMA_VERSION,
 		entries: options.entries,
 		activeLeafId: options.activeLeafId,
 		...(options.name !== undefined ? { name: options.name } : {}),
-	};
+	});
+	const seedCandidate: unknown = preparedSeed.base;
 	if (!isConversationSeedRecord(seedCandidate)) {
 		throw new ConversationStorageError(
 			CONVERSATION_STORAGE_ERROR_CODES.CORRUPT,
@@ -142,7 +182,15 @@ function createConversationSeedPublication(options: ConversationSeedPublicationO
 		);
 	}
 	const seed: ConversationSeedRecord = seedCandidate;
+	const diagnostics: ConversationFailureDiagnostics = {};
+	collectRecordDiagnostics(diagnostics, seed, preparedSeed.attachment);
+	const diagnosticsText = Object.keys(diagnostics).length
+		? JSON.stringify({ version: 1, records: diagnostics })
+		: undefined;
 	const content = [serializeConversationLine(header), serializeConversationLine(seed)].join("");
-	const document = documentFromFile(options.targetSessionId, parseConversationFile(content, options.targetSessionId));
-	return { targetPath, content, document };
+	const document = documentFromFile(
+		options.targetSessionId,
+		parseConversationFile(content, options.targetSessionId, diagnostics),
+	);
+	return { targetPath, content, document, ...(diagnosticsText ? { diagnosticsText } : {}) };
 }

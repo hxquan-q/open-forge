@@ -22,6 +22,11 @@ class INPUT(ctypes.Structure):
 assert ctypes.sizeof(INPUT) == (40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28)
 _u32.SendInput.argtypes = (W.UINT, ctypes.POINTER(INPUT), ctypes.c_int)
 _u32.SendInput.restype = W.UINT
+_u32.GetAsyncKeyState.argtypes = (ctypes.c_int,)
+_u32.GetAsyncKeyState.restype = ctypes.c_short
+_u32.MapVirtualKeyW.argtypes = (W.UINT, W.UINT)
+_u32.MapVirtualKeyW.restype = W.UINT
+_VK = {42: 0xA0, 54: 0xA1, 29: 0xA2, 57373: 0xA3, 56: 0xA4, 57400: 0xA5, 57435: 0x5B, 57436: 0x5C}
 SCAN = {'esc': 1, 'escape': 1, '-': 12, '=': 13, 'backspace': 14, 'back': 14, 'tab': 15, '[': 26, ']': 27, 'enter': 28, 'return': 28, 'ctrl': 29, 'lctrl': 29, ';': 39, "'": 40, '`': 41, 'shift': 42, 'lshift': 42, '\\': 43, ',': 51, '.': 52, '/': 53, 'rshift': 54, 'alt': 56, 'lalt': 56, 'space': 57, 'capslock': 58, 'numlock': 69, 'scrolllock': 70, 'f11': 87, 'f12': 88, 'rctrl': 57373, 'ralt': 57400, 'altgr': 57400, 'win': 57435, 'lwin': 57435, 'rwin': 57436, 'apps': 57437, 'up': 57416, 'down': 57424, 'left': 57419, 'right': 57421, 'home': 57415, 'end': 57423, 'pgup': 57417, 'pgdn': 57425, 'ins': 57426, 'insert': 57426, 'del': 57427, 'delete': 57427, **{f'f{i}': 58 + i for i in range(1, 11)}, **dict(zip('1234567890', range(2, 12))), **dict(zip('qwertyuiop', range(16, 26))), **dict(zip('asdfghjkl', range(30, 39))), **dict(zip('zxcvbnm', range(44, 51)))}
 BTN = {'left': (2, 4), 'right': (8, 16), 'middle': (32, 64)}
 TAP = 0.04
@@ -50,6 +55,11 @@ def scan_of(k):
         if s:
             return s
     raise ValueError(f'unknown key {k!r}')
+
+def is_key_down(scan):
+    """Best-effort physical key state so an injected gesture does not release a key the user already holds."""
+    vk = _VK.get(scan) or _u32.MapVirtualKeyW(scan & 0xFF, 1)
+    return bool(vk and _u32.GetAsyncKeyState(vk) & 0x8000)
 
 def combo(spec):
     """'ctrl+shift+s' -> [scan, ...] in press order."""

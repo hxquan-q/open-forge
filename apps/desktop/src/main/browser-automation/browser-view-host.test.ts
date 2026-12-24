@@ -49,6 +49,8 @@ class FakeContents implements BrowserViewContents {
 		},
 	};
 	openHandler: ((d: { url: string }) => { action: string }) | null = null;
+	/** Electron 41 语义：contents 销毁后宿主 view 上的 webContents 变为 undefined。 */
+	onClose?: () => void;
 	private listeners = new Map<string, ((...args: unknown[]) => void)[]>();
 
 	isDestroyed(): boolean {
@@ -90,6 +92,7 @@ class FakeContents implements BrowserViewContents {
 	}
 	close(): void {
 		this.destroyed = true;
+		this.onClose?.();
 		this.fire("destroyed");
 	}
 	fire(event: string, ...args: unknown[]): void {
@@ -106,6 +109,33 @@ class FakeView implements BrowserViewHandle {
 	}
 	setVisible(visible: boolean): void {
 		this.visible = visible;
+	}
+}
+
+/** Electron 41 实测形态：contents 销毁后 `view.webContents` 是 undefined，不能再读 isDestroyed()。 */
+class Electron41FakeView implements BrowserViewHandle {
+	readonly contents = new FakeContents();
+	bounds: DesktopBrowserViewBounds | null = null;
+	visible = false;
+	private attachedContents: FakeContents | null = this.contents;
+	constructor() {
+		this.contents.onClose = () => {
+			this.attachedContents = null;
+		};
+	}
+	get webContents(): FakeContents {
+		return this.attachedContents as FakeContents;
+	}
+	setBounds(bounds: DesktopBrowserViewBounds): void {
+		this.bounds = bounds;
+	}
+	setVisible(visible: boolean): void {
+		this.visible = visible;
+	}
+	fireDestroyed(): void {
+		this.contents.destroyed = true;
+		this.attachedContents = null;
+		this.contents.fire("destroyed");
 	}
 }
 
@@ -130,6 +160,22 @@ function makeHost() {
 		getWindow: () => win,
 		createView: () => {
 			const view = new FakeView();
+			views.push(view);
+			return view;
+		},
+		send: (envelope) => events.push(envelope),
+	});
+	return { host, win, views, events };
+}
+
+function makeElectron41Host() {
+	const win = new FakeWindow();
+	const views: Electron41FakeView[] = [];
+	const events: DesktopBrowserViewEventEnvelope[] = [];
+	const host = new InAppBrowserViewHost({
+		getWindow: () => win,
+		createView: () => {
+			const view = new Electron41FakeView();
 			views.push(view);
 			return view;
 		},
@@ -393,8 +439,11 @@ describe("InAppBrowserViewHost", () => {
 			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
 			host.detach("ws-1");
 			vi.advanceTimersByTime(60_000);
-			const activity = getInAppBrowserSessionController().beginAgentAction("ws-1", "snapshot");
-			activity.dispose();
+			const owner = { sessionId: "agent-session", turnId: "turn-1" };
+			const activity = getInAppBrowserSessionController().beginAgentAction("ws-1", "snapshot", owner);
+			if (!activity.ok) throw new Error("expected lease");
+			activity.lease.dispose();
+			getInAppBrowserSessionController().endTurn(owner);
 
 			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS - 60_000);
 			expect(views[0].webContents.destroyed).toBe(false);
@@ -414,11 +463,14 @@ describe("InAppBrowserViewHost", () => {
 			const { host, views } = makeHost();
 			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
 			host.detach("ws-1");
-			const activity = getInAppBrowserSessionController().beginAgentAction("ws-1", "snapshot");
+			const owner = { sessionId: "agent-session", turnId: "turn-1" };
+			const activity = getInAppBrowserSessionController().beginAgentAction("ws-1", "snapshot", owner);
+			if (!activity.ok) throw new Error("expected lease");
 
 			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS);
 			expect(views[0].webContents.destroyed).toBe(false);
-			activity.dispose();
+			activity.lease.dispose();
+			getInAppBrowserSessionController().endTurn(owner);
 			vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS - 1);
 			expect(views[0].webContents.destroyed).toBe(false);
 			vi.advanceTimersByTime(1);
@@ -594,5 +646,91 @@ describe("InAppBrowserViewHost", () => {
 		};
 		expect(await host.navigate("ws-1", "https://c.example")).toEqual({ ok: false, code: "load_failed" });
 		expect(events.at(-1)?.state).toMatchObject({ failed: true, loading: false });
+	});
+
+	describe("Electron 41 view.webContents 销毁后为 undefined 的回归", () => {
+		it("闲置驱逐后定时器不崩溃，其它 workspace 操作正常，被逐 workspace attach 重建", async () => {
+			vi.useFakeTimers();
+			vi.setSystemTime(1_000_000);
+			try {
+				const { host, views } = makeElectron41Host();
+				host.attach({ workspaceId: "ws-1", bounds: BOUNDS, url: "https://a.example" });
+				host.detach("ws-1");
+				// 旧实现：close() 后 view.webContents 已是 undefined，evict 末尾的
+				// scheduleDetachedIdleSweep 读 isDestroyed 直接抛 TypeError。
+				vi.advanceTimersByTime(DETACHED_BROWSER_VIEW_IDLE_MS);
+				expect(views[0].contents.destroyed).toBe(true);
+				expect(host.getState("ws-1")).toBeNull();
+
+				// 另一 workspace 的常规 IPC 不受死亡记录牵连。
+				const second = host.attach({ workspaceId: "ws-2", bounds: BOUNDS, url: "https://b.example" });
+				expect(second?.workspaceId).toBe("ws-2");
+				host.setVisible("ws-2", false);
+				host.setInputPassthrough("ws-2", true);
+				expect(await host.navigate("ws-2", "https://b.example/next")).toEqual({ ok: true });
+				host.control("ws-2", "reload");
+				host.detach("ws-2");
+
+				// 被逐记录按 renderer 携带 URL 重建新 view。
+				const restored = host.attach({ workspaceId: "ws-1", bounds: BOUNDS, url: "https://a.example" });
+				expect(restored?.workspaceId).toBe("ws-1");
+				expect(views).toHaveLength(3);
+				await vi.waitFor(() => expect(views[2].contents.loads).toEqual(["https://a.example"]));
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		it("超过 detached 上限驱逐后，被逐 workspace 的 attach 与所有 workspace 的 update/detach 不抛错", async () => {
+			const { host, win, views } = makeElectron41Host();
+			for (const id of ["ws-1", "ws-2", "ws-3", "ws-4"]) {
+				host.attach({ workspaceId: id, bounds: BOUNDS });
+				host.detach(id);
+			}
+			expect(views[0].contents.destroyed).toBe(true);
+			// 旧实现：驱逐后 unmountRecord 里的 enforce/schedule 再读已死亡的 webContents 抛错。
+			host.setBounds("ws-1", BOUNDS);
+			host.setVisible("ws-1", false);
+			host.detach("ws-1");
+
+			host.attach({ workspaceId: "ws-2", bounds: BOUNDS });
+			host.setVisible("ws-2", true);
+			expect(await host.navigate("ws-2", "https://ok.example")).toEqual({ ok: true });
+			expect(host.getState("ws-2")?.workspaceId).toBe("ws-2");
+			expect(host.getState("ws-1")).toBeNull();
+
+			// ws-1 的死亡记录在 navigate 里按需重建，而不是抛 TypeError。
+			expect(await host.navigate("ws-1", "https://rebuilt.example")).toEqual({ ok: true });
+			const rebuilt = views.at(-1);
+			expect(rebuilt?.contents.destroyed).toBe(false);
+			expect(rebuilt?.contents.loads).toEqual(["https://rebuilt.example"]);
+			// 导航发生在隐藏记录上不抢挂窗；用户回到该 workspace 时挂载的是重建后的 view。
+			expect(win.added).not.toContain(rebuilt as unknown as BrowserViewHandle);
+			host.attach({ workspaceId: "ws-1", bounds: BOUNDS });
+			expect(win.added).toContain(rebuilt as unknown as BrowserViewHandle);
+		});
+
+		it("可见 view 的 contents 被销毁后，setVisible/control reload 重建并恢复页面", async () => {
+			vi.useFakeTimers();
+			vi.setSystemTime(1_000_000);
+			try {
+				const { host, views } = makeElectron41Host();
+				host.attach({ workspaceId: "ws-1", bounds: BOUNDS, url: "https://a.example" });
+				views[0].fireDestroyed();
+				expect(host.getState("ws-1")).toBeNull();
+
+				host.setVisible("ws-1", true);
+				expect(views).toHaveLength(2);
+				await vi.waitFor(() => expect(views[1].contents.loads).toEqual(["https://a.example"]));
+
+				views[1].fireDestroyed();
+				host.control("ws-1", "reload");
+				expect(views).toHaveLength(3);
+				await vi.waitFor(() => expect(views[2].contents.loads).toEqual(["https://a.example"]));
+				expect(views[2].contents.reloads).toBe(0);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
 	});
 });

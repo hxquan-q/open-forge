@@ -1,9 +1,13 @@
-import { mkdtemp, rm } from "node:fs/promises";
+// Modified by The Open Forge contributors.
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Api, AssistantMessage, Message, Model, UserMessage } from "@vetta/ai";
-import { afterEach, describe, expect, it } from "vitest";
+import { createProviderTestTransport, sseFrames, sseResponse } from "@vetta/ai/testing";
+import { KernelRuntimeSessionBackend, RuntimeModel, type SessionEvent } from "@vetta/runtime-core";
+import type { ConversationRepository } from "@vetta/runtime-core/kernel";
 import {
+	AgentCoreTurnEngine,
 	createAgentSession,
 	type EventSink,
 	type RuntimeSnapshot,
@@ -13,9 +17,13 @@ import {
 	type TurnEnginePort,
 	type TurnEngineRequest,
 	TurnPipeline,
-} from "../../../runtime-core/src/kernel/index.js";
-import { KernelRuntimeSessionBackend, RuntimeModel } from "../../../runtime-core/src/runtime-host/index.js";
-import { FileConversationRepository } from "../../src/conversation/index.js";
+} from "@vetta/runtime-core/kernel";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+	CONVERSATION_STORAGE_ERROR_CODES,
+	ConversationStorageError,
+	FileConversationRepository,
+} from "../../src/conversation/index.js";
 
 const temporaryRoots: string[] = [];
 
@@ -24,6 +32,369 @@ afterEach(async () => {
 });
 
 describe("FileConversationRepository Greenfield projection", () => {
+	it("keeps the original Responses wire failure and partial assistant after closing and reopening", async () => {
+		const rootDir = await mkdtemp(join(tmpdir(), "vetta-responses-persistence-"));
+		temporaryRoots.push(rootDir);
+		const transport = createProviderTestTransport([
+			sseResponse(
+				sseFrames([
+					{
+						type: "response.output_item.added",
+						output_index: 0,
+						item: { type: "message", id: "msg-1", content: [] },
+					},
+					{ type: "response.output_text.delta", output_index: 0, item_id: "msg-1", delta: "partial answer" },
+					{
+						type: "response.output_text.delta",
+						output_index: 0,
+						item_id: "msg-1",
+						delta: { secret: "test-value" },
+					},
+				]),
+				{ headers: { "x-request-id": "request-fixture" } },
+			),
+		]);
+		const engine = new AgentCoreTurnEngine({ streamOptions: { fetch: transport.fetch, transport: "sse" } });
+		const backend = createBackend(rootDir, engine);
+		const session = await backend.create({ id: "wire-failure" });
+		const assembly = session.createCoreAssembly();
+		const events: SessionEvent[] = [];
+		const unsubscribe = assembly.corePorts.eventStream.subscribe((event) => events.push(event));
+		const issue = {
+			payloadType: "response.output_text.delta",
+			stage: "wire_shape",
+			transport: "sse",
+			eventType: "response.output_text.delta",
+			eventSequence: 3,
+			errors: [{ path: "/delta", message: "Expected string", expected: "string", actual: "object" }],
+		};
+		const failure = {
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			origin: "provider",
+			retryable: false,
+			details: { responseValidation: issue },
+		};
+		try {
+			const receipt = await assembly.corePorts.turnControl.prompt({ text: "say hello" });
+			expect(receipt).toMatchObject({ status: "failed", turnId: "turn-1", error: failure });
+			const errorEvents = events.filter(({ type }) => type === "error");
+			expect(errorEvents).toHaveLength(4);
+			expect(errorEvents[0]).toMatchObject({
+				channel: "assistant",
+				type: "error",
+				failure: {
+					code: failure.code,
+					retryable: failure.retryable,
+					responseValidation: issue,
+				},
+			});
+			expect(errorEvents.slice(1)).toMatchObject([
+				{ channel: "runtime", source: "agent", turnId: "turn-1", error: failure },
+				{ channel: "runtime", source: "runtime-core", turnId: "turn-1", error: failure },
+				{ channel: "runtime", source: "runtime-core", turnId: "turn-1", error: failure },
+			]);
+			expect(transport.requests).toHaveLength(1);
+		} finally {
+			unsubscribe();
+			await assembly.lifecycle.dispose();
+		}
+
+		const repository = new FileConversationRepository({ rootDir });
+		try {
+			const stored = await repository.load("wire-failure");
+			expect(stored.events).toMatchObject([
+				{ type: "turn.started" },
+				{ type: "message.appended", message: { role: "user" } },
+				{
+					type: "message.appended",
+					message: {
+						role: "assistant",
+						content: [{ type: "text", text: "partial answer" }],
+						failure: { responseValidation: issue },
+					},
+					failure,
+				},
+				{ type: "turn.failed", error: failure },
+			]);
+			expect(stored.events.filter(({ type }) => type === "turn.failed")).toHaveLength(1);
+		} finally {
+			await repository.close();
+		}
+		const resumed = (await backend.resume({ id: "wire-failure" })).createCoreAssembly();
+		try {
+			const history = resumed.historyReader.readHistory();
+			expect(history).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({
+						type: "message",
+						message: expect.objectContaining({
+							role: "assistant",
+							failure: expect.objectContaining({ responseValidation: issue }),
+						}),
+					}),
+					expect.objectContaining({
+						type: "error",
+						turnId: "turn-1",
+						code: failure.code,
+						origin: failure.origin,
+						retryable: failure.retryable,
+						details: expect.objectContaining({ responseValidation: issue }),
+					}),
+				]),
+			);
+			expect(history.filter((entry) => entry.type === "error")).toHaveLength(1);
+		} finally {
+			await resumed.lifecycle.dispose();
+		}
+	});
+
+	it("keeps legal partial output but drops an unfinished tool call when the stream fails", async () => {
+		const rootDir = await mkdtemp(join(tmpdir(), "vetta-responses-partial-tool-"));
+		temporaryRoots.push(rootDir);
+		const transport = createProviderTestTransport([
+			sseResponse(
+				sseFrames([
+					{
+						type: "response.output_item.added",
+						output_index: 0,
+						item: { type: "reasoning", id: "rs-1", summary: [] },
+					},
+					{
+						type: "response.reasoning_summary_text.delta",
+						output_index: 0,
+						item_id: "rs-1",
+						delta: "thinking",
+					},
+					{
+						type: "response.output_item.added",
+						output_index: 1,
+						item: { type: "message", id: "msg-1", content: [] },
+					},
+					{
+						type: "response.output_text.delta",
+						output_index: 1,
+						item_id: "msg-1",
+						delta: "partial answer",
+					},
+					{
+						type: "response.output_item.added",
+						output_index: 2,
+						item: {
+							type: "function_call",
+							id: "fc-1",
+							call_id: "call-1",
+							name: "lookup",
+							arguments: "",
+						},
+					},
+					{
+						type: "response.function_call_arguments.delta",
+						output_index: 2,
+						item_id: "fc-1",
+						delta: '{"query":',
+					},
+					{
+						type: "response.output_text.delta",
+						output_index: 1,
+						item_id: "msg-1",
+						delta: { secret: "test-value" },
+					},
+				]),
+				{ headers: { "x-request-id": "request-tool-failure" } },
+			),
+		]);
+		const engine = new AgentCoreTurnEngine({ streamOptions: { fetch: transport.fetch, transport: "sse" } });
+		const backend = createBackend(rootDir, engine);
+		const session = await backend.create({ id: "partial-tool-failure" });
+		const assembly = session.createCoreAssembly();
+		const issue = {
+			payloadType: "response.output_text.delta",
+			stage: "wire_shape",
+			transport: "sse",
+			eventType: "response.output_text.delta",
+			eventSequence: 7,
+			errors: [{ path: "/delta", message: "Expected string", expected: "string", actual: "object" }],
+		};
+		try {
+			const receipt = await assembly.corePorts.turnControl.prompt({ text: "say hello" });
+			expect(receipt).toMatchObject({
+				status: "failed",
+				turnId: "turn-1",
+				error: {
+					code: "AI_RESPONSE_VALIDATION_FAILED",
+					origin: "provider",
+					retryable: false,
+					details: { responseValidation: issue },
+				},
+			});
+			expect(transport.requests).toHaveLength(1);
+		} finally {
+			await assembly.lifecycle.dispose();
+		}
+
+		const repository = new FileConversationRepository({ rootDir });
+		try {
+			const stored = await repository.load("partial-tool-failure");
+			const assistantEvent = stored.events.find(
+				(event) => event.type === "message.appended" && event.message.role === "assistant",
+			);
+			expect(assistantEvent).toMatchObject({
+				type: "message.appended",
+				message: {
+					role: "assistant",
+					content: [
+						{ type: "thinking", thinking: "thinking" },
+						{ type: "text", text: "partial answer" },
+					],
+					failure: { responseValidation: issue },
+				},
+			});
+			if (assistantEvent?.type !== "message.appended" || assistantEvent.message.role !== "assistant")
+				throw new Error("Expected assistant event");
+			expect(Array.isArray(assistantEvent.message.content)).toBe(true);
+			expect(
+				assistantEvent.message.content.some((block) => typeof block === "object" && block.type === "toolCall"),
+			).toBe(false);
+			expect(stored.events.filter((event) => event.type === "turn.failed")).toHaveLength(1);
+			expect(stored.messages.some((message) => message.role === "toolResult")).toBe(false);
+		} finally {
+			await repository.close();
+		}
+		const resumed = (await backend.resume({ id: "partial-tool-failure" })).createCoreAssembly();
+		try {
+			const history = resumed.historyReader.readHistory();
+			const assistantEntry = history.find((entry) => entry.type === "message" && entry.message.role === "assistant");
+			expect(assistantEntry).toMatchObject({
+				type: "message",
+				message: {
+					content: [
+						{ type: "thinking", thinking: "thinking" },
+						{ type: "text", text: "partial answer" },
+					],
+				},
+			});
+			expect(history.filter((entry) => entry.type === "error")).toHaveLength(1);
+			expect(history.some((entry) => entry.type === "message" && entry.message.role === "toolResult")).toBe(false);
+		} finally {
+			await resumed.lifecycle.dispose();
+		}
+	});
+
+	it("keeps the originating provider failure and persistence path when the failed assistant cannot be stored", async () => {
+		const rootDir = await mkdtemp(join(tmpdir(), "vetta-responses-storage-failure-"));
+		temporaryRoots.push(rootDir);
+		const transport = createProviderTestTransport([
+			sseResponse(
+				sseFrames([
+					{
+						type: "response.output_item.added",
+						output_index: 0,
+						item: { type: "message", id: "msg-1", content: [] },
+					},
+					{
+						type: "response.output_text.delta",
+						output_index: 0,
+						item_id: "msg-1",
+						delta: "partial answer",
+					},
+					{
+						type: "response.output_text.delta",
+						output_index: 0,
+						item_id: "msg-1",
+						delta: { secret: "test-value" },
+					},
+				]),
+				{ headers: { "x-request-id": "request-storage-failure" } },
+			),
+		]);
+		const engine = new AgentCoreTurnEngine({ streamOptions: { fetch: transport.fetch, transport: "sse" } });
+		const backend = createBackend(rootDir, engine, (repository) => new RejectingAssistantRepository(repository));
+		const session = await backend.create({ id: "storage-failure" });
+		const assembly = session.createCoreAssembly();
+		const issue = {
+			payloadType: "response.output_text.delta",
+			stage: "wire_shape",
+			transport: "sse",
+			eventType: "response.output_text.delta",
+			eventSequence: 3,
+			errors: [{ path: "/delta", message: "Expected string", expected: "string", actual: "object" }],
+		};
+		const persistence = {
+			code: CONVERSATION_STORAGE_ERROR_CODES.INVALID_EVENT,
+			stage: "validate_event",
+			path: "/message/role",
+			message:
+				"Stored message.appended event for storage-failure does not match the schema at /message/role: Missing message role",
+		};
+		try {
+			const receipt = await assembly.corePorts.turnControl.prompt({ text: "say hello" });
+			expect(receipt).toMatchObject({
+				status: "failed",
+				turnId: "turn-1",
+				error: {
+					code: "AI_RESPONSE_VALIDATION_FAILED",
+					origin: "provider",
+					retryable: false,
+					details: { responseValidation: issue },
+					persistence,
+				},
+			});
+			expect(transport.requests).toHaveLength(1);
+		} finally {
+			await assembly.lifecycle.dispose();
+		}
+
+		const repository = new FileConversationRepository({ rootDir });
+		try {
+			const stored = await repository.load("storage-failure");
+			expect(
+				stored.events.some((event) => event.type === "message.appended" && event.message.role === "assistant"),
+			).toBe(false);
+			expect(stored.events.filter((event) => event.type === "turn.failed")).toHaveLength(1);
+			expect(stored.events.at(-1)).toMatchObject({
+				type: "turn.failed",
+				error: {
+					code: "AI_RESPONSE_VALIDATION_FAILED",
+					origin: "provider",
+					retryable: false,
+					details: { responseValidation: issue },
+					persistence,
+				},
+			});
+			const baseText = await readFile(repository.resolveConversationPath("storage-failure"), "utf8");
+			expect(baseText).not.toContain("responseValidation");
+			expect(baseText).not.toContain("persistence");
+			expect(baseText).not.toContain("test-value");
+			const attachmentText = await readFile(
+				`${repository.resolveConversationPath("storage-failure")}.failure-diagnostics.json`,
+				"utf8",
+			);
+			expect(attachmentText).toContain("validate_event");
+			expect(attachmentText).not.toContain("test-value");
+		} finally {
+			await repository.close();
+		}
+		const resumed = (await createBackend(rootDir).resume({ id: "storage-failure" })).createCoreAssembly();
+		try {
+			const history = resumed.historyReader.readHistory();
+			expect(history.filter((entry) => entry.type === "error")).toHaveLength(1);
+			expect(history).toContainEqual(
+				expect.objectContaining({
+					type: "error",
+					turnId: "turn-1",
+					code: "AI_RESPONSE_VALIDATION_FAILED",
+					origin: "provider",
+					retryable: false,
+					details: expect.objectContaining({ responseValidation: issue }),
+					persistence,
+				}),
+			);
+			expect(history.some((entry) => entry.type === "message" && entry.message.role === "assistant")).toBe(false);
+		} finally {
+			await resumed.lifecycle.dispose();
+		}
+	});
+
 	it("rehydrates the synchronous core state from a real file repository", async () => {
 		const rootDir = await mkdtemp(join(tmpdir(), "vetta-greenfield-projection-"));
 		temporaryRoots.push(rootDir);
@@ -150,11 +521,14 @@ describe("FileConversationRepository Greenfield projection", () => {
 function createBackend(
 	rootDir: string,
 	turnEngine: TurnEnginePort = new CompletingTurnEngine(),
+	wrapRepository?: (repository: FileConversationRepository) => ConversationRepository,
 ): KernelRuntimeSessionBackend<{ readonly id: string }> {
 	return new KernelRuntimeSessionBackend({
 		runtimeFactory: {
-			create: (options, eventSink) => createAssembly("create", rootDir, options.id, eventSink, turnEngine),
-			resume: (options, eventSink) => createAssembly("resume", rootDir, options.id, eventSink, turnEngine),
+			create: (options, eventSink) =>
+				createAssembly("create", rootDir, options.id, eventSink, turnEngine, wrapRepository),
+			resume: (options, eventSink) =>
+				createAssembly("resume", rootDir, options.id, eventSink, turnEngine, wrapRepository),
 		},
 	});
 }
@@ -165,9 +539,11 @@ async function createAssembly(
 	sessionId: string,
 	eventSink: EventSink,
 	turnEngine: TurnEnginePort,
+	wrapRepository?: (repository: FileConversationRepository) => ConversationRepository,
 ) {
 	let turnIndex = 0;
 	const repository = new FileConversationRepository({ rootDir });
+	const pipelineRepository = wrapRepository ? wrapRepository(repository) : repository;
 	const modelRuntime = new RuntimeModel({
 		initialModel: TEST_MODEL,
 		initialThinkingLevel: "off",
@@ -183,7 +559,7 @@ async function createAssembly(
 		},
 	});
 	const pipeline = new TurnPipeline({
-		repository,
+		repository: pipelineRepository,
 		snapshotProvider: new StaticRuntimeSnapshotProvider(snapshot(), modelRuntime),
 		turnEngine,
 		eventSink,
@@ -226,6 +602,39 @@ async function createAssembly(
 		},
 		dispose: () => repository.close(),
 	};
+}
+
+class RejectingAssistantRepository implements ConversationRepository {
+	constructor(private readonly inner: FileConversationRepository) {}
+
+	create(input: Parameters<ConversationRepository["create"]>[0]) {
+		return this.inner.create(input);
+	}
+
+	load(sessionId: string) {
+		return this.inner.load(sessionId);
+	}
+
+	append(sessionId: string, expectedVersion: number, events: Parameters<ConversationRepository["append"]>[2]) {
+		if (events.some((event) => event.type === "message.appended" && event.message.role === "assistant")) {
+			return Promise.reject(
+				new ConversationStorageError(
+					CONVERSATION_STORAGE_ERROR_CODES.INVALID_EVENT,
+					"Stored message.appended event for storage-failure does not match the schema at /message/role: Missing message role",
+					{ stage: "validate_event", path: "/message/role" },
+				),
+			);
+		}
+		return this.inner.append(sessionId, expectedVersion, events);
+	}
+
+	saveSnapshot(sessionId: string, snapshot: Parameters<ConversationRepository["saveSnapshot"]>[1]) {
+		return this.inner.saveSnapshot(sessionId, snapshot);
+	}
+
+	close() {
+		return this.inner.close();
+	}
 }
 
 const TEST_MODEL: Model<Api> = {

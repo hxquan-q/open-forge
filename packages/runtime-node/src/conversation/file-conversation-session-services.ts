@@ -25,6 +25,7 @@ import {
 	isConversationFileHeader,
 	type ReadConversationFileHeader,
 } from "@vetta/runtime-storage/conversation";
+import { failureDiagnosticsPath, readFailureDiagnosticsSync } from "./conversation-failure-diagnostics.js";
 import {
 	documentFromFile,
 	encodeConversationSessionId,
@@ -134,6 +135,7 @@ export class FileConversationRuntimeSessionCatalog implements RuntimeSessionCata
 			await rm(join(dirname(path), `${encodeConversationSessionId(header.sessionId)}.snapshot.json`), {
 				force: true,
 			});
+			await rm(failureDiagnosticsPath(path), { force: true });
 			await rm(path, { force: true });
 		} finally {
 			await releaseFileLock?.();
@@ -164,14 +166,35 @@ export class FileConversationRuntimeSessionCatalog implements RuntimeSessionCata
 	}
 }
 
+interface FileSignature {
+	readonly ino: number;
+	readonly size: number;
+	readonly mtimeMs: number;
+}
+
 interface FileHistoryCacheEntry {
 	readonly ino: number;
 	readonly size: number;
 	readonly mtimeMs: number;
+	readonly diagnostics?: FileSignature;
 	readonly header: ReadConversationFileHeader;
 	readonly document: ConversationDocument;
 	readonly nextEventSequence: number;
 	readonly history: HistoryEntry[];
+}
+
+function fileSignature(path: string): FileSignature | undefined {
+	try {
+		const stats = statSync(path);
+		return { ino: stats.ino, size: stats.size, mtimeMs: stats.mtimeMs };
+	} catch (error) {
+		if (nodeErrorCode(error) === "ENOENT") return undefined;
+		throw error;
+	}
+}
+
+function sameSignature(left: FileSignature | undefined, right: FileSignature | undefined): boolean {
+	return left?.ino === right?.ino && left?.size === right?.size && left?.mtimeMs === right?.mtimeMs;
 }
 
 export interface FileConversationRuntimeSessionFileHistoryReaderOptions {
@@ -210,11 +233,18 @@ export class FileConversationRuntimeSessionFileHistoryReader implements RuntimeS
 		const cached = this.cache.get(key);
 		if (cached) {
 			const stats = statSync(key);
-			if (stats.ino === cached.ino && stats.size === cached.size && stats.mtimeMs === cached.mtimeMs) {
+			const diagnostics = fileSignature(failureDiagnosticsPath(key));
+			const sameDiagnostics = sameSignature(diagnostics, cached.diagnostics);
+			if (
+				stats.ino === cached.ino &&
+				stats.size === cached.size &&
+				stats.mtimeMs === cached.mtimeMs &&
+				sameDiagnostics
+			) {
 				this.remember(key, cached);
 				return { history: cached.history };
 			}
-			if (stats.ino === cached.ino && stats.size > cached.size) {
+			if (stats.ino === cached.ino && stats.size > cached.size && sameDiagnostics) {
 				const extended = extendFileHistory(key, cached, stats);
 				if (extended) {
 					this.remember(key, extended);
@@ -233,12 +263,13 @@ export class FileConversationRuntimeSessionFileHistoryReader implements RuntimeS
 		if (!header || !isCanonicalConversationPath(sessionPath, header.sessionId)) {
 			throw new Error(`Unsupported native conversation file: ${sessionPath}`);
 		}
-		const file = parseConversationFile(text, header.sessionId);
+		const file = parseConversationFile(text, header.sessionId, readFailureDiagnosticsSync(sessionPath));
 		const document = documentFromFile(header.sessionId, file);
 		const entry: FileHistoryCacheEntry = {
 			ino: before.ino,
 			size: before.size,
 			mtimeMs: before.mtimeMs,
+			diagnostics: fileSignature(failureDiagnosticsPath(sessionPath)),
 			header,
 			document,
 			nextEventSequence: (file.eventRecords.at(-1)?.sequence ?? 0) + 1,
@@ -282,6 +313,7 @@ function extendFileHistory(
 			cached.header.sessionId,
 			cached.header,
 			cached.nextEventSequence,
+			readFailureDiagnosticsSync(sessionPath),
 		);
 		if (!parsed) return undefined;
 		const document = extendDocumentWithRecords(cached.header.sessionId, cached.document, parsed.records);

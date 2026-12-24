@@ -1,7 +1,7 @@
 ---
 id: TASK-0566
 type: task
-status: verifying
+status: done
 priority: P2
 owner: ssh-transport
 source: ci-followup
@@ -23,9 +23,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: [TASK-0197, TASK-0223, TASK-0352, TASK-0391, TASK-0548, TASK-0556, TASK-0557, TASK-0558, TASK-0559, TASK-0560, TASK-0561, TASK-0563, TASK-0564, TASK-0565]
-integration_status: pending
+integration_status: integrated
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -43,3 +43,8 @@ updated: 2026-11-30
 - 验证：`packages/ssh-transport` 定向 27/27 通过；`bun run test:impact -- <changed files>` 通过（ssh-transport 27/27）；完整 `bun run check` 通过；补充记录后 release notes 定向测试 41/41 通过。
 - 评审与集成：自审确认只改测试时钟控制与项目记录；集成顺序按 xquan 先到先合，焦点表冲突按双方行并集保留。
 - 未运行与风险：未运行实机 SSH 连接；该切片不改变运行时行为。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、impact 与完整 `bun run check` 通过证据已在交付记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

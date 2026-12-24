@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import type { AgentMessage } from "@vetta/agent-core";
 import type { Message, TextContent } from "@vetta/ai";
 import type {
@@ -9,7 +10,13 @@ import type {
 	ModelCallMessageFinalizer,
 	RuntimeSnapshotAcquireContext,
 } from "@vetta/runtime-core/kernel";
+import type { RuntimeObservationPublisher } from "@vetta/runtime-core/observation";
 import { CODING_IMAGE_CONFIGURATION, type CodingImageConfiguration } from "@vetta/runtime-tools";
+import {
+	COMPUTER_OBSERVE_TOOL,
+	COMPUTER_USE_DIAGNOSTIC_OBSERVATION,
+	computerUseToolTargetType,
+} from "../features/computer-use/computer-use-contract.js";
 import { applyImageBudget } from "./image-budget.js";
 import {
 	type ModelInputImageProcessor,
@@ -28,6 +35,7 @@ export class CodingAgentModelCallMessageFinalizer implements ModelCallMessageFin
 		private readonly configurationSource?: RuntimeConfigurationSnapshotSource,
 		private readonly boundConfiguration?: CodingImageConfiguration,
 		private readonly configurationLease?: RuntimeConfigurationSnapshotLease,
+		private readonly observationPublisher?: RuntimeObservationPublisher,
 	) {}
 
 	bindForTurn(context: RuntimeSnapshotAcquireContext): ModelCallMessageFinalizer {
@@ -49,6 +57,7 @@ export class CodingAgentModelCallMessageFinalizer implements ModelCallMessageFin
 				undefined,
 				configuration,
 				lease,
+				this.observationPublisher,
 			);
 		}
 		this.settings?.reloadImageSettings?.();
@@ -66,6 +75,10 @@ export class CodingAgentModelCallMessageFinalizer implements ModelCallMessageFin
 				...(lowWatermarkBytes === undefined ? {} : { getImageRequestLowWatermarkBytes: () => lowWatermarkBytes }),
 			},
 			this.imageProcessor,
+			undefined,
+			undefined,
+			undefined,
+			this.observationPublisher,
 		);
 	}
 
@@ -74,6 +87,7 @@ export class CodingAgentModelCallMessageFinalizer implements ModelCallMessageFin
 	}
 
 	async finalize(input: ModelCallMessageFinalizationInput, signal: AbortSignal): Promise<readonly Message[]> {
+		const finalizeStartedAt = performance.now();
 		signal.throwIfAborted();
 		const autoResize = this.boundConfiguration?.autoResize ?? this.settings?.getImageAutoResize?.();
 		const normalized =
@@ -92,8 +106,128 @@ export class CodingAgentModelCallMessageFinalizer implements ModelCallMessageFin
 				this.settings?.getImageRequestLowWatermarkBytes?.(),
 		}).filter(isRuntimeMessage);
 		const block = this.boundConfiguration?.blockImages ?? this.settings?.getBlockImages?.();
-		return block === true ? budgeted.map(blockImages) : budgeted;
+		const supportsImages = input.modelBinding.model.input.includes("image");
+		return budgeted.map((original) => {
+			const startedAt = performance.now();
+			const blocked = block === true ? blockImages(original) : original;
+			const projected = projectComputerScreenshot(blocked, supportsImages);
+			if (original.role === "toolResult" && original.toolName.startsWith("computer_")) {
+				this.recordDiagnostic({
+					sessionId: input.sessionId,
+					turnId: input.turnId,
+					toolCallId: original.toolCallId,
+					toolName: original.toolName,
+					observationId: readStringDetail(original.details, "observationId"),
+					code: readStringDetail(original.details, "code"),
+					actionSent: readActionSent(original.details),
+					targetType: computerUseToolTargetType(original.toolName),
+					imageInProviderRequest:
+						original.toolName === COMPUTER_OBSERVE_TOOL
+							? hasDeliveredImage(original, blocked, projected)
+							: undefined,
+					imageOmissionReason:
+						original.toolName === COMPUTER_OBSERVE_TOOL && !hasDeliveredImage(original, blocked, projected)
+							? !hasImage(original)
+								? "image_unavailable"
+								: !hasImage(blocked)
+									? "images_blocked"
+									: !supportsImages
+										? "model_does_not_accept_images"
+										: "image_unavailable"
+							: undefined,
+					finalizationMs: Math.round((performance.now() - startedAt) * 100) / 100,
+					totalFinalizationMs: Math.round((performance.now() - finalizeStartedAt) * 100) / 100,
+				});
+			}
+			return projected;
+		});
 	}
+
+	private recordDiagnostic(diagnostic: {
+		readonly sessionId: string;
+		readonly turnId: string;
+		readonly toolCallId: string;
+		readonly toolName: string;
+		readonly observationId?: string;
+		readonly code?: string;
+		readonly actionSent?: "no" | "yes" | "unknown";
+		readonly targetType: string;
+		readonly imageInProviderRequest?: boolean;
+		readonly imageOmissionReason?: string;
+		readonly finalizationMs: number;
+		readonly totalFinalizationMs: number;
+	}): void {
+		if (!this.observationPublisher) return;
+		try {
+			this.observationPublisher.record(
+				COMPUTER_USE_DIAGNOSTIC_OBSERVATION,
+				{
+					phase: "model_request",
+					toolName: diagnostic.toolName,
+					targetType: diagnostic.targetType,
+					...(diagnostic.observationId ? { observationId: diagnostic.observationId } : {}),
+					...(diagnostic.code ? { code: diagnostic.code } : {}),
+					...(diagnostic.actionSent ? { actionSent: diagnostic.actionSent } : {}),
+					...(diagnostic.imageInProviderRequest !== undefined
+						? { imageInProviderRequest: diagnostic.imageInProviderRequest }
+						: {}),
+					...(diagnostic.imageOmissionReason ? { imageOmissionReason: diagnostic.imageOmissionReason } : {}),
+					finalizationMs: diagnostic.finalizationMs,
+					totalFinalizationMs: diagnostic.totalFinalizationMs,
+				},
+				{
+					sessionId: diagnostic.sessionId,
+					turnId: diagnostic.turnId,
+					toolCallId: diagnostic.toolCallId,
+				},
+			);
+		} catch {
+			// Diagnostics must never change the model request.
+		}
+	}
+}
+
+function projectComputerScreenshot(message: Message, supportsImages: boolean): Message {
+	if (message.role !== "toolResult" || message.toolName !== COMPUTER_OBSERVE_TOOL || message.isError) return message;
+	if (supportsImages && message.content.some((item) => item.type === "image")) return message;
+	const reason = supportsImages ? "" : " The selected model does not accept images.";
+	return {
+		...message,
+		content: [
+			...message.content.filter((item) => item.type !== "image"),
+			{
+				type: "text",
+				text: `The screenshot was not sent in this model request.${reason} Do not use its coordinates. There is no screenshot file. Use computer_snapshot and element tools, or report the limitation.`,
+			},
+		],
+	};
+}
+
+function hasImage(message: Message): boolean {
+	return message.role === "toolResult" && message.content.some((item) => item.type === "image");
+}
+
+function hasDeliveredImage(original: Message, blocked: Message, projected: Message): boolean {
+	return (
+		original.role === "toolResult" &&
+		projected.role === "toolResult" &&
+		original.toolName === COMPUTER_OBSERVE_TOOL &&
+		!original.isError &&
+		hasImage(projected) &&
+		blocked.role === "toolResult"
+	);
+}
+
+function readStringDetail(details: unknown, key: string): string | undefined {
+	if (!details || typeof details !== "object" || Array.isArray(details)) return undefined;
+	const value = (details as Record<string, unknown>)[key];
+	return typeof value === "string" && value.length <= 256 ? value : undefined;
+}
+
+function readActionSent(details: unknown): "no" | "yes" | "unknown" | undefined {
+	if (!details || typeof details !== "object" || Array.isArray(details)) return undefined;
+	const value = (details as Record<string, unknown>).actionSent;
+	return value === "no" || value === "yes" || value === "unknown" ? value : undefined;
 }
 
 function isRuntimeMessage(message: AgentMessage): message is Message {

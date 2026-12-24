@@ -1,4 +1,5 @@
-import { abortMessageFnRef, readSessionManagerFn, sendMessageFnRef, sendQueuedNowFnRef } from "@shared/store/atoms";
+// Modified by The Open Forge contributors.
+import { abortMessageFnRef, readSessionManagerFn, sendComposerMessageFnRef, sendQueuedNowFnRef } from "@shared/store/atoms";
 import { useCallback } from "react";
 import { useChatPageModel } from "../hooks/useChatPageModel";
 import { ChatPageView } from "./chat-page/ChatPageView";
@@ -9,7 +10,7 @@ export function ChatPage(): JSX.Element | null {
 	// 会话打开/发送只在 RootLayout 挂一份 useSessionManager；这里走模块级 ref，
 	// 避免 ChatPage 再挂一份实例把 send/abort 身份搅乱。
 	const handleSend = useCallback(async (overrideText?: string, context?: SendInteractionContext) => {
-		await readSessionManagerFn(sendMessageFnRef, "sendMessage")?.(
+		await readSessionManagerFn(sendComposerMessageFnRef, "sendComposerMessage")?.(
 			overrideText,
 			context
 				? {

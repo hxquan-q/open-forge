@@ -1,10 +1,18 @@
+// Modified by The Open Forge contributors.
 import type { Static, TSchema } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
-import { AI_ERROR_CODES, AIError, type Provider } from "../protocol/index.js";
+import {
+	AI_ERROR_CODES,
+	AIError,
+	type AIResponseValidationDetails,
+	type Provider,
+	wireValueType,
+} from "../protocol/index.js";
 
 export interface WireValidationContext {
 	readonly provider?: Provider;
 	readonly payloadType: string;
+	readonly pathPrefix?: string;
 }
 
 export function validateWirePayload<TSchemaValue extends TSchema>(
@@ -13,28 +21,31 @@ export function validateWirePayload<TSchemaValue extends TSchema>(
 	context: WireValidationContext,
 ): Static<TSchemaValue> {
 	if (Value.Check(schema, value)) return value as Static<TSchemaValue>;
-	const errors = [...Value.Errors(schema, value)].slice(0, 5).map((error) => ({
-		path: error.path || "/",
-		message: error.message,
-		// Without the offending value a relay-shaped deviation is undiagnosable from logs alone.
-		// Only the value at the failing path is captured, never the surrounding payload.
-		received: describeReceived(error.value),
-	}));
+	const errors = [];
+	for (const error of Value.Errors(schema, value)) {
+		const expected = expectedType(error.schema);
+		errors.push({
+			path: (`${context.pathPrefix ?? ""}${error.path}` || "/").slice(0, 240),
+			message: `Expected ${expected}`,
+			expected,
+			actual: wireValueType(error.value),
+		});
+		if (errors.length === 5) break;
+	}
+	const metadata = {
+		payloadType: context.payloadType.slice(0, 120),
+		stage: "wire_shape",
+		errors,
+	} satisfies AIResponseValidationDetails;
 	throw new AIError(AI_ERROR_CODES.RESPONSE_VALIDATION_FAILED, `${context.payloadType} response validation failed`, {
 		provider: context.provider,
-		metadata: { payloadType: context.payloadType, errors },
+		phase: "stream",
+		metadata,
 	});
 }
 
-const RECEIVED_PREVIEW_LIMIT = 120;
-
-function describeReceived(value: unknown): string {
-	if (value === undefined) return "undefined";
-	let serialized: string;
-	try {
-		serialized = JSON.stringify(value) ?? String(value);
-	} catch {
-		return "[unserializable]";
-	}
-	return serialized.length > RECEIVED_PREVIEW_LIMIT ? `${serialized.slice(0, RECEIVED_PREVIEW_LIMIT)}…` : serialized;
+function expectedType(schema: TSchema): string {
+	if (typeof schema.type === "string") return schema.type.slice(0, 120);
+	if (Array.isArray(schema.anyOf)) return "union member";
+	return "schema value";
 }

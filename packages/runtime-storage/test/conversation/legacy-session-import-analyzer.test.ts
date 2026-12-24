@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { describe, expect, it } from "vitest";
 import { analyzeLegacySessionImport } from "../../src/conversation/legacy-session-import-analyzer.js";
 
@@ -125,6 +126,47 @@ describe("Legacy session import analysis", () => {
 			parentId: null,
 			modelVisible: true,
 		});
+	});
+
+	it("rejects legacy messages carrying new failure diagnostics instead of rewriting them", () => {
+		const assistant = entry(3, "message", {
+			message: {
+				role: "assistant",
+				content: [{ type: "text", text: "partial" }],
+				api: "openai-responses",
+				provider: "test",
+				model: "test-model",
+				usage: {
+					input: 1,
+					output: 1,
+					cacheRead: 0,
+					cacheWrite: 0,
+					totalTokens: 2,
+					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+				},
+				stopReason: "error",
+				errorMessage: "failed",
+				failure: {
+					code: "AI_RESPONSE_VALIDATION_FAILED",
+					message: "failed",
+					retryable: false,
+					responseValidation: {
+						payloadType: "response.output_text.delta",
+						stage: "wire_shape",
+						errors: [{ path: "/delta", message: "Expected string", expected: "string", actual: "object" }],
+					},
+				},
+				timestamp: 2,
+			},
+		});
+
+		const analysis = analyzeLegacySessionImport(jsonLines([header(3), assistant]));
+
+		expect(analysis).toMatchObject({
+			status: "not-representable",
+			issues: [{ line: 2, code: "invalid-payload", recordType: "message" }],
+		});
+		expect(JSON.stringify(analysis)).not.toContain("payloadType");
 	});
 
 	it("rejects a normalizer that changes the persisted tree identity", () => {

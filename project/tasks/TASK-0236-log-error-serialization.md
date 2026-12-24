@@ -1,7 +1,7 @@
 ---
 id: TASK-0236
 type: task
-status: verifying
+status: done
 priority: P3
 owner: apps/desktop
 requirement:
@@ -19,7 +19,7 @@ base_commit: e9e0e31e5
 read_paths: [apps/desktop/src/main/ipc/agent-teams.ts, apps/desktop/src/main/agent-runtime/session-interrupt-monitor.ts, apps/desktop/src/main/browser-automation/browser-runtime-manager.ts, apps/desktop/src/main/logger/format-error-chain.ts, apps/desktop/src/main/logger.ts, project/bugs/BUG-0092-ipc-error-log-serialization.md]
 write_paths: [apps/desktop/src/main/logger/describe-error.ts, apps/desktop/src/main/ipc/agent-teams.ts, apps/desktop/src/main/agent-runtime/session-interrupt-monitor.ts, apps/desktop/src/main/browser-automation/browser-runtime-manager.ts, apps/desktop/src/main/logger/describe-error.test.ts, .github/release-notes/v0.1.3.md, project/bugs/BUG-0092-ipc-error-log-serialization.md, project/tasks/TASK-0236-log-error-serialization.md, project/tasks/README.md]
 created: 2026-10-12
-updated: 2026-10-14
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -57,3 +57,8 @@ updated: 2026-10-14
 - 检查：desktop `tsc --noEmit` 绿；`check:lint` 绿。
 - 未运行：`bun run check` 全量。
 - 遗留：~9 处雷同私有 `errorMessage` helpers 归并、renderer console 侧同类 `[object Object]`——独立 refactor/后续项，已记入 BUG-0092 验证边界。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试与 impact 证据已在交付记录中齐备；原交付记录明确记载当年未运行完整 `bun run check`（当时有与本批无关的 guard 残留），此缺口由 2026-12-14 用户手跑的全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan`（全包通过）覆盖。验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明归入未发布 v0.1.6；未改已发布正文、未升版本。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

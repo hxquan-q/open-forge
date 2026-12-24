@@ -11,6 +11,7 @@ import {
 	type RuntimeContextCompactionResult,
 	type RuntimeFailure,
 	type RuntimeHost,
+	type RuntimePromptOptions,
 	type RuntimeTurnPromptOutcome,
 	runtimeFailureFromAIErrorDetails,
 	type SessionEvent,
@@ -91,6 +92,7 @@ export interface DesktopConversationSession {
 	agentProfileId?: string;
 	agentMode?: string;
 	capabilityProfile?: "work" | "coding";
+	computerUseEligible?: boolean;
 }
 
 export interface DesktopConversationTurnResult {
@@ -344,6 +346,11 @@ export class DesktopConversationService {
 				...(agentBinding?.kind === "persona" ? { agentProfileId: agentBinding.agentProfileId } : {}),
 				agentMode: resolvedConfig.agentMode,
 				capabilityProfile: resolvedConfig.capabilityProfile,
+				computerUseEligible:
+					source === "interactive" &&
+					resolvedConfig.agentMode === "coding" &&
+					resolvedConfig.capabilityProfile === "coding" &&
+					(!agentBinding || agentBinding.kind === "persona"),
 			};
 			trace.complete({ sessionId: result.sessionId, kind, source });
 			return session;
@@ -502,6 +509,7 @@ export class DesktopConversationService {
 		sessionId: string,
 		prompt: PromptRequest,
 		cwd?: string,
+		options?: RuntimePromptOptions,
 	): Promise<RuntimeTurnPromptOutcome> {
 		return this.promptWithAutoTitle(
 			{
@@ -510,12 +518,14 @@ export class DesktopConversationService {
 				listCwd: cwd ? resolveSessionListCwd(cwd) : undefined,
 			},
 			prompt,
+			options,
 		);
 	}
 
 	private async promptWithAutoTitle(
 		session: { sessionId: string; sessionPath?: string; listCwd?: string },
 		prompt: PromptRequest,
+		options?: RuntimePromptOptions,
 	): Promise<RuntimeTurnPromptOutcome> {
 		const shouldSchedule =
 			prompt.text.trim().length > 0 &&
@@ -549,7 +559,9 @@ export class DesktopConversationService {
 		}
 
 		try {
-			return await this.runtime.prompt(session.sessionId, prompt);
+			return await (options
+				? this.runtime.prompt(session.sessionId, prompt, options)
+				: this.runtime.prompt(session.sessionId, prompt));
 		} finally {
 			unsubscribe?.();
 			if (shouldSchedule && !autoTitleStarted) {

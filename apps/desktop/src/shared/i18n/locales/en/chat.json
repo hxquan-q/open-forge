@@ -859,6 +859,13 @@
 			"on": "LLM activity tracking is on: follow AI commands, files and browser activity. Applies to this session only; resets to on after restart.",
 			"off": "LLM activity tracking is off: new activity is not replayed or followed automatically. Applies to this session only; resets to on after restart."
 		},
+		"computerUse": {
+			"label": "Computer use",
+			"on": "Computer use is on. Turning it off affects future messages. To interrupt now, select Stop.",
+			"off": "Let AI view and interact with your Windows desktop in this conversation.",
+			"saving": "Saving computer use settings",
+			"saveFailed": "Could not save computer use settings. Check that computer use is available, then try again."
+		},
 		"toolbar": {
 			"addImage": "Add image",
 			"attachFile": "Attach file reference",
@@ -1051,7 +1058,17 @@
 				"providerCode": "Provider error code: {{value}}",
 				"phase": "Phase: {{value}}",
 				"requestId": "Request ID: {{value}}",
-				"retryAfter": "Suggested wait: {{value}} ms"
+				"retryAfter": "Suggested wait: {{value}} ms",
+				"validationStage": "Response validation stage: {{value}}",
+				"validationPayloadType": "Response validation payload: {{value}}",
+				"validationTransport": "Transport: {{value}}",
+				"validationEventType": "Stream event type: {{value}}",
+				"validationEventSequence": "Stream event sequence: {{value}}",
+				"validationIssue": "Validation field: {{path}} ({{message}}; expected {{expected}}, actual {{actual}})",
+				"persistenceCode": "Storage error code: {{value}}",
+				"persistenceStage": "Storage failure stage: {{value}}",
+				"persistencePath": "Storage failure field: {{value}}",
+				"persistenceMessage": "Storage error message: {{value}}"
 			},
 			"kinds": {
 				"rate_limit": {
@@ -1131,7 +1148,9 @@
 		},
 		"progressGroup": {
 			"fallbackTitle": "Working",
-			"genericDone": "Completed {{count}} steps",
+			"genericDone": "Called {{count}} tools",
+			"computerSummary": "{{observations}} observations · {{sent}} actions sent (goal unverified) · {{failed}} failures not sent · {{unknown}} outcomes unknown",
+			"computerSummaryNoUnknown": "{{observations}} observations · {{sent}} actions sent (goal unverified) · {{failed}} failures not sent",
 			"genericRunning": "Working on it",
 			"thinking": "Thinking",
 			"thinkingActivity": "Thinking: {{text}}",

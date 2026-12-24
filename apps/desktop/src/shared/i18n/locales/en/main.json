@@ -1,8 +1,4 @@
 {
-	"computerUse": {
-		"stop": "Stop computer use and restore windows",
-		"restore": "Restore hidden application windows"
-	},
 	"browserAnnotation": {
 		"placeholder": "How should this element change?",
 		"send": "Send to Agent",
@@ -23,6 +19,29 @@
 	"fileOrganize": {
 		"title": "Organize these files?",
 		"summary": "{{count}} move/rename operations; they run only after you confirm"
+	},
+	"computerStatus": {
+		"operating": "Operating your computer",
+		"waiting": "Checking the result. The agent may continue.",
+		"interrupted": "Input halted: {{reason}}",
+		"recalled": "You returned to Open Forge",
+		"stopping": "Stopping. Waiting for confirmation.",
+		"released": "Stopped. You can use your computer.",
+		"ended": "Computer use has ended",
+		"unconfirmed": "Stop not confirmed. Do not take over yet.",
+		"stop": "Stop and take over",
+		"returnToChat": "Return to chat",
+		"dock": "Move to next corner",
+		"cycleAnchor": "Move to next corner (currently: {{position}})",
+		"drag": "Drag to move the status bar",
+		"topLeft": "top-left",
+		"topRight": "top-right",
+		"bottomRight": "bottom-right",
+		"bottomLeft": "bottom-left"
+	},
+	"computerUse": {
+		"clickBlockedByVetta": "A Vetta window covers this point. No click was sent.",
+		"pointBlockedByVetta": "A Vetta window covers this point. No input was sent."
 	},
 	"tray": {
 		"showWindow": "Show Window",

@@ -1,7 +1,7 @@
 ---
 id: TASK-0585
 type: task
-status: verifying
+status: done
 priority: P1
 owner: apps/desktop
 requirement: []
@@ -32,9 +32,9 @@ write_paths:
 exclusive_paths: []
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -53,3 +53,8 @@ updated: 2026-11-30
 - 实际修改与验证：`packaged-resources.e2e.ts` 新增独立隐藏窗口 Host 传输正探针，复用 packaged preload 领取宿主令牌、创建真实临时会话、完成 session 订阅握手并释放会话；`wdio.conf.ts` 在隔离 E2E home 合并预置无网络调用的本地模型配置，满足会话创建前置条件且不接触真实 Provider，同时保留既有测试配置里的供应商与默认模型。
 - 验证结果：macOS arm64 packaged artifact 聚焦 spec 2/2 通过；完整 packaged E2E 3/3 spec、9/9 tests 通过；`VETTA_CODING_AGENT_DIR` 覆盖且已有自定义模型配置时，聚焦 spec 2/2 通过且原有 default/provider 均保留；`check:quick` 通过；`test:impact` 6929/6929 通过（7 skipped）；完整 `bun run check` 通过。测试只走会话创建/订阅/释放，不发送 prompt、不调用模型。
 - 发布：未授权。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、impact 与完整 `bun run check` 通过证据已在交付记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

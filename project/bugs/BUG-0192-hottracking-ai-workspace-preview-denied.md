@@ -1,7 +1,7 @@
 ---
 id: BUG-0192
 type: bug
-status: verifying
+status: done
 priority: P1
 owner: desktop
 requirement: REQ-0031
@@ -12,7 +12,7 @@ related_plan: []
 related_tasks: [TASK-0479]
 related_issues: []
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -72,3 +72,11 @@ P1：REQ-0031 交付后 code 会话的常规工作流（AI 辅助材料默认写
   - 绿灯：实施修复后 `bun ../../scripts/quality/run-vitest.mjs --run src/main/conversations/resolve-session-config.test.ts` 23/23 通过；相邻 `session-agent-mode.test.ts` 8/8 通过；`bun run check:quick -- <两改动文件>` 通过（Biome 格式一次自动修复后）。
   - 未运行及原因：impact/全量测试按约定由用户决定另行执行；真实 Desktop/模型实机验收（dev 实例重开会话跟随预览）待用户；不启动 dev、不发布。
 - 剩余风险：`allowedRoots` 为进程级累积状态且无清理接口——本修复只会随会话解析单调增加授权根（与既有项目根注册语义一致），不缩小既有边界；测试用例已按互不依赖清理设计。真实模型热追踪全链路（含渲染层跟随动画）未经自动化覆盖，依赖既有热追踪合同测试与实机验收。
+
+## 2026-12-14 收尾
+
+用户 2026-12-14 实机确认修复生效：coding 会话里 AI 编辑 AI 工作区文件时，右栏跟随预览不再报「无法读取此文件」，状态 `verifying → done`。
+
+修复面不变：`resolve-session-config.ts` 解析出 `projectAiWorkspace` 后以 `allowProjectRoot(...)` 注册该工作区（与同文件既有项目根注册同机制），`assertFilesystemPathWithinProject` / `assertPathReadableForPreview` 判定逻辑、`code-projects` 父目录、文件工具权限与热追踪语义全部零改动。剩余风险保持：`allowedRoots` 为进程级累积且无清理接口（只单调增加授权根，不缩小既有边界）；渲染层跟随动画仍无自动化覆盖——本次实机走查补上的正是这一环。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。

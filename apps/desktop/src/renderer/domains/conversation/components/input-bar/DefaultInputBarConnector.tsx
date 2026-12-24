@@ -29,6 +29,7 @@ import { useInputActionBarModel } from "../useInputActionBarModel";
 import { useDefaultContextRingModel } from "../../hooks/useContextRingModel";
 import { useDefaultExecutionModeSelectorModel } from "../../hooks/useExecutionModeSelectorModel";
 import { usePlanModeModel } from "../../hooks/usePlanModeModel";
+import { useComputerUseToggle } from "../../hooks/useComputerUseToggle";
 
 /** 普通 Chat 的默认配方；每项能力由独立 source/model 提供，其他 Connector 可自行取舍。 */
 export const DefaultInputBarConnector = memo(function DefaultInputBarConnector(props: ConnectedInputBarProps): JSX.Element {
@@ -38,6 +39,13 @@ export const DefaultInputBarConnector = memo(function DefaultInputBarConnector(p
 	const toggleHotTracking = useSetAtom(toggleCurrentSessionHotTrackingAtom);
 	const draft = useInputBarDraftSource();
 	const runtimeId = session.activeSession?.runtimeId;
+	const codeMode = props.workspaceMode === "coding" || (
+		props.workspaceMode === undefined && session.activeSession?.agentMode === "coding" && session.activeSession.capabilityProfile === "coding"
+	);
+	const computerUse = useComputerUseToggle(
+		codeMode ? props.computerUseDraftKey ?? undefined : undefined,
+		codeMode && props.computerUseDraftKey === undefined ? runtimeId : undefined,
+	);
 	const interactions = useInputBarInteractionSource(runtimeId);
 	const inlineSuggestion = useInlinePromptSuggestion({
 		runtimeId,
@@ -227,7 +235,10 @@ export const DefaultInputBarConnector = memo(function DefaultInputBarConnector(p
 				},
 			}] : []),
 		],
-		trailingTools: contextUsageModel ? [{ kind: "context-usage", model: contextUsageModel }] : [],
+		trailingTools: [
+			...(contextUsageModel ? [{ kind: "context-usage" as const, model: contextUsageModel }] : []),
+			...(computerUse ? [{ kind: "computer-use" as const, model: computerUse }] : []),
+		],
 		sendBehavior: "queueable",
 		labels,
 		actions: {

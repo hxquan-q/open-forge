@@ -33,6 +33,7 @@ import {
 	type TurnEngineRequest,
 	TurnPipeline,
 } from "../../src/kernel/index.js";
+import type { RuntimeObservationPublisher } from "../../src/observation/index.js";
 
 class TestClock implements Clock {
 	private current = 100;
@@ -64,6 +65,10 @@ class InMemoryConversationRepository implements ConversationRepository {
 	private readonly conversations = new Map<string, StoredConversation>();
 	failTerminalAppend = false;
 	failCompactionAppend = false;
+	failAssistantMessageAppend = false;
+	appendFailureError: unknown;
+	assistantAppendError: unknown;
+	terminalAppendError: unknown;
 
 	async create(input: CreateConversationInput): Promise<ConversationMetadata> {
 		if (this.conversations.has(input.sessionId)) {
@@ -93,10 +98,16 @@ class InMemoryConversationRepository implements ConversationRepository {
 	): Promise<{ readonly version: number }> {
 		const conversation = await this.load(sessionId);
 		if (
+			this.failAssistantMessageAppend &&
+			events.some((event) => event.type === "message.appended" && event.message.role === "assistant")
+		) {
+			throw this.assistantAppendError ?? this.appendFailureError ?? new Error("assistant message append failed");
+		}
+		if (
 			this.failTerminalAppend &&
 			events.some((event) => event.type === "turn.cancelled" || event.type === "turn.failed")
 		) {
-			throw new Error("terminal append failed");
+			throw this.terminalAppendError ?? this.appendFailureError ?? new Error("terminal append failed");
 		}
 		if (this.failCompactionAppend && events.some((event) => event.type === "context.compacted")) {
 			throw new Error("compaction append failed");
@@ -181,6 +192,21 @@ function userMessage(text: string): UserMessage {
 	};
 }
 
+function createRecordingPublisher(
+	records: Array<{ id: string; payload: unknown; context: unknown }>,
+): RuntimeObservationPublisher {
+	return {
+		record(token, payload, context) {
+			records.push({ id: token.id, payload, context });
+		},
+		forward() {},
+		scope() {
+			return this;
+		},
+		async flush() {},
+	};
+}
+
 function assistantMessage(text: string): AssistantMessage {
 	return {
 		role: "assistant",
@@ -246,12 +272,21 @@ async function createHarness(options?: {
 	readonly runtimeContext?: RuntimeSessionContextBuffer;
 	readonly conversationDocumentReader?: ConversationDocumentReader;
 	readonly modelBindingProvider?: RuntimeTurnModelBindingProvider;
+	readonly observationPublisher?: RuntimeObservationPublisher;
 	readonly failTerminalAppend?: boolean;
 	readonly failCompactionAppend?: boolean;
+	readonly failAssistantMessageAppend?: boolean;
+	readonly appendFailureError?: unknown;
+	readonly assistantAppendError?: unknown;
+	readonly terminalAppendError?: unknown;
 }) {
 	const repository = options?.repository ?? new InMemoryConversationRepository();
 	repository.failTerminalAppend = options?.failTerminalAppend === true;
 	repository.failCompactionAppend = options?.failCompactionAppend === true;
+	repository.failAssistantMessageAppend = options?.failAssistantMessageAppend === true;
+	repository.appendFailureError = options?.appendFailureError;
+	repository.assistantAppendError = options?.assistantAppendError;
+	repository.terminalAppendError = options?.terminalAppendError;
 	const contextStrategy = options?.contextStrategy ?? new RecordingContextStrategy();
 	const turnEngine = options?.turnEngine ?? new CompletingTurnEngine(assistantMessage("done"));
 	const eventSink = options?.eventSink ?? new CollectingEventSink();
@@ -267,6 +302,7 @@ async function createHarness(options?: {
 		idGenerator: new TestIdGenerator(),
 		runtimeContext: options?.runtimeContext,
 		conversationDocumentReader: options?.conversationDocumentReader,
+		observationPublisher: options?.observationPublisher,
 	});
 	const session = await createAgentSession({
 		id: "session-1",
@@ -1287,6 +1323,172 @@ describe("greenfield runtime kernel", () => {
 				}),
 			}),
 		);
+	});
+
+	it("keeps the original provider diagnostics and reports storage failure when the failed assistant cannot be persisted", async () => {
+		const issue = {
+			payloadType: "response.output_text.delta",
+			stage: "wire_shape" as const,
+			transport: "sse" as const,
+			eventType: "response.output_text.delta",
+			eventSequence: 3,
+			errors: [{ path: "/delta", message: "Expected string", expected: "string", actual: "object" as const }],
+		};
+		const failure = {
+			code: "AI_RESPONSE_VALIDATION_FAILED",
+			message: "response.output_text.delta response validation failed",
+			retryable: false,
+			origin: "provider" as const,
+			details: { provider: "test", modelId: "test-model", responseValidation: issue },
+		};
+		let executions = 0;
+		const engine: TurnEnginePort = {
+			async *execute() {
+				executions += 1;
+				yield {
+					type: "message",
+					message: {
+						...assistantMessage("partial answer"),
+						stopReason: "error" as const,
+						errorMessage: failure.message,
+					},
+					failure,
+				};
+				yield { type: "completed", stopReason: "error" };
+			},
+		};
+		const storageError = Object.assign(new Error("stored assistant message rejected"), {
+			code: "conversation_event_invalid",
+			stage: "validate_event",
+			path: "/message/role",
+		});
+		const observations: Array<{ id: string; payload: unknown; context: unknown }> = [];
+		const harness = await createHarness({
+			turnEngine: engine,
+			failAssistantMessageAppend: true,
+			assistantAppendError: storageError,
+			observationPublisher: createRecordingPublisher(observations),
+		});
+
+		const result = await harness.session.send({ message: userMessage("hello") });
+
+		expect(executions).toBe(1);
+		expect(result).toMatchObject({
+			status: "failed",
+			error: {
+				code: failure.code,
+				origin: "provider",
+				retryable: false,
+				details: { provider: "test", modelId: "test-model", responseValidation: issue },
+				persistence: {
+					code: "conversation_event_invalid",
+					stage: "validate_event",
+					path: "/message/role",
+					message: "stored assistant message rejected",
+				},
+			},
+		});
+		const events = (harness.eventSink as CollectingEventSink).events;
+		expect(events).toContainEqual(
+			expect.objectContaining({
+				type: "observer.failed",
+				observerId: "conversation-repository",
+				error: "conversation_event_invalid stage=validate_event path=/message/role",
+			}),
+		);
+		expect(observations).toContainEqual(
+			expect.objectContaining({
+				id: "runtime.provider.failure",
+				context: { sessionId: "session-1", turnId: "turn-1" },
+				payload: {
+					phase: "stream",
+					persistence: {
+						code: "conversation_event_invalid",
+						stage: "validate_event",
+						path: "/message/role",
+					},
+				},
+			}),
+		);
+		const conversation = await harness.repository.load("session-1");
+		expect(
+			conversation.events.some((event) => event.type === "message.appended" && event.message.role === "assistant"),
+		).toBe(false);
+		expect(conversation.events.filter((event) => event.type === "turn.failed")).toHaveLength(1);
+		expect(conversation.events.at(-1)).toMatchObject({
+			type: "turn.failed",
+			error: {
+				code: failure.code,
+				origin: "provider",
+				details: { responseValidation: issue },
+				persistence: { code: "conversation_event_invalid", stage: "validate_event", path: "/message/role" },
+			},
+		});
+	});
+
+	it("keeps the original failure and terminal path when both the assistant and turn.failed cannot be persisted", async () => {
+		const issue = {
+			payloadType: "response.output_item.done",
+			stage: "stream_state" as const,
+			errors: [
+				{
+					path: "/item/arguments",
+					message: "Final tool arguments must be an object",
+					expected: "object",
+					actual: "array" as const,
+				},
+			],
+		};
+		const failure = {
+			code: "AI_STREAM_PROTOCOL_FAILED",
+			message: "Final tool arguments must be an object",
+			retryable: false,
+			origin: "provider" as const,
+			details: { provider: "test", modelId: "test-model", responseValidation: issue },
+		};
+		const engine: TurnEnginePort = {
+			async *execute() {
+				yield {
+					type: "message",
+					message: {
+						...assistantMessage("partial answer"),
+						stopReason: "error" as const,
+						errorMessage: failure.message,
+					},
+					failure,
+				};
+				yield { type: "completed", stopReason: "error" };
+			},
+		};
+		const harness = await createHarness({
+			turnEngine: engine,
+			failAssistantMessageAppend: true,
+			assistantAppendError: Object.assign(new Error("assistant rejected"), {
+				code: "conversation_event_invalid",
+				stage: "validate_event",
+				path: "/message/content/0",
+			}),
+			failTerminalAppend: true,
+			terminalAppendError: new Error("terminal append failed"),
+		});
+
+		await expect(harness.session.send({ message: userMessage("hello") })).rejects.toMatchObject({
+			code: KERNEL_ERROR_CODES.TURN_PERSISTENCE,
+			turnId: "turn-1",
+			failure: {
+				code: failure.code,
+				origin: "provider",
+				retryable: false,
+				details: { provider: "test", modelId: "test-model", responseValidation: issue },
+				persistence: {
+					code: "conversation_write_failed",
+					stage: "append",
+					path: "/event",
+					message: "terminal append failed",
+				},
+			},
+		});
+		expect(harness.session.state).toBe("recovery_required");
 	});
 
 	it("requires an explicit concurrent-input behavior and retains queued input on cancellation", async () => {

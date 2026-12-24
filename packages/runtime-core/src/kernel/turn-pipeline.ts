@@ -2,7 +2,9 @@
 import type { Message, StopReason } from "@vetta/ai";
 import type { ConversationDocument, ConversationDocumentReader } from "../conversation/document.js";
 import type { RuntimeFailure } from "../failure-contract.js";
+import { readRuntimePersistenceFailure } from "../failure-contract.js";
 import { runtimeFailureFromAIErrorDetails } from "../failure-projection.js";
+import type { RuntimeObservationPublisher } from "../observation/contracts.js";
 import type { RuntimeExecutionObservationEvent, RuntimeMessageEnvelope } from "../runtime-execution-observation.js";
 import type { RuntimeSessionObservationEvent } from "../session-observation.js";
 import { projectRuntimeSessionTaskState } from "../task/session-projection.js";
@@ -47,6 +49,7 @@ import type {
 } from "./contracts.js";
 import { type ConversationRecoveryPolicy, FailInterruptedTurnRecoveryPolicy } from "./conversation-recovery.js";
 import {
+	isTurnPersistenceError,
 	KERNEL_ERROR_CODES,
 	KernelError,
 	TurnExecutionError,
@@ -54,6 +57,7 @@ import {
 	turnProtocolError,
 } from "./errors.js";
 import { composeModelCallSystemPrompt, resolveModelCallFrame } from "./model-call-frame.js";
+import { RUNTIME_PROVIDER_FAILURE_OBSERVATION } from "./provider-failure-observation.js";
 import {
 	projectRuntimeMessageEnvelope,
 	reconcileRuntimeMessageEnvelopes,
@@ -74,6 +78,7 @@ export interface TurnPipelineOptions {
 	readonly contextCompactionCommitter?: ContextCompactionCommitter;
 	readonly conversationContinuationStore?: ConversationContinuationStore;
 	readonly onConversationContinued?: (result: ConversationContinuationResult) => Promise<void> | void;
+	readonly observationPublisher?: RuntimeObservationPublisher;
 }
 
 interface MutableTurnState {
@@ -111,6 +116,7 @@ export class TurnPipeline {
 	private readonly onConversationContinued:
 		| ((result: ConversationContinuationResult) => Promise<void> | void)
 		| undefined;
+	private readonly observationPublisher: RuntimeObservationPublisher | undefined;
 	/** 本 pipeline 持久追加的串行链，见 serializeAppend。 */
 	private appendTail: Promise<void> = Promise.resolve();
 
@@ -126,6 +132,7 @@ export class TurnPipeline {
 		this.conversationDocumentReader = options.conversationDocumentReader;
 		this.conversationContinuationStore = options.conversationContinuationStore;
 		this.onConversationContinued = options.onConversationContinued;
+		this.observationPublisher = options.observationPublisher;
 		this.contextCompactionCommitter =
 			options.contextCompactionCommitter ??
 			new ContextCompactionCommitter({
@@ -277,6 +284,9 @@ export class TurnPipeline {
 			messages: [],
 		};
 		let snapshotLease: RuntimeSnapshotLease | undefined;
+		let assistantErrorMessage: string | undefined;
+		let assistantErrorFailure: RuntimeFailure | undefined;
+		let persistenceFailure: RuntimeFailure["persistence"];
 
 		try {
 			await this.enterStage(state.sessionId, turnId, "admission");
@@ -545,8 +555,6 @@ export class TurnPipeline {
 
 			await this.enterStage(state.sessionId, turnId, "execution");
 			let stopReason: StopReason | undefined;
-			let assistantErrorMessage: string | undefined;
-			let assistantErrorFailure: RuntimeFailure | undefined;
 			for await (const event of this.turnEngine.execute({
 				get sessionId() {
 					return state.sessionId;
@@ -666,7 +674,23 @@ export class TurnPipeline {
 					...(event.origin ? { origin: event.origin } : {}),
 					timestamp: this.clock.now(),
 				};
-				await this.append(state, signal, [storedEvent]);
+				try {
+					await this.append(state, signal, [storedEvent]);
+				} catch (error) {
+					if (messageFailure) {
+						assistantErrorFailure = messageFailure;
+						assistantErrorMessage =
+							event.message.role === "assistant"
+								? event.message.errorMessage?.trim() || assistantErrorMessage
+								: assistantErrorMessage;
+						persistenceFailure = describePersistenceFailure(
+							error,
+							event.message.role === "assistant" ? "/message" : "/event",
+						);
+						await this.reportPersistenceFailure(state.sessionId, turnId, persistenceFailure);
+					}
+					throw error;
+				}
 				state.messages.push(event.message);
 				await this.appendRuntimeContext(turnId, state, signal);
 			}
@@ -730,7 +754,12 @@ export class TurnPipeline {
 			// 保持抛错让 Runtime Host 记录 prompt_rejected，而不是伪造一个没有用户消息的 failed Turn。
 			if (request && !state.started) throw error;
 
-			const normalized = normalizeError(error);
+			let normalized = normalizeError(error);
+			if (assistantErrorFailure && persistenceFailure) {
+				const diagnostic =
+					readRuntimePersistenceFailure(persistenceFailure) ?? describePersistenceFailure(error, "/message");
+				normalized = { ...assistantErrorFailure, persistence: diagnostic };
+			}
 			await this.publishSafely({
 				type: "turn.execution_failed",
 				sessionId: state.sessionId,
@@ -745,7 +774,13 @@ export class TurnPipeline {
 				error: normalized,
 				timestamp: this.clock.now(),
 			});
-			if (!terminalResult.ok) throw turnPersistenceError(terminalResult.error, { turnId, failure: normalized });
+			if (!terminalResult.ok) {
+				const persistence = describePersistenceFailure(terminalResult.error, "/event");
+				const failure = assistantErrorFailure
+					? { ...assistantErrorFailure, persistence }
+					: { ...normalized, persistence };
+				throw turnPersistenceError(terminalResult.error, { turnId, failure });
+			}
 			return {
 				status: "failed",
 				sessionId: state.sessionId,
@@ -1257,6 +1292,33 @@ export class TurnPipeline {
 		}
 	}
 
+	private async reportPersistenceFailure(
+		sessionId: string,
+		turnId: string,
+		diagnostic: NonNullable<RuntimeFailure["persistence"]>,
+	): Promise<void> {
+		this.observationPublisher?.record(
+			RUNTIME_PROVIDER_FAILURE_OBSERVATION,
+			{
+				phase: "stream",
+				persistence: {
+					code: diagnostic.code,
+					stage: diagnostic.stage,
+					...(diagnostic.path ? { path: diagnostic.path } : {}),
+				},
+			},
+			{ sessionId, turnId },
+		);
+		await this.publishSafely({
+			type: "observer.failed",
+			sessionId,
+			turnId,
+			observerId: "conversation-repository",
+			error: `${diagnostic.code} stage=${diagnostic.stage} path=${diagnostic.path ?? "/"}`,
+			timestamp: this.clock.now(),
+		});
+	}
+
 	private async releaseSnapshotSafely(
 		lease: RuntimeSnapshotLease | undefined,
 		sessionId: string,
@@ -1290,6 +1352,7 @@ function abortReason(signal: AbortSignal): string | undefined {
 
 function normalizeError(error: unknown): RuntimeFailure {
 	if (error instanceof TurnExecutionError) return error.failure;
+	if (isTurnPersistenceError(error) && error.failure) return error.failure;
 	if (error instanceof KernelError) {
 		return {
 			code: error.code,
@@ -1303,6 +1366,21 @@ function normalizeError(error: unknown): RuntimeFailure {
 		message: errorMessage(error),
 		retryable: false,
 		origin: "runtime",
+	};
+}
+
+function describePersistenceFailure(error: unknown, fallbackPath: string): NonNullable<RuntimeFailure["persistence"]> {
+	const candidate =
+		typeof error === "object" && error !== null
+			? (error as { code?: unknown; stage?: unknown; path?: unknown; message?: unknown })
+			: {};
+	return {
+		code: typeof candidate.code === "string" && candidate.code ? candidate.code : "conversation_write_failed",
+		stage: typeof candidate.stage === "string" && candidate.stage ? candidate.stage : "append",
+		path: typeof candidate.path === "string" && candidate.path ? candidate.path : fallbackPath,
+		...(typeof candidate.message === "string" && candidate.message
+			? { message: candidate.message.slice(0, 300) }
+			: {}),
 	};
 }
 

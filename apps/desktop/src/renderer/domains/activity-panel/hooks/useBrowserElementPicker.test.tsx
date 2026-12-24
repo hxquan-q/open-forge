@@ -486,6 +486,40 @@ describe("useBrowserElementPicker", () => {
 		);
 	});
 
+	it("picker 开启后卸载或切换工作空间会关闭点选并释放主进程租约", async () => {
+		const released: Array<{ workspaceId: string; enabled: boolean }> = [];
+		vi.mocked(window.vetta.browserTab.setPicker).mockImplementation(async (request) => {
+			released.push({ workspaceId: request.workspaceId, enabled: request.enabled });
+			return { ok: true, pickerEnabled: request.enabled };
+		});
+		const view = renderHook(({ workspaceId }) => useBrowserElementPicker({ workspaceId, hasPage: true }), {
+			initialProps: { workspaceId: "ws-1" },
+		});
+		await waitFor(() => expect(listener).toBeTypeOf("function"));
+		act(() => {
+			listener?.({
+				workspaceId: "ws-1",
+				event: { kind: "session-changed", session: { ...baseSession(), pickerEnabled: true } },
+			});
+		});
+		await waitFor(() => expect(view.result.current.pickerEnabled).toBe(true));
+		released.length = 0;
+
+		view.rerender({ workspaceId: "ws-2" });
+		await waitFor(() => expect(released).toContainEqual({ workspaceId: "ws-1", enabled: false }));
+
+		released.length = 0;
+		act(() => {
+			listener?.({
+				workspaceId: "ws-2",
+				event: { kind: "session-changed", session: { ...baseSession(), workspaceId: "ws-2", pickerEnabled: true } },
+			});
+		});
+		await waitFor(() => expect(view.result.current.pickerEnabled).toBe(true));
+		view.unmount();
+		expect(released).toContainEqual({ workspaceId: "ws-2", enabled: false });
+	});
+
 	it("发送给 Agent 时发起带评论的会话，截图不先写入草稿；发送未启动则把正文留在输入框", async () => {
 		const send = vi.fn(async () => undefined);
 		sendMessageFnRef.current = send;

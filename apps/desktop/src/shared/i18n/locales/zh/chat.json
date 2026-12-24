@@ -859,6 +859,13 @@
 			"on": "LLM 行为热追踪已开启：跟随 AI 命令、文件与浏览器活动；仅本会话生效，重启后恢复开启",
 			"off": "LLM 行为热追踪已关闭：不再投屏或自动跟随新活动；仅本会话生效，重启后恢复开启"
 		},
+		"computerUse": {
+			"label": "电脑操作",
+			"on": "电脑操作已开启。关闭后仅影响后续消息；要立即中止，请点「停止」。",
+			"off": "允许 AI 在此会话中查看并操作你的 Windows 桌面。",
+			"saving": "正在保存电脑操作设置",
+			"saveFailed": "无法保存电脑操作设置。请检查电脑操作是否可用，再重试。"
+		},
 		"toolbar": {
 			"addImage": "添加图片",
 			"attachFile": "附加文件引用",
@@ -1051,7 +1058,17 @@
 				"providerCode": "供应商错误码：{{value}}",
 				"phase": "阶段：{{value}}",
 				"requestId": "请求 ID：{{value}}",
-				"retryAfter": "建议等待：{{value}} ms"
+				"retryAfter": "建议等待：{{value}} ms",
+				"validationStage": "响应校验阶段：{{value}}",
+				"validationPayloadType": "响应校验载荷：{{value}}",
+				"validationTransport": "传输方式：{{value}}",
+				"validationEventType": "流事件类型：{{value}}",
+				"validationEventSequence": "流事件序号：{{value}}",
+				"validationIssue": "校验字段：{{path}}（{{message}}；期望 {{expected}}，实际 {{actual}}）",
+				"persistenceCode": "存储错误码：{{value}}",
+				"persistenceStage": "存储失败阶段：{{value}}",
+				"persistencePath": "存储失败字段：{{value}}",
+				"persistenceMessage": "存储错误信息：{{value}}"
 			},
 			"kinds": {
 				"rate_limit": {
@@ -1131,7 +1148,9 @@
 		},
 		"progressGroup": {
 			"fallbackTitle": "正在处理",
-			"genericDone": "完成了 {{count}} 步操作",
+			"genericDone": "调用了 {{count}} 次工具",
+			"computerSummary": "观察 {{observations}} 次 · 已发送操作 {{sent}} 次（目标未验证） · 未发送失败 {{failed}} 次 · 结果未知 {{unknown}} 次",
+			"computerSummaryNoUnknown": "观察 {{observations}} 次 · 已发送操作 {{sent}} 次（目标未验证） · 未发送失败 {{failed}} 次",
 			"genericRunning": "正在处理…",
 			"thinking": "正在思考",
 			"thinkingActivity": "思考：{{text}}",

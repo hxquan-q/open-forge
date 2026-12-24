@@ -90,6 +90,7 @@ const UsageSchema = Type.Object(
 		cacheRead: Type.Number(),
 		cacheWrite: Type.Number(),
 		totalTokens: Type.Number(),
+		usageReporting: Type.Optional(Type.Literal("reported")),
 		cacheUsageReporting: Type.Optional(
 			Type.Union([Type.Literal("unavailable"), Type.Literal("read-only"), Type.Literal("read-write")]),
 		),
@@ -154,6 +155,7 @@ const FailurePhaseSchema = Type.Union([
 	Type.Literal("decode"),
 ]);
 
+// Frozen v1/v2 disk fields. New Provider diagnostics travel in a separately validated attachment.
 const FailureDiagnosticProperties = {
 	statusCode: Type.Optional(Type.Number()),
 	provider: Type.Optional(Type.String()),
@@ -171,16 +173,15 @@ type StoredAssistantFailure = NonNullable<
 	Extract<Extract<StoredSessionEvent, { type: "message.appended" }>["message"], { role: "assistant" }>["failure"]
 >;
 
-const AssistantFailureSchema = Type.Unsafe<StoredAssistantFailure>(
-	Type.Object(
-		{
-			code: Type.String(),
-			message: Type.String(),
-			retryable: Type.Boolean(),
-			...FailureDiagnosticProperties,
-		},
-		{ additionalProperties: false },
-	),
+const AssistantFailureSchema = Type.Object(
+	{
+		// Historical files allow arbitrary provider codes. Do not assert the shape of the whole object.
+		code: Type.Unsafe<StoredAssistantFailure["code"]>(Type.String()),
+		message: Type.String(),
+		retryable: Type.Boolean(),
+		...FailureDiagnosticProperties,
+	},
+	{ additionalProperties: false },
 );
 
 const RuntimeFailureOriginSchema = Type.Union([
@@ -247,10 +248,13 @@ export const UserMessageSchema = Type.Object(
 	{ additionalProperties: false },
 );
 
+const AssistantContentSchema = Type.Union([TextContentSchema, ThinkingContentSchema, ToolCallSchema]);
+const UserContentBlockSchema = Type.Union([TextContentSchema, ImageContentSchema]);
+
 const AssistantMessageSchema = Type.Object(
 	{
 		role: Type.Literal("assistant"),
-		content: Type.Array(Type.Union([TextContentSchema, ThinkingContentSchema, ToolCallSchema])),
+		content: Type.Array(AssistantContentSchema),
 		api: Type.String(),
 		provider: Type.String(),
 		model: Type.String(),
@@ -832,7 +836,42 @@ export function getStoredSessionEventValidationIssue(value: unknown): StoredSess
 	const schema = storedSessionEventSchemaForType(eventType);
 	if (!schema) return { eventType, path: "/type", message: "Expected known event type" };
 	const issue = Value.Errors(schema, value).First();
+	if (eventType === "message.appended" && issue?.path === "/message" && isObjectRecord(value)) {
+		return { eventType, ...messageValidationIssue(value.message) };
+	}
 	return issue ? { eventType, path: issue.path || "/", message: issue.message } : undefined;
+}
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function messageValidationIssue(value: unknown): Omit<StoredSessionEventValidationIssue, "eventType"> {
+	if (!isObjectRecord(value)) return { path: "/message", message: "Expected message object" };
+	if (!Object.hasOwn(value, "role") || value.role === undefined) {
+		return { path: "/message/role", message: "Missing message role" };
+	}
+	if (typeof value.role !== "string") return { path: "/message/role", message: "Expected message role string" };
+	const schema = ConversationMessageSchema.anyOf.find((branch) => branch.properties.role.const === value.role);
+	if (!schema) return { path: "/message/role", message: "Expected known message role" };
+	const issue = Value.Errors(schema, value).First();
+	if (Array.isArray(value.content) && (issue?.path === "/content" || /^\/content\/\d+$/.test(issue?.path ?? ""))) {
+		const blocks = value.role === "assistant" ? AssistantContentSchema.anyOf : UserContentBlockSchema.anyOf;
+		for (const [index, block] of value.content.entries()) {
+			const path = `/message/content/${index}`;
+			if (!isObjectRecord(block)) return { path, message: "Expected content block object" };
+			const blockSchema = blocks.find((branch) => branch.properties.type.const === block.type);
+			if (!blockSchema) {
+				return {
+					path: `${path}/type`,
+					message: block.type === undefined ? "Missing block type" : "Expected known block type",
+				};
+			}
+			const blockIssue = Value.Errors(blockSchema, block).First();
+			if (blockIssue) return { path: `${path}${blockIssue.path}`, message: blockIssue.message };
+		}
+	}
+	return { path: `/message${issue?.path ?? ""}`, message: issue?.message ?? "Invalid message" };
 }
 
 const ConversationFileHeaderSchemaV1 = Type.Object(

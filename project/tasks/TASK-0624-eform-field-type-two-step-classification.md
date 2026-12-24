@@ -1,7 +1,7 @@
 ---
 id: TASK-0624
 type: task
-status: verifying
+status: done
 priority: P2
 owner: packages/plugins/presets/eform-craft
 requirement: REQ-0032
@@ -22,7 +22,7 @@ depends_on: []
 conflicts_with: []
 integration_status: integrated
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -51,3 +51,19 @@ updated: 2026-11-30
 - 自审核对了实际 diff、类型与映射边界、签名/元数据兼容、Skill 单一事实源和原型交接；没有独立审查或真实模型效果证据。提交前 `git diff --exit-code HEAD -- packages/plugins/presets/eform-demo .github/release-notes/fragments/v0.1.5/task-0494-aimes-form-demo-team.md` 成功且 demo 目录 `git status --short` 为空，demo 未改动；`git diff --check` 通过。
 - 未运行 impact、全量与完整 root check，遵循用户偏好；未调用真实模型、Desktop、DBX/Nacos/CustomDev 或远程 Git。文本合同不证明真实模型遵循，Task 保持 verifying 等待用户实机验收。
 - 本地 chenxvhua 交付由承载本记录的原子提交绑定（integrated 仅指本地检出，不指远端/上游），不推送、不发布。
+
+## 2026-12-14 收尾
+
+验收面：单列手填品名、多属性实体、业务含义不明、纯编码/数值/日期四类字段的两步判定结果，以及原型按同一规格表达引用与展示属性、不把虚构形状当真实 API。这次实跑据此关闭。
+
+记录边界：本次以「系列整体实跑通过」为验收依据，未逐条重跑本 Task 验收面上的每个分支场景；随包文本合同只能证明指令在场且自洽，模型是否遵循由这次实跑背书。
+
+状态变更：`verifying → done`。
+
+本次无代码改动，未重跑定向测试（原记录结果见上）；全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan` 已于 2026-12-14 由用户在本仓执行通过。未推送、未发布。
+
+### 实跑证据（`D://Coding//WorkSpace//Practice//xiaoai//121003`，2026-12-10 ~ 12-11）
+
+该目录下 18 段会话覆盖 v2 正式团队从阶段 0 到阶段 8 的完整链路，三张表单（清场原始记录表 / IQC 来料检验报告 18542 AC 马达 / CT 检验记录 检1110）分别走完「需求 → 原型 → 原型部署 → 用户验收 → 硬化 → 完整路线测试 → 修复复验 → 全栈构建与执行单」。提交序列（项目仓）：`c3fd339` 清场原型 → `ea94f25` 清场硬化 → `5c1a064` 文档口径 → `fc20e45` IQC 原型 → `4f5c175` IQC 硬化（46 文件）→ `c6cee23` CT 原型；dev 合入 `04ed395` / `db09ff9` / `cc88441`。
+
+字段规格 v1→v2 两版并存、以 v2 为准（v1 加取代横幅）；两步判定落到「物料/供应商/人员按主数据取 id+编码+名称快照」「测量项由标准带出」，并写明 `1+1` 语义与 AQL 判定；原型字段键未动，6 处变化逐项给了原因。

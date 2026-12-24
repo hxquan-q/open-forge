@@ -1,12 +1,12 @@
 ---
 id: BUG-0214
 type: bug
-status: verifying
+status: done
 priority: P3
 owner: apps/desktop
 related_tasks: [TASK-0565]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -55,3 +55,8 @@ updated: 2026-11-30
 - 测试：新增真实 i18n/默认图标触发器测试 2/2；`test:impact` desktop 6901/6901。
 - 检查：完整 `bun run check` 通过。
 - 未运行及原因：实机 UI 未获当前任务授权。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试、impact 与完整 `bun run check` 通过证据已在修复记录中齐备，验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

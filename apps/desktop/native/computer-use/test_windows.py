@@ -26,8 +26,13 @@ class NativeUser:
 
     def IsWindow(self, _): return True
     def IsWindowVisible(self, _): return self.visible
+    def IsIconic(self, _): return False
     def GetForegroundWindow(self): return self.foreground
+    def GetAncestor(self, hwnd, _flag): return hwnd
+    def EnumWindows(self, callback, _): return callback(self.foreground, 0)
+    def GetWindowRect(self, _, value): value._obj.right = 100; value._obj.bottom = 80; return True
     def GetWindowThreadProcessId(self, _, pid): pid._obj.value = 9; return self.thread_id
+    def GetGUIThreadInfo(self, _thread, info): info._obj.hwndActive = self.foreground; info._obj.hwndFocus = self.foreground; return True
     def GetWindowTextW(self, _, value, _size): value.value = self.title
     def GetClassNameW(self, _, value, _size): value.value = "Editor"
     def GetWindowPlacement(self, _, value): value._obj.showCmd = 3; return True
@@ -70,6 +75,7 @@ class NativeImm:
 def native_fixture():
     windows = Windows.__new__(Windows)
     windows.user, windows.kernel, windows.imm = NativeUser(), NativeKernel(), NativeImm()
+    windows.host_pid = None
     return windows
 
 
@@ -162,6 +168,16 @@ class ForegroundStatusTests(unittest.TestCase):
 
 
 class WindowRecoveryTests(unittest.TestCase):
+    def test_vetta_is_not_discoverable_or_an_input_target(self):
+        windows = native_fixture()
+        windows.host_pid = 9
+        self.assertEqual(windows.list_windows(), [])
+        self.assertEqual(windows.screen_windows(), ())
+        with self.assertRaisesRegex(DesktopError, "no_external_window"):
+            windows.observation_target()
+        with self.assertRaisesRegex(DesktopError, "stale_reference"):
+            windows.guard_input_target()
+
     def test_handle_reuse_invalidates_a_legacy_recovery_record(self):
         windows = native_fixture()
         with patch("secrets.randbits", side_effect=[101, 202]):
@@ -190,7 +206,7 @@ class WindowRecoveryTests(unittest.TestCase):
         windows = native_fixture()
         with patch("PIL.ImageGrab.grab", return_value=Image.new("RGB", (100, 80), (12, 34, 56))) as grab:
             image, bounds, size = windows.desktop_screenshot()
-        grab.assert_called_once_with(all_screens=True)
+        grab.assert_called_once_with(all_screens=True, include_layered_windows=True)
         self.assertEqual(bounds, (-10, 5, 90, 85))
         self.assertEqual(size, (100, 80))
         self.assertTrue(image.startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10])))

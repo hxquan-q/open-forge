@@ -2,7 +2,12 @@
 import { hasAvailableModel } from "@shared/components/ModelSelect/useModelOptions";
 import { perfSendBegin, perfSendMark } from "@shared/lib/perf-send";
 import type { OpenSessionOptions, SendMessageOptions, SessionExecutionMode } from "@shared/store/atoms";
-import { chatMessagesAtom, missingModelDialogOpenAtom, pendingSessionSendAtom } from "@shared/store/atoms";
+import {
+	chatMessagesAtom,
+	computerUseDraftChoicesAtom,
+	missingModelDialogOpenAtom,
+	pendingSessionSendAtom,
+} from "@shared/store/atoms";
 import { getDefaultStore } from "jotai";
 import { useCallback, useRef } from "react";
 import { startAssistantTurn } from "../../services/chat-service";
@@ -68,6 +73,10 @@ export function useNewSessionSend(options: NewSessionSendOptions): {
 				return;
 			}
 			sendingRef.current = true;
+			const computerUseChoice =
+				draftKey && !delegationTeamId
+					? getDefaultStore().get(computerUseDraftChoicesAtom).get(draftKey)
+					: undefined;
 			const interactionId = context?.interactionId ?? perfSendBegin("new-session-programmatic");
 			perfSendMark("new-session-submit", interactionId);
 			try {
@@ -94,6 +103,7 @@ export function useNewSessionSend(options: NewSessionSendOptions): {
 						...(agentProfileId ? { agentProfileId } : {}),
 						...(delegationTeamId ? { delegationTeamId } : {}),
 						newSessionDraftKey: draftKey,
+						...(computerUseChoice ? { newSessionComputerUseChoice: computerUseChoice } : {}),
 						newConversationSpace: targetCwd === defaultConversationCwd ? spaceId : undefined,
 						navigateBeforeCreate: true,
 						preserveMessagesBeforeCreate: true,

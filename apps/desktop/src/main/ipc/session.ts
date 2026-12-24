@@ -20,6 +20,7 @@ import type { HistoryEntry, SessionEvent } from "@vetta/runtime-core";
 import { isUnavailableModel } from "@vetta/runtime-desktop";
 import { isMcpJsonValue, type McpJsonObject } from "@vetta/runtime-mcp";
 import { BrowserWindow, ipcMain, type WebContents } from "electron";
+import { COMPUTER_USE_CHANNELS } from "../../shared/computer-use.js";
 import type { DesktopMcpAppResourceRead, DesktopMcpAppToolCall } from "../../shared/mcp-app.js";
 import type { DesktopMcpElicitationResponse, DesktopMcpElicitationValue } from "../../shared/mcp-interaction.js";
 import { PLUGIN_CONTRIBUTION_CHANNELS } from "../../shared/plugin-ipc.js";
@@ -34,6 +35,12 @@ import {
 } from "../agent-runtime/session-interrupt-watch-registry.js";
 import { agentTeamSessionService } from "../agent-teams/team-session-service.js";
 import { stopMonitoringRuntimeSession } from "../app-monitor/app-monitor-service.js";
+import {
+	computerUseComposerPromptOptions,
+	forgetComputerUseSession,
+	readComputerUseSessionChoice,
+	registerComputerUseSession,
+} from "../computer-use/host.js";
 import { getDesktopConversationService } from "../conversations/desktop-conversation-service.js";
 import { desktopSessionSearch } from "../conversations/desktop-session-search.js";
 import {
@@ -69,6 +76,7 @@ import {
 } from "../plugins/system-prompt-operations.js";
 import { getSharedRuntime } from "../runtime.js";
 import { notifyAutomationSessionsDeleted } from "../scheduler/session-deletion.js";
+import { assertComputerUseSender, isComputerUseSender } from "./computer-use.js";
 import {
 	DEFAULT_CONVERSATION_CWD,
 	DEFAULT_CONVERSATION_SESSION_DIR,
@@ -365,6 +373,7 @@ export function registerSessionIpc(webContents: WebContents): () => void {
 
 	const forgetInteractiveSession = (sessionId: string): void => {
 		interactiveResidency.forget(sessionId);
+		forgetComputerUseSession(sessionId);
 		sessionCwdMap.delete(sessionId);
 		forgetSessionDebugState(sessionId);
 		detachNotificationSub(sessionId);
@@ -804,11 +813,20 @@ export function registerSessionIpc(webContents: WebContents): () => void {
 
 	ipcMain.handle(
 		CHANNELS.CREATE,
-		async (_event, config: DesktopCodingAgentSessionConfig | undefined, kind: unknown, rawTraceContext: unknown) => {
+		async (event, config: DesktopCodingAgentSessionConfig | undefined, kind: unknown, rawTraceContext: unknown) => {
 			assertSessionKind(kind);
 			assertExecutionMode(config?.executionMode);
 			const traceContext = parseSessionTraceContext(rawTraceContext);
 			const result = await conversationService.createSession(config, kind, "interactive", traceContext);
+			const trustedSender = event && isComputerUseSender(event, webContents);
+			if (trustedSender) {
+				await registerComputerUseSession(
+					result.sessionId,
+					result.sessionPath,
+					result.computerUseEligible === true &&
+						!agentTeamSessionService.teamSessionIdForRuntimeSession(result.sessionId),
+				);
+			}
 			const effectiveCwd = result.cwd;
 			interactiveResidency.touch(result.sessionId);
 			if (effectiveCwd) {
@@ -832,6 +850,7 @@ export function registerSessionIpc(webContents: WebContents): () => void {
 				// §11.3 热追踪门控都以它为事实源，缺它时交互式 code 会话会被误判。
 				agentMode: result.agentMode,
 				capabilityProfile: result.capabilityProfile,
+				...(trustedSender ? { computerUseChoice: readComputerUseSessionChoice(result.sessionId) } : {}),
 			};
 		},
 	);
@@ -847,7 +866,7 @@ export function registerSessionIpc(webContents: WebContents): () => void {
 		desktopSessionSearch.cancel(event.sender, requestId);
 	});
 
-	ipcMain.handle(CHANNELS.PROMPT, async (_event, sessionId: unknown, request: unknown, rawTraceContext: unknown) => {
+	const prompt = async (sessionId: unknown, request: unknown, rawTraceContext: unknown, choiceGeneration?: string) => {
 		assertNonEmptyString(sessionId, "sessionId");
 		interactiveResidency.touch(sessionId);
 		clearSessionManualStop(sessionId);
@@ -861,8 +880,26 @@ export function registerSessionIpc(webContents: WebContents): () => void {
 			sessionId,
 			...summarizeAgentPluginRuntimeConfig(pluginAgentContributionService.buildRuntimeConfig()),
 		});
-		return conversationService.promptInteractiveSession(sessionId, req, sessionCwdMap.get(sessionId));
-	});
+		const cwd = sessionCwdMap.get(sessionId);
+		const options =
+			choiceGeneration && !agentTeamSessionService.teamSessionIdForRuntimeSession(sessionId)
+				? computerUseComposerPromptOptions(sessionId, choiceGeneration)
+				: undefined;
+		return options
+			? conversationService.promptInteractiveSession(sessionId, req, cwd, options)
+			: conversationService.promptInteractiveSession(sessionId, req, cwd);
+	};
+	ipcMain.handle(CHANNELS.PROMPT, (_event, sessionId: unknown, request: unknown, trace: unknown) =>
+		prompt(sessionId, request, trace),
+	);
+	ipcMain.handle(
+		COMPUTER_USE_CHANNELS.promptFromComposer,
+		(event, sessionId: unknown, request: unknown, trace: unknown, generation: unknown) => {
+			assertComputerUseSender(event, webContents);
+			if (typeof generation !== "string" || !/^[a-f0-9-]{36}$/.test(generation)) throw new Error("invalid_input");
+			return prompt(sessionId, request, trace, generation);
+		},
+	);
 
 	// continue/abort/delete/delete-all-for-cwd 四通道已迁到 Host 合同
 	// session.*（TASK-0475；manual-stop 标记、所有权守卫与 ADR-0007
@@ -1266,6 +1303,8 @@ export function registerSessionIpc(webContents: WebContents): () => void {
 	});
 
 	return () => {
+		ipcMain.removeHandler(COMPUTER_USE_CHANNELS.promptFromComposer);
+		for (const sessionId of interactiveResidency.trackedIds()) forgetComputerUseSession(sessionId);
 		stopInterruptMonitor();
 		detachPluginHostNavigation();
 		webContents.removeListener("render-process-gone", onRenderGone);

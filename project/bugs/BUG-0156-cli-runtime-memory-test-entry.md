@@ -1,7 +1,7 @@
 ---
 id: BUG-0156
 type: bug
-status: verifying
+status: done
 priority: P0
 owner: cli-host/testing
 requirement: REQ-0002
@@ -11,7 +11,7 @@ related_plan: []
 related_tasks: [TASK-0413]
 related_issues: []
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -32,3 +32,8 @@ quality.yml 安装后直接执行合同测试，未构建 workspace。apps/cli-h
 ## 回归与修复
 
 TASK-0413 已用真实 Vite resolver 加载实际 CLI 配置。旧配置即使已有 dist，仍以期望 src、得到 dist 的断言形成 1 例 red；补齐 alias 后新合同 1 例、完整 Runtime 合同 138 例、安装制品 14 例通过，保留生产 exports。独立评审的无关 WebSocket 监听已关闭，定向复验 1/1 通过；首次组合门禁已运行但因宿主 rg、Desktop 超时及格式错误整体失败，定向复验见 TASK-0412；第三次完整批次 CLI 239 项通过、14 既有跳过，quality 700 项及完整 check 通过，但组合因两个 Desktop 市场超时仍红；最终候选完整门禁和新 SHA 远端结果待完成，因此处于 verifying。
+
+## 2026-12-14 收尾
+- 静态审视：本 Bug 的定向测试与 impact 证据已在修复记录中齐备，但原交付记录未记载完整 `bun run check` 结果；该缺口由 2026-12-14 用户手跑的全仓 `bun run check`（四路全绿）与 `test:impact -- --base xquan`（全包通过）覆盖。验证边界仅为范围外已知限制（非待人工验收），据此收尾。
+- 状态：verifying → done，updated → 2026-12-14。发布说明归入未发布 v0.1.6；未改已发布正文、未升版本。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

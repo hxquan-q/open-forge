@@ -4,8 +4,8 @@ import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { codingAgentSessionShardPath } from "@vetta/coding-agent/bootstrap";
 import type { HostDomainImplementation, SESSION_LIFECYCLE_HOST_METHODS } from "@vetta/host-protocol";
-import { clearSessionManualStop, markSessionManualStop } from "../agent-runtime/session-interrupt-watch-registry.js";
-import { stopSessionBackgroundWork } from "../agent-runtime/stop-session-work.js";
+import { clearSessionManualStop } from "../agent-runtime/session-interrupt-watch-registry.js";
+import { stopDesktopSession } from "../agent-runtime/stop-session.js";
 import { assertOrdinaryConversationPath } from "../conversations/conversation-ownership-guard.js";
 import { purgeProjectSessions } from "../conversations/project-session-purge.js";
 import { isConversationSubCwd, readSessionCwdFromHeader } from "../conversations/session-paths.js";
@@ -31,12 +31,10 @@ export const sessionLifecycleHostDomain: HostDomainImplementation<typeof SESSION
 		return null;
 	},
 	abort: async ({ sessionId }) => {
-		markSessionManualStop(sessionId);
 		// Stopping is unconditional: the turn comes down together with the work it
 		// spawned. Subagents and background commands outlive the turn by design, so
 		// cancelling the turn alone would leave workflows running behind the button.
-		const runtime = getSharedRuntime();
-		await Promise.allSettled([runtime.abort(sessionId), stopSessionBackgroundWork(runtime, sessionId)]);
+		await stopDesktopSession(sessionId);
 		return null;
 	},
 	delete: async ({ sessionPath }) => {

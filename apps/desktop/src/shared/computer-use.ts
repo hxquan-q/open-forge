@@ -18,58 +18,29 @@ export const ComputerWindowSchema = Type.Object(
 	strict,
 );
 export type ComputerWindow = Static<typeof ComputerWindowSchema>;
-export const ComputerControlSchema = Type.Union([
-	Type.Object({ action: Type.Literal("enable"), enabled: Type.Boolean() }, strict),
-	Type.Object(
-		{
-			action: Type.Literal("grant"),
-			sessionId: Type.String({ minLength: 1, maxLength: 512 }),
-		},
-		strict,
-	),
-	Type.Object(
-		{
-			action: Type.Union([
-				Type.Literal("pause"),
-				Type.Literal("resume"),
-				Type.Literal("stop"),
-				Type.Literal("restore-all"),
-			]),
-		},
-		strict,
-	),
-	Type.Object({ action: Type.Literal("restore"), targetId: Type.String({ minLength: 1, maxLength: 128 }) }, strict),
-	Type.Object(
-		{
-			action: Type.Literal("display"),
-			hidden: Type.Optional(Type.Boolean()),
-			topmost: Type.Optional(Type.Boolean()),
-		},
-		strict,
-	),
-]);
-export type ComputerControl = Static<typeof ComputerControlSchema>;
-export type ComputerPhase = "disabled" | "idle" | "ready" | "running" | "stopping" | "paused" | "error";
-export interface ComputerUseState {
-	readonly revision: number;
-	readonly shortcutsAvailable?: boolean;
-	readonly supported: boolean;
+export type ComputerUseAvailability =
+	| { readonly available: true }
+	| {
+			readonly available: false;
+			readonly reason: "unsupported_platform" | "backend_not_bundled" | "backend_integrity_failed" | "stop_failed";
+	  };
+
+export interface ComputerUseSessionChoice {
 	readonly enabled: boolean;
-	readonly phase: ComputerPhase;
-	readonly sessionId?: string;
-	readonly sessionName?: string;
-	readonly hiddenWindows: readonly ComputerWindow[];
-	readonly vettaHidden: boolean;
-	readonly topmost: boolean;
-	readonly issue?: string;
+	/** Volatile generation from main; not a tool grant and never part of a PromptRequest. */
+	readonly generation?: string;
 }
+
+export const ComputerUseSessionSchema = Type.String({ minLength: 1, maxLength: 512 });
+
 export interface ComputerUseApi {
-	state(): Promise<ComputerUseState>;
-	control(command: ComputerControl): Promise<ComputerUseState>;
-	onChanged(handler: (state: ComputerUseState) => void): () => void;
+	availability(): Promise<ComputerUseAvailability>;
+	readChoice(sessionId: string): Promise<ComputerUseSessionChoice | undefined>;
+	setChoice(sessionId: string, enabled: boolean): Promise<ComputerUseSessionChoice>;
 }
 export const COMPUTER_USE_CHANNELS = {
-	state: "vetta:computer-use:state",
-	control: "vetta:computer-use:control",
-	changed: "vetta:computer-use:changed",
+	availability: "vetta:computer-use:availability",
+	readChoice: "vetta:computer-use:read-choice",
+	setChoice: "vetta:computer-use:set-choice",
+	promptFromComposer: "vetta:session:prompt-from-composer",
 } as const;

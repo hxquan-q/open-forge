@@ -195,22 +195,21 @@ describe("AI protocol contract", () => {
 	});
 
 	it("round-trips only allowlisted response-validation diagnostics", () => {
+		const responseValidation = {
+			payloadType: "OpenAI chunk",
+			stage: "wire_shape",
+			transport: "sse",
+			eventType: "response.output_text.delta",
+			eventSequence: 3,
+			errors: [{ path: "/choices", message: "Expected array", expected: "array", actual: "string" }],
+		};
 		const details = getAIErrorDetails(
 			new AIError(AI_ERROR_CODES.RESPONSE_VALIDATION_FAILED, "invalid response", {
-				metadata: {
-					payloadType: "OpenAI chunk",
-					errors: [{ path: "/choices", message: "Expected array", received: '"invalid"', secret: "drop" }],
-					secret: "drop",
-				},
+				metadata: responseValidation,
 			}),
 		);
 
-		expect(details).toMatchObject({
-			responseValidation: {
-				payloadType: "OpenAI chunk",
-				errors: [{ path: "/choices", message: "Expected array", received: '"invalid"' }],
-			},
-		});
+		expect(details).toMatchObject({ responseValidation });
 		expect(details).not.toHaveProperty("metadata");
 		expect(
 			isAIErrorDetails({
@@ -221,10 +220,39 @@ describe("AI protocol contract", () => {
 				},
 			}),
 		).toBe(false);
-		expect(createAIErrorFromDetails(details).metadata).toEqual({
-			payloadType: "OpenAI chunk",
-			errors: [{ path: "/choices", message: "Expected array", received: '"invalid"' }],
-		});
+		expect(
+			isAIErrorDetails({
+				...details,
+				responseValidation: {
+					...details.responseValidation,
+					errors: [{ path: "/choices", message: "Expected array", received: '"invalid"' }],
+				},
+			}),
+		).toBe(false);
+		expect(createAIErrorFromDetails(details).metadata).toEqual(responseValidation);
+	});
+
+	it("rejects response-validation metadata that carries unknown or raw fields", () => {
+		const withUnknownTopLevel = getAIErrorDetails(
+			new AIError(AI_ERROR_CODES.RESPONSE_VALIDATION_FAILED, "invalid response", {
+				metadata: {
+					payloadType: "OpenAI chunk",
+					errors: [{ path: "/choices", message: "Expected array", expected: "array", actual: "string" }],
+					secret: "drop",
+				},
+			}),
+		);
+		const withReceived = getAIErrorDetails(
+			new AIError(AI_ERROR_CODES.RESPONSE_VALIDATION_FAILED, "invalid response", {
+				metadata: {
+					payloadType: "OpenAI chunk",
+					errors: [{ path: "/choices", message: "Expected array", received: '"invalid"' }],
+				},
+			}),
+		);
+
+		expect(withUnknownTopLevel).not.toHaveProperty("responseValidation");
+		expect(withReceived).not.toHaveProperty("responseValidation");
 	});
 
 	it("uses a non-retryable protocol error specialization", () => {

@@ -3,7 +3,11 @@
 import { getAgentDir } from "@vetta/coding-agent/config";
 import type { WebContents } from "electron";
 import type { ActionApprovalBroker } from "../app-actions/approval-broker.js";
-import { controlComputerUse, getComputerUseState } from "../computer-use/host.js";
+import {
+	getComputerUseAvailability,
+	readComputerUseSessionChoice,
+	setComputerUseSessionChoice,
+} from "../computer-use/host.js";
 import { createDesktopHost } from "../host/desktop-host.js";
 import { createDefaultMemoryControlService } from "../memory/index.js";
 import { getMessageAnnotationService } from "../message-annotations/host.js";
@@ -124,8 +128,9 @@ export function registerAllIpc(
 ): IpcTeardown {
 	return {
 		teardownComputerUse: registerComputerUseIpc(webContents, {
-			state: getComputerUseState,
-			control: controlComputerUse,
+			availability: getComputerUseAvailability,
+			readChoice: async (sessionId) => readComputerUseSessionChoice(sessionId),
+			setChoice: setComputerUseSessionChoice,
 		}),
 		teardownAbilities: registerAbilitiesIpc(),
 		teardownAgentTeams: registerAgentTeamsIpc(),

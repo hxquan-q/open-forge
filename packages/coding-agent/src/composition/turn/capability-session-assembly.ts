@@ -273,6 +273,9 @@ export async function createCodingAgentTurnCapabilitySessionAssembly(
 		undefined,
 		options.modelInputImageProcessor,
 		options.imageSettingsSnapshots,
+		undefined,
+		undefined,
+		options.baseCapabilities.observationPublisher,
 	);
 	const enhanceSystemPromptOptions = async (
 		resolver: CodingAgentSystemPromptOptionsResolver,

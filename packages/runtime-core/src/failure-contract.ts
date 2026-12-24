@@ -1,4 +1,15 @@
+// Modified by The Open Forge contributors.
+import { type AIProviderFailureDiagnostics, readAIProviderFailureDiagnostics } from "@vetta/ai";
+
 export type RuntimeFailureOrigin = "runtime" | "provider" | "tool" | "extension";
+
+/** A failure to durably record a fact, kept separate from the originating failure. */
+export interface RuntimePersistenceFailure {
+	readonly code: string;
+	readonly stage: string;
+	readonly path?: string;
+	readonly message?: string;
+}
 
 /** Safe process-owner fields for a generic Session ownership conflict. */
 export interface RuntimeFailureLockHolder {
@@ -8,17 +19,7 @@ export interface RuntimeFailureLockHolder {
 }
 
 /** Safe diagnostic fields shared by persisted Turn failures and host events. */
-export interface RuntimeFailureDetails {
-	readonly statusCode?: number;
-	readonly provider?: string;
-	readonly modelId?: string;
-	readonly requestId?: string;
-	readonly providerCode?: string;
-	readonly phase?: "resolve" | "request" | "response" | "stream" | "decode";
-	readonly url?: string;
-	readonly responseHeaders?: Readonly<Record<string, string>>;
-	readonly responseBodyPreview?: string;
-	readonly retryAfterMs?: number;
+export interface RuntimeFailureDetails extends AIProviderFailureDiagnostics {
 	readonly lockHolder?: RuntimeFailureLockHolder;
 }
 
@@ -29,6 +30,11 @@ export interface RuntimeFailure {
 	readonly retryable: boolean;
 	readonly origin: RuntimeFailureOrigin;
 	readonly details?: RuntimeFailureDetails;
+	/**
+	 * Present when the turn also failed to persist a message or terminal fact.
+	 * It never replaces the original provider code/origin/retryability.
+	 */
+	readonly persistence?: RuntimePersistenceFailure;
 }
 
 /** Persisted records predate structured retry and origin fields, so they remain optional on read. */
@@ -38,6 +44,7 @@ export interface RecordedRuntimeFailure {
 	readonly retryable?: boolean;
 	readonly origin?: RuntimeFailureOrigin;
 	readonly details?: RuntimeFailureDetails;
+	readonly persistence?: RuntimePersistenceFailure;
 }
 
 /**
@@ -58,50 +65,44 @@ export function readRuntimeFailure(value: unknown): RuntimeFailure | undefined {
 	}
 	const details = readRuntimeFailureDetails(candidate.details);
 	if (candidate.details !== undefined && !details) return undefined;
+	const persistence = readRuntimePersistenceFailure(candidate.persistence);
+	if (candidate.persistence !== undefined && !persistence) return undefined;
 	return {
 		code: candidate.code,
 		message: candidate.message,
 		retryable: candidate.retryable,
 		origin: candidate.origin,
 		...(details ? { details } : {}),
+		...(persistence ? { persistence } : {}),
 	};
 }
 
-function readRuntimeFailureDetails(value: unknown): RuntimeFailureDetails | undefined {
-	if (!value || typeof value !== "object") return undefined;
+export function readRuntimePersistenceFailure(value: unknown): RuntimePersistenceFailure | undefined {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
 	const candidate = value as Record<string, unknown>;
 	if (
-		(candidate.statusCode !== undefined && typeof candidate.statusCode !== "number") ||
-		(candidate.provider !== undefined && typeof candidate.provider !== "string") ||
-		(candidate.modelId !== undefined && typeof candidate.modelId !== "string") ||
-		(candidate.requestId !== undefined && typeof candidate.requestId !== "string") ||
-		(candidate.providerCode !== undefined && typeof candidate.providerCode !== "string") ||
-		(candidate.phase !== undefined && !isRuntimeFailurePhase(candidate.phase)) ||
-		(candidate.url !== undefined && typeof candidate.url !== "string") ||
-		(candidate.responseHeaders !== undefined && !isStringRecord(candidate.responseHeaders)) ||
-		(candidate.responseBodyPreview !== undefined && typeof candidate.responseBodyPreview !== "string") ||
-		(candidate.retryAfterMs !== undefined && typeof candidate.retryAfterMs !== "number") ||
-		(candidate.lockHolder !== undefined && !isRuntimeFailureLockHolder(candidate.lockHolder))
-	) {
+		typeof candidate.code !== "string" ||
+		typeof candidate.stage !== "string" ||
+		(candidate.path !== undefined && typeof candidate.path !== "string") ||
+		(candidate.message !== undefined && typeof candidate.message !== "string")
+	)
 		return undefined;
-	}
 	return {
-		...(candidate.statusCode === undefined ? {} : { statusCode: candidate.statusCode as number }),
-		...(candidate.provider === undefined ? {} : { provider: candidate.provider as string }),
-		...(candidate.modelId === undefined ? {} : { modelId: candidate.modelId as string }),
-		...(candidate.requestId === undefined ? {} : { requestId: candidate.requestId as string }),
-		...(candidate.providerCode === undefined ? {} : { providerCode: candidate.providerCode as string }),
-		...(candidate.phase === undefined ? {} : { phase: candidate.phase as RuntimeFailureDetails["phase"] }),
-		...(candidate.url === undefined ? {} : { url: candidate.url as string }),
-		...(candidate.responseHeaders === undefined
-			? {}
-			: { responseHeaders: candidate.responseHeaders as Readonly<Record<string, string>> }),
-		...(candidate.responseBodyPreview === undefined
-			? {}
-			: { responseBodyPreview: candidate.responseBodyPreview as string }),
-		...(candidate.retryAfterMs === undefined ? {} : { retryAfterMs: candidate.retryAfterMs as number }),
-		...(candidate.lockHolder === undefined ? {} : { lockHolder: candidate.lockHolder as RuntimeFailureLockHolder }),
+		code: candidate.code,
+		stage: candidate.stage,
+		...(candidate.path === undefined ? {} : { path: candidate.path }),
+		...(candidate.message === undefined ? {} : { message: candidate.message }),
 	};
+}
+
+export function readRuntimeFailureDetails(value: unknown): RuntimeFailureDetails | undefined {
+	const provider = readAIProviderFailureDiagnostics(value);
+	if (!provider) return undefined;
+	const candidate = value as Record<string, unknown>;
+	if (candidate.lockHolder === undefined) return provider;
+	return isRuntimeFailureLockHolder(candidate.lockHolder)
+		? { ...provider, lockHolder: candidate.lockHolder }
+		: undefined;
 }
 
 function isRuntimeFailureLockHolder(value: unknown): value is RuntimeFailureLockHolder {
@@ -116,14 +117,4 @@ function isRuntimeFailureLockHolder(value: unknown): value is RuntimeFailureLock
 
 function isRuntimeFailureOrigin(value: unknown): value is RuntimeFailureOrigin {
 	return value === "runtime" || value === "provider" || value === "tool" || value === "extension";
-}
-
-function isRuntimeFailurePhase(value: unknown): value is NonNullable<RuntimeFailureDetails["phase"]> {
-	return (
-		value === "resolve" || value === "request" || value === "response" || value === "stream" || value === "decode"
-	);
-}
-
-function isStringRecord(value: unknown): value is Readonly<Record<string, string>> {
-	return !!value && typeof value === "object" && Object.values(value).every((entry) => typeof entry === "string");
 }

@@ -1,3 +1,4 @@
+// Modified by The Open Forge contributors.
 import { type TSchema, Type } from "@sinclair/typebox";
 import type { ResponseStreamEvent } from "openai/resources/responses/responses.js";
 import { AI_ERROR_CODES, AIError, type Provider } from "../../protocol/index.js";
@@ -181,33 +182,65 @@ export function validateResponsesStreamEvent(value: unknown, provider: Provider)
 export function createResponsesJsonParseError(provider: Provider, cause: unknown): AIError {
 	return new AIError(AI_ERROR_CODES.RESPONSE_VALIDATION_FAILED, "OpenAI Responses stream JSON is malformed", {
 		provider,
+		phase: "decode",
 		cause,
-		metadata: { payloadType: "OpenAI Responses stream event" },
+		metadata: {
+			payloadType: "OpenAI Responses stream event",
+			stage: "json_decode",
+			errors: [{ path: "/", expected: "JSON", actual: "string", message: "Malformed JSON" }],
+		},
 	});
 }
 
 function validateOutputItem(value: unknown, provider: Provider, payloadType: string): void {
-	const item = validateWirePayload(typedObject, value, { provider, payloadType });
+	const context = { provider, payloadType, pathPrefix: "/item" };
+	const item = validateWirePayload(typedObject, value, context);
 	switch (item.type) {
 		case "reasoning":
-			validateWirePayload(reasoningItemSchema, value, { provider, payloadType });
+			validateWirePayload(reasoningItemSchema, value, context);
 			break;
 		case "message": {
-			const message = validateWirePayload(messageItemSchema, value, { provider, payloadType });
-			for (const part of message.content) validateContentPart(part, provider, payloadType);
+			const message = validateWirePayload(messageItemSchema, value, context);
+			for (const [index, part] of message.content.entries())
+				validateContentPart(part, provider, payloadType, `/item/content/${index}`);
 			break;
 		}
 		case "function_call":
-			validateWirePayload(functionCallItemSchema, value, { provider, payloadType });
+			validateWirePayload(functionCallItemSchema, value, context);
 			break;
 	}
 }
 
-function validateContentPart(value: unknown, provider: Provider, payloadType: string): void {
-	const part = validateWirePayload(typedObject, value, { provider, payloadType });
+function validateContentPart(value: unknown, provider: Provider, payloadType: string, pathPrefix = "/part"): void {
+	const context = { provider, payloadType, pathPrefix };
+	const part = validateWirePayload(typedObject, value, context);
 	if (part.type === "output_text") {
-		validateWirePayload(outputTextPartSchema, value, { provider, payloadType });
+		validateWirePayload(outputTextPartSchema, value, context);
 	} else if (part.type === "refusal") {
-		validateWirePayload(refusalPartSchema, value, { provider, payloadType });
+		validateWirePayload(refusalPartSchema, value, context);
+	}
+}
+
+/** Only recognized protocol tags are safe to report. Unknown tags can contain arbitrary data. */
+export function responsesDiagnosticEventType(value: unknown): string | undefined {
+	if (typeof value !== "object" || value === null || !("type" in value)) return undefined;
+	switch (value.type) {
+		case "response.output_item.added":
+		case "response.output_item.done":
+		case "response.reasoning_summary_part.added":
+		case "response.reasoning_summary_part.done":
+		case "response.reasoning_summary_text.delta":
+		case "response.content_part.added":
+		case "response.output_text.delta":
+		case "response.refusal.delta":
+		case "response.function_call_arguments.delta":
+		case "response.function_call_arguments.done":
+		case "response.completed":
+		case "response.incomplete":
+		case "response.failed":
+		case "error":
+			return value.type;
+		default:
+			return undefined;
 	}
 }

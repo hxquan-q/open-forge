@@ -24,9 +24,14 @@ import {
 	textResponseEvents,
 	toolCallResponseEvents,
 } from "../../../../cli-host/test/support/openai-responses-test-server.js";
+import { deferred } from "../../test/deferred.js";
 import { getModePrompt } from "../agent-modes/index.js";
+import { ComputerUseSessionAuthority } from "../computer-use/session-authority.js";
 import { getDesktopUserQuestionBroker } from "../conversations/user-question-broker.js";
-import { createDesktopCodingAgentFunctionSource } from "./function-extension-source.js";
+import {
+	createDesktopCodingAgentFunctionSource,
+	type DesktopCodingAgentFunctionSourceOptions,
+} from "./function-extension-source.js";
 import { createDesktopMcpSupervisor } from "./mcp-supervisor.js";
 import { createDesktopPromptRuntimeSources } from "./resource-runtime.js";
 
@@ -86,6 +91,97 @@ describe("Desktop RuntimeHost model-call frame contract", () => {
 			assertCanonicalModelCallFrame(observations.runtime);
 		}, 30_000);
 	}
+
+	it("only exposes computer tools to a trusted input and rechecks the natural queue at admission", async () => {
+		const authority = new ComputerUseSessionAuthority();
+		const dispatched: string[] = [];
+		const releases: { turnId: string; completed: boolean }[] = [];
+		const firstModelCall = deferred<void>();
+		const letModelRespond = deferred<void>();
+		const server = await startOpenAiResponsesTestServer(async (_request, index) => {
+			if (index === 1) {
+				firstModelCall.resolve();
+				await letModelRespond.promise;
+				return { kind: "events", events: toolCallResponseEvents("computer_observe", {}) };
+			}
+			return {
+				kind: "events",
+				events: textResponseEvents(`Reply ${index}`, { responseId: `resp_computer_${index}` }),
+			};
+		});
+		servers.push(server);
+		const cwd = await temporaryDirectory("desktop-computer-frame-workspace-");
+		const agentDir = await temporaryDirectory("desktop-computer-frame-agent-");
+		const sessionDir = await temporaryDirectory("desktop-computer-frame-sessions-");
+		const model = { ...MODEL, baseUrl: server.baseUrl };
+		const fixture = createRuntimeFixture("runtime", agentDir, model, undefined, {
+			scopeComputerUse: async (request) => {
+				if (request.action === "admit") return authority.admit(request.sessionId, request.turnId, request.requests);
+				releases.push({ turnId: request.turnId, completed: request.completed === true });
+				authority.release(request.sessionId, request.turnId);
+				return undefined;
+			},
+			invokeComputerUse: async ({ sessionId, turnId, scope, input }) => {
+				if (!authority.allows(sessionId, turnId, scope)) throw new Error("Tool used an unbound scope");
+				dispatched.push(input.action);
+				return { content: [{ type: "text", text: "Observed the test desktop" }] };
+			},
+		});
+		fixtures.push(fixture);
+		const { runtime } = fixture;
+		const { sessionId } = await runtime.createSession({
+			cwd,
+			agentDir,
+			sessionDir,
+			model,
+			thinkingLevel: "off",
+			executionMode: "full-access",
+			agent: createCodingAgentRuntimeSessionSelection({
+				scenario: "project",
+				agentMode: "coding",
+				includeAgentSkills: false,
+			}),
+		});
+		authority.register(sessionId, runtime.getSessionPath(sessionId) ?? "test-session", true);
+		await runtime.prompt(sessionId, { text: "Untrusted request", metadata: { computerUse: true } });
+		authority.setEnabled(sessionId, true);
+		const active = runtime.prompt(
+			sessionId,
+			{ text: "Observe the editor" },
+			{
+				onRequestCreated: authority.captureComposerRequest(sessionId, authority.get(sessionId)?.generation),
+			},
+		);
+		try {
+			await Promise.race([
+				firstModelCall.promise,
+				active.then(() => {
+					throw new Error("Expected the held model call");
+				}),
+			]);
+			const queued = await runtime.prompt(
+				sessionId,
+				{ text: "Inspect the next window", streamingBehavior: "followUp" },
+				{
+					onRequestCreated: authority.captureComposerRequest(sessionId, authority.get(sessionId)?.generation),
+				},
+			);
+			expect(queued.status).toBe("queued");
+			authority.setEnabled(sessionId, false);
+		} finally {
+			letModelRespond.resolve();
+		}
+		const terminal = await active;
+		expect(terminal).toMatchObject({ status: "completed" });
+		if (terminal.status !== "completed") throw new Error("Expected a persisted terminal result");
+		expect(releases.filter(({ turnId }) => turnId === terminal.turnId).map(({ completed }) => completed)).toEqual([
+			true,
+			false,
+		]);
+		expect(dispatched).toEqual(["observe"]);
+		const surfaces = server.requests.map(({ body }) => toolNames(body.tools).includes("computer_observe"));
+		expect(surfaces).toEqual([false, true, true, false]);
+	}, 30_000);
 
 	it("applies host capability changes at the next production Runtime turn boundary", async () => {
 		const cwd = await temporaryDirectory("desktop-frame-dynamic-workspace-");
@@ -548,13 +644,17 @@ function createRuntimeFixture(
 	_agentStateDir: string,
 	model: Model<Api>,
 	pluginRuntime?: CodingAgentPluginRuntimeSource,
+	functions?: DesktopCodingAgentFunctionSourceOptions,
 ): RuntimeFixture {
 	const pool = new DesktopRuntimeBackendPool({
 		compositionDefaults: {
 			modelRegistry: modelRegistry(model),
 			initialModel: model,
 			initialThinkingLevel: "off",
-			sessionExtensionFunctions: createDesktopCodingAgentFunctionSource({ logger: TEST_FUNCTION_LOGGER }),
+			sessionExtensionFunctions: createDesktopCodingAgentFunctionSource({
+				logger: TEST_FUNCTION_LOGGER,
+				...functions,
+			}),
 			createPromptRuntimeSources: createDesktopPromptRuntimeSources,
 			resolveModePrompt: getModePrompt,
 			createPluginRuntime: pluginRuntime ? () => pluginRuntime : undefined,

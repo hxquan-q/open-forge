@@ -34,6 +34,12 @@ import {
 	type ReadConversationFileHeader,
 	readConversationEventRecord,
 } from "@vetta/runtime-storage/conversation";
+import {
+	attachEventDiagnostics,
+	attachSeedDiagnostics,
+	type ConversationFailureDiagnostics,
+	diagnosticForRecord,
+} from "./conversation-failure-diagnostics.js";
 
 export type ConversationBodyRecord = NormalizedReadConversationEventRecord | ConversationDocumentOperationRecord;
 
@@ -44,9 +50,14 @@ export interface ParsedConversationFile {
 	readonly importSeed?: ConversationImportSeedRecord;
 	readonly records: readonly ConversationBodyRecord[];
 	readonly eventRecords: readonly NormalizedReadConversationEventRecord[];
+	readonly failureDiagnostics: ConversationFailureDiagnostics;
 }
 
-export function parseConversationFile(text: string, sessionId: string): ParsedConversationFile {
+export function parseConversationFile(
+	text: string,
+	sessionId: string,
+	failureDiagnostics: ConversationFailureDiagnostics = {},
+): ParsedConversationFile {
 	const records = parseRecords(text, sessionId);
 	const [header, ...body] = records;
 	if (!isConversationFileHeader(header) || header.sessionId !== sessionId) {
@@ -173,8 +184,9 @@ export function parseConversationFile(text: string, sessionId: string): ParsedCo
 				documentEntryIds.add(implicitId);
 			}
 		}
-		eventRecords.push(eventRecord);
-		conversationRecords.push(eventRecord);
+		const hydrated = withEventDiagnostics(eventRecord, record, failureDiagnostics);
+		eventRecords.push(hydrated);
+		conversationRecords.push(hydrated);
 	}
 	const initialSeed = seed ?? continuationSeed ?? importSeed;
 	if (initialSeed) {
@@ -188,7 +200,15 @@ export function parseConversationFile(text: string, sessionId: string): ParsedCo
 		}
 	}
 
-	return { header, seed, continuationSeed, importSeed, records: conversationRecords, eventRecords };
+	return {
+		header,
+		seed,
+		continuationSeed,
+		importSeed,
+		records: conversationRecords,
+		eventRecords,
+		failureDiagnostics,
+	};
 }
 
 function documentOperationEntryId(record: ConversationDocumentOperationRecord): string | undefined {
@@ -210,12 +230,14 @@ export function validateConversationEvent(sessionId: string, event: StoredSessio
 		throw new ConversationStorageError(
 			CONVERSATION_STORAGE_ERROR_CODES.INVALID_EVENT,
 			`Stored${eventLabel} event for ${sessionId} does not match the schema${diagnostic}`,
+			{ stage: "validate_event", ...(issue?.path ? { path: issue.path } : {}) },
 		);
 	}
 	if (event.sessionId !== sessionId) {
 		throw new ConversationStorageError(
 			CONVERSATION_STORAGE_ERROR_CODES.INVALID_EVENT,
 			`Event session ${event.sessionId} does not match ${sessionId}`,
+			{ stage: "validate_event", path: "/sessionId" },
 		);
 	}
 }
@@ -267,7 +289,10 @@ export function documentFromFile(sessionId: string, file: ParsedConversationFile
 		let document = initialSeed
 			? createSeededConversationDocument(
 					identity,
-					initialSeed.entries as readonly ConversationDocumentEntry[],
+					attachSeedDiagnostics(
+						initialSeed,
+						diagnosticForRecord(file.failureDiagnostics, initialSeed),
+					) as readonly ConversationDocumentEntry[],
 					initialSeed.activeLeafId,
 				)
 			: createEmptyConversationDocument(identity);
@@ -291,6 +316,7 @@ export function parseAppendedConversationRecords(
 	sessionId: string,
 	header: ReadConversationFileHeader,
 	expectedEventSequence: number,
+	failureDiagnostics: ConversationFailureDiagnostics = {},
 ): { readonly records: ConversationBodyRecord[]; readonly nextEventSequence: number } | undefined {
 	const records: ConversationBodyRecord[] = [];
 	let nextEventSequence = expectedEventSequence;
@@ -314,9 +340,28 @@ export function parseAppendedConversationRecords(
 			return undefined;
 		}
 		nextEventSequence += 1;
-		records.push(eventRecord);
+		records.push(withEventDiagnostics(eventRecord, record, failureDiagnostics));
 	}
 	return { records, nextEventSequence };
+}
+
+function withEventDiagnostics(
+	record: NormalizedReadConversationEventRecord,
+	raw: unknown,
+	diagnostics: ConversationFailureDiagnostics,
+): NormalizedReadConversationEventRecord {
+	if (record.event.type !== "message.appended" && record.event.type !== "turn.failed") return record;
+	if (record.event.type === "message.appended" && record.event.message.role !== "assistant" && !record.event.failure)
+		return record;
+	if (
+		record.event.type === "message.appended" &&
+		record.event.message.role === "assistant" &&
+		!record.event.message.failure &&
+		!record.event.failure
+	)
+		return record;
+	const attachment = diagnosticForRecord(diagnostics, raw);
+	return attachment ? { ...record, event: attachEventDiagnostics(record.event, attachment) } : record;
 }
 
 /** 在已有文档投影上按读盘规则重放记录；增量追加与整份投影共用，保证两条路径结果一致。 */

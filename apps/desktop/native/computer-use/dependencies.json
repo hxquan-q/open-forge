@@ -1,5 +1,5 @@
 {
-  "protocol": 1,
+  "protocol": 4,
   "platform": "win32-x64",
   "pythonVersion": "3.12.10",
   "winhands": {

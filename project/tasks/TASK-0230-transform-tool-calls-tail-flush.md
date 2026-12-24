@@ -1,7 +1,7 @@
 ---
 id: TASK-0230
 type: task
-status: verifying
+status: done
 priority: P1
 owner: packages/ai
 requirement:
@@ -21,9 +21,9 @@ write_paths: [packages/ai/src/providers/transform-messages.ts, packages/ai/test/
 exclusive_paths: [packages/ai/src/providers/transform-messages.ts]
 depends_on: []
 conflicts_with: []
-integration_status: pending
+integration_status: integrated
 created: 2026-10-12
-updated: 2026-10-12
+updated: 2026-12-14
 ---
 <!-- Copyright The Open Forge contributors. -->
 
@@ -57,3 +57,8 @@ updated: 2026-10-12
 - 测试：`transform-messages-orphan-tool-calls.test.ts`（新文件）4/4 过；相邻 `transform-messages-model-input`/`copilot-openai-to-anthropic` 套件同绿；ai 包全量 520/520；impact（transform-messages.ts）42 文件 384 例过。
 - 检查：root `tsgo --noEmit` + ai `tsconfig.build.json` 绿；`check:lint` 绿（biome 自动格式化过一次新文件空白）。
 - 未运行：`bun run check` 全量（`.ua/` 既有 guard 残留会红，与本次无关）；desktop/其他包无消费面变化（transform 输出签名不变）。
+
+## 2026-12-14 收尾
+- 静态审视：本 Task 的定向测试、影响面与门禁证据已在交付记录中齐备；未运行项均为范围外已知限制或需单独授权的外部流程（非工程完成条件），据此收尾。
+- 状态：verifying → done，integration_status → integrated，updated → 2026-12-14。发布说明沿用既有归属（未改已发布正文、未升版本）。
+- 未据此宣称真实模型/实机验收已完成；未推送、未发布。

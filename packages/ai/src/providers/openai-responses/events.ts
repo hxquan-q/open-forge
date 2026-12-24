@@ -2,7 +2,14 @@
 import type OpenAI from "openai";
 import type { ResponseCreateParamsStreaming, ResponseStreamEvent } from "openai/resources/responses/responses.js";
 import { calculateCost } from "../../models.js";
-import { AIStreamProtocolError } from "../../protocol/index.js";
+import {
+	AIError,
+	type AIResponseValidationDetails,
+	AIStreamProtocolError,
+	getAIErrorDetails,
+	isAIError,
+	wireValueType,
+} from "../../protocol/index.js";
 import { EmptyProviderStreamError } from "../../provider-kit/index.js";
 import type { LanguageModelStreamEvent } from "../../runtime/language-model-adapter.js";
 import type {
@@ -16,9 +23,15 @@ import type {
 	Usage,
 } from "../../types.js";
 import { parseStreamingJson } from "../../utils/json-parse.js";
-import { validateResponsesStreamEvent } from "./response-schema.js";
+import {
+	createResponsesJsonParseError,
+	responsesDiagnosticEventType,
+	validateResponsesStreamEvent,
+} from "./response-schema.js";
 
 export interface OpenAIResponsesStreamOptions {
+	transport?: "sse" | "websocket";
+	requestId?: string;
 	serviceTier?: ResponseCreateParamsStreaming["service_tier"];
 	applyServiceTierPricing?: (
 		usage: Usage,
@@ -73,121 +86,186 @@ export async function processResponsesStream<TApi extends Api>(
 	options?: OpenAIResponsesStreamOptions,
 ): Promise<void> {
 	const itemTracker = new ResponsesItemTracker(model);
-	let receivedProviderEvent = false;
+	let eventSequence = 0;
+	let eventType: string | undefined;
 	let receivedTerminalEvent = false;
+	let readingNextFrame = true;
+	const pendingCalls = new Set<ToolCall>();
 
-	for await (const value of openaiStream) {
-		if (receivedTerminalEvent) throw protocolError(model, "Provider emitted an event after its terminal response");
-		receivedProviderEvent = true;
-		const event = validateResponsesStreamEvent(value, model.provider);
+	try {
+		for await (const value of openaiStream) {
+			eventSequence += 1;
+			eventType = responsesDiagnosticEventType(value);
+			readingNextFrame = false;
+			if (receivedTerminalEvent) throw protocolError(model, "Provider emitted an event after its terminal response");
+			const event = validateResponsesStreamEvent(value, model.provider);
 
-		if (event.type === "response.output_item.added") {
-			const item = event.item;
-			if (item.type === "reasoning") {
-				const block: ThinkingContent = { type: "thinking", thinking: "" };
-				output.content.push(block);
-				itemTracker.add(event, { kind: "reasoning", blockIndex: output.content.length - 1 });
-				stream.push({ type: "thinking_start", contentIndex: output.content.length - 1, partial: output });
-			} else if (item.type === "message") {
-				const block: TextContent = { type: "text", text: "" };
-				output.content.push(block);
-				itemTracker.add(event, { kind: "message", blockIndex: output.content.length - 1 });
-				stream.push({ type: "text_start", contentIndex: output.content.length - 1, partial: output });
-			} else if (item.type === "function_call") {
-				const block: ToolCall = {
-					type: "toolCall",
-					id: `${item.call_id}|${item.id}`,
-					name: item.name,
-					arguments: parseStreamingJson(item.arguments || ""),
-				};
-				output.content.push(block);
-				itemTracker.add(event, {
-					kind: "function_call",
-					blockIndex: output.content.length - 1,
-					partialJson: item.arguments || "",
+			if (event.type === "response.output_item.added") {
+				const item = event.item;
+				if (item.type === "reasoning") {
+					const block: ThinkingContent = { type: "thinking", thinking: "" };
+					output.content.push(block);
+					itemTracker.add(event, { kind: "reasoning", blockIndex: output.content.length - 1 });
+					stream.push({ type: "thinking_start", contentIndex: output.content.length - 1, partial: output });
+				} else if (item.type === "message") {
+					const block: TextContent = { type: "text", text: "" };
+					output.content.push(block);
+					itemTracker.add(event, { kind: "message", blockIndex: output.content.length - 1 });
+					stream.push({ type: "text_start", contentIndex: output.content.length - 1, partial: output });
+				} else if (item.type === "function_call") {
+					const block: ToolCall = {
+						type: "toolCall",
+						id: `${item.call_id}|${item.id}`,
+						name: item.name,
+						arguments: previewToolArguments(item.arguments),
+					};
+					pendingCalls.add(block);
+					output.content.push(block);
+					itemTracker.add(event, {
+						kind: "function_call",
+						blockIndex: output.content.length - 1,
+						partialJson: item.arguments || "",
+					});
+					stream.push({ type: "toolcall_start", contentIndex: output.content.length - 1, partial: output });
+				}
+			} else if (event.type === "response.reasoning_summary_text.delta") {
+				const state = itemTracker.require(event, "reasoning");
+				const block = output.content[state.blockIndex];
+				if (block?.type !== "thinking") throw protocolError(model, "Reasoning block state is inconsistent");
+				block.thinking += event.delta;
+				stream.push({
+					type: "thinking_delta",
+					contentIndex: state.blockIndex,
+					delta: event.delta,
+					partial: output,
 				});
-				stream.push({ type: "toolcall_start", contentIndex: output.content.length - 1, partial: output });
-			}
-		} else if (event.type === "response.reasoning_summary_text.delta") {
-			const state = itemTracker.require(event, "reasoning");
-			const block = output.content[state.blockIndex];
-			if (block?.type !== "thinking") throw protocolError(model, "Reasoning block state is inconsistent");
-			block.thinking += event.delta;
-			stream.push({
-				type: "thinking_delta",
-				contentIndex: state.blockIndex,
-				delta: event.delta,
-				partial: output,
-			});
-		} else if (event.type === "response.reasoning_summary_part.done") {
-			const state = itemTracker.require(event, "reasoning");
-			const block = output.content[state.blockIndex];
-			if (block?.type !== "thinking") throw protocolError(model, "Reasoning block state is inconsistent");
-			block.thinking += "\n\n";
-			stream.push({
-				type: "thinking_delta",
-				contentIndex: state.blockIndex,
-				delta: "\n\n",
-				partial: output,
-			});
-		} else if (event.type === "response.content_part.added") {
-			itemTracker.require(event, "message");
-		} else if (event.type === "response.output_text.delta" || event.type === "response.refusal.delta") {
-			const state = itemTracker.require(event, "message");
-			const block = output.content[state.blockIndex];
-			if (block?.type !== "text") throw protocolError(model, "Text block state is inconsistent");
-			block.text += event.delta;
-			stream.push({ type: "text_delta", contentIndex: state.blockIndex, delta: event.delta, partial: output });
-		} else if (event.type === "response.function_call_arguments.delta") {
-			const state = itemTracker.require(event, "function_call");
-			state.partialJson += event.delta;
-			const block = output.content[state.blockIndex];
-			if (block?.type !== "toolCall") throw protocolError(model, "Tool call block state is inconsistent");
-			block.arguments = parseStreamingJson(state.partialJson);
-			stream.push({
-				type: "toolcall_delta",
-				contentIndex: state.blockIndex,
-				delta: event.delta,
-				partial: output,
-			});
-		} else if (event.type === "response.function_call_arguments.done") {
-			const state = itemTracker.require(event, "function_call");
-			state.partialJson = event.arguments;
-			const block = output.content[state.blockIndex];
-			if (block?.type !== "toolCall") throw protocolError(model, "Tool call block state is inconsistent");
-			block.arguments = parseStreamingJson(event.arguments);
-		} else if (event.type === "response.output_item.done") {
-			const state = itemTracker.take(event);
-			finalizeOutputItem(event, state, output, stream, model);
-		} else if (event.type === "response.completed" || event.type === "response.incomplete") {
-			if (itemTracker.size > 0) {
-				throw protocolError(model, "Response completed with unfinished output items", {
-					outputIndexes: itemTracker.outputIndexes,
+			} else if (event.type === "response.reasoning_summary_part.done") {
+				const state = itemTracker.require(event, "reasoning");
+				const block = output.content[state.blockIndex];
+				if (block?.type !== "thinking") throw protocolError(model, "Reasoning block state is inconsistent");
+				block.thinking += "\n\n";
+				stream.push({
+					type: "thinking_delta",
+					contentIndex: state.blockIndex,
+					delta: "\n\n",
+					partial: output,
+				});
+			} else if (event.type === "response.content_part.added") {
+				itemTracker.require(event, "message");
+			} else if (event.type === "response.output_text.delta" || event.type === "response.refusal.delta") {
+				const state = itemTracker.require(event, "message");
+				const block = output.content[state.blockIndex];
+				if (block?.type !== "text") throw protocolError(model, "Text block state is inconsistent");
+				block.text += event.delta;
+				stream.push({ type: "text_delta", contentIndex: state.blockIndex, delta: event.delta, partial: output });
+			} else if (event.type === "response.function_call_arguments.delta") {
+				const state = itemTracker.require(event, "function_call");
+				state.partialJson += event.delta;
+				const block = output.content[state.blockIndex];
+				if (block?.type !== "toolCall") throw protocolError(model, "Tool call block state is inconsistent");
+				block.arguments = previewToolArguments(state.partialJson);
+				stream.push({
+					type: "toolcall_delta",
+					contentIndex: state.blockIndex,
+					delta: event.delta,
+					partial: output,
+				});
+			} else if (event.type === "response.function_call_arguments.done") {
+				const state = itemTracker.require(event, "function_call");
+				state.partialJson = event.arguments;
+				const block = output.content[state.blockIndex];
+				if (block?.type !== "toolCall") throw protocolError(model, "Tool call block state is inconsistent");
+				block.arguments = finalToolArguments(event.arguments, model, "/arguments");
+			} else if (event.type === "response.output_item.done") {
+				const state = itemTracker.take(event);
+				const block = output.content[state.blockIndex];
+				finalizeOutputItem(event, state, output, stream, model);
+				if (block?.type === "toolCall") pendingCalls.delete(block);
+			} else if (event.type === "response.completed" || event.type === "response.incomplete") {
+				if (itemTracker.size > 0) {
+					throw protocolError(model, "Response completed with unfinished output items", {
+						outputIndexes: itemTracker.outputIndexes,
+					});
+				}
+				applyCompletedResponse(event.response, output, model, options);
+				receivedTerminalEvent = true;
+			} else if (event.type === "error") {
+				throw Object.assign(new Error(event.message), {
+					...(event.code ? { code: event.code } : {}),
+					responseBody: { error: { code: event.code, message: event.message, param: event.param } },
+				});
+			} else if (event.type === "response.failed") {
+				const providerError = event.response.error;
+				throw Object.assign(new Error(providerError?.message || "OpenAI Responses request failed"), {
+					...(providerError?.code ? { code: providerError.code } : {}),
+					...(providerError ? { responseBody: { error: providerError } } : {}),
+					// 流内 response.failed 不携带 HTTP 状态码；瞬时上游错误（网关 5xx、过载、限流等）
+					// 必须显式标记 retryable，否则 normalizeProviderError 无法识别，自动重试会被跳过。
+					...(providerError?.code && TRANSIENT_FAILED_CODES.has(providerError.code) ? { retryable: true } : {}),
 				});
 			}
-			applyCompletedResponse(event.response, output, model, options);
-			receivedTerminalEvent = true;
-		} else if (event.type === "error") {
-			throw Object.assign(new Error(event.message), {
-				...(event.code ? { code: event.code } : {}),
-				responseBody: { error: { code: event.code, message: event.message, param: event.param } },
-			});
-		} else if (event.type === "response.failed") {
-			const providerError = event.response.error;
-			throw Object.assign(new Error(providerError?.message || "OpenAI Responses request failed"), {
-				...(providerError?.code ? { code: providerError.code } : {}),
-				...(providerError ? { responseBody: { error: providerError } } : {}),
-				// 流内 response.failed 不携带 HTTP 状态码；瞬时上游错误（网关 5xx、过载、限流等）
-				// 必须显式标记 retryable，否则 normalizeProviderError 无法识别，自动重试会被跳过。
-				...(providerError?.code && TRANSIENT_FAILED_CODES.has(providerError.code) ? { retryable: true } : {}),
-			});
+			readingNextFrame = true;
 		}
-	}
 
-	if (!receivedProviderEvent) {
-		throw new EmptyProviderStreamError({ provider: model.provider, modelId: model.id });
+		if (eventSequence === 0) {
+			throw new EmptyProviderStreamError({ provider: model.provider, modelId: model.id });
+		}
+		if (!receivedTerminalEvent) throw protocolError(model, "Stream ended without a terminal response event");
+	} catch (error) {
+		if (pendingCalls.size)
+			output.content = output.content.filter((block) => block.type !== "toolCall" || !pendingCalls.has(block));
+		const classified =
+			readingNextFrame && error instanceof SyntaxError
+				? createResponsesJsonParseError(model.provider, error)
+				: error;
+		if (!isAIError(classified)) throw error;
+		const diagnostics = getAIErrorDetails(classified).responseValidation;
+		if (!diagnostics) throw classified;
+		const decoded = diagnostics.stage === "json_decode";
+		const sequence = decoded ? eventSequence + 1 : eventSequence;
+		throw new AIError(classified.code, classified.message, {
+			...classified,
+			modelId: model.id,
+			requestId: classified.requestId ?? options?.requestId,
+			cause: classified,
+			metadata: {
+				...diagnostics,
+				...(options?.transport ? { transport: options.transport } : {}),
+				...(!decoded && eventType ? { eventType } : {}),
+				...(sequence ? { eventSequence: sequence } : {}),
+			},
+		});
 	}
-	if (!receivedTerminalEvent) throw protocolError(model, "Stream ended without a terminal response event");
+}
+
+function previewToolArguments(json: string): Record<string, unknown> {
+	const preview = parseStreamingJson<unknown>(json);
+	return isArgumentsObject(preview) ? preview : {};
+}
+
+function isArgumentsObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function finalToolArguments<TApi extends Api>(json: string, model: Model<TApi>, path: string): Record<string, unknown> {
+	let value: unknown;
+	try {
+		value = JSON.parse(json);
+	} catch {
+		throw protocolError(model, "Final tool arguments are malformed JSON", {
+			path,
+			expected: "JSON object",
+			actual: "string",
+		});
+	}
+	if (!isArgumentsObject(value)) {
+		throw protocolError(model, "Final tool arguments must be an object", {
+			path,
+			expected: "object",
+			actual: wireValueType(value),
+		});
+	}
+	return value;
 }
 
 function finalizeOutputItem<TApi extends Api>(
@@ -223,7 +301,7 @@ function finalizeOutputItem<TApi extends Api>(
 			type: "toolCall",
 			id: `${item.call_id}|${item.id}`,
 			name: item.name,
-			arguments: parseStreamingJson(state.partialJson || item.arguments || "{}"),
+			arguments: finalToolArguments(item.arguments, model, "/item/arguments"),
 		};
 		output.content[state.blockIndex] = toolCall;
 		stream.push({ type: "toolcall_end", contentIndex: state.blockIndex, toolCall, partial: output });
@@ -374,7 +452,22 @@ function protocolError<TApi extends Api>(
 	return new AIStreamProtocolError(message, {
 		provider: model.provider,
 		modelId: model.id,
-		metadata,
+		phase: "stream",
+		metadata: {
+			payloadType: "OpenAI Responses stream event",
+			stage: "stream_state",
+			errors: [
+				{
+					path: typeof metadata?.path === "string" ? metadata.path : "/item",
+					message,
+					...(typeof metadata?.expected === "string" ? { expected: metadata.expected } : {}),
+					...(typeof metadata?.actual === "string" &&
+					["missing", "null", "array", "object", "string", "number", "boolean", "other"].includes(metadata.actual)
+						? { actual: metadata.actual as AIResponseValidationDetails["errors"][number]["actual"] }
+						: {}),
+				},
+			],
+		},
 	});
 }
 
